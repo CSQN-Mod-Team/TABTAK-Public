@@ -247,4 +247,8 @@ The release check saves the guide's screenshots in `<out>/feature-check/guide/`:
 
 ## Licence and third-party code
 
+Copyright © 2026 Roborob1234. All rights reserved. The source is published so you can read it and build it for your
+own use; it is not open source, and you may not copy, modify or redistribute it without permission. The plugin SDK in
+`sdk/` is MIT-licensed (see `sdk/LICENSE`), and the icon pack in `iconpacks/` is GPL-3.0 (see its `COPYING`).
+
 See `THIRD-PARTY-NOTICES.md` for the libraries, data and code TABTAK uses and their licences.
