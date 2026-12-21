@@ -123,6 +123,23 @@ namespace ArmaTakMap
             return res;
         }
 
+        /// <summary>v0.9.39: removes the files that came from map lists no longer in use (their plugin was turned off).</summary>
+        public static int Forget(string dir, ICollection<string> lists)
+        {
+            int removed = 0;
+            try
+            {
+                var m = Manifest.Load(dir);
+                foreach (var kv in m.Files.Where(f => lists.Contains(f.Value, StringComparer.OrdinalIgnoreCase)).ToList())
+                {
+                    try { string p = Path.Combine(dir, kv.Key); if (File.Exists(p)) File.Delete(p); m.Files.Remove(kv.Key); removed++; } catch { }
+                }
+                if (removed > 0) m.Save(dir);
+            }
+            catch { }
+            return removed;
+        }
+
         /// <summary>Notes files fetched for one terrain (Look for maps…) as the sync's, so later syncs keep them current.</summary>
         public static void Record(string dir, IEnumerable<KeyValuePair<string, string>> files)
         {

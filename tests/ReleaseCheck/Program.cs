@@ -2969,6 +2969,8 @@ static partial class Program
         Pump(800);
         Map = (MapView)Field(Form, "_map");
         Store = (TrackStore)Field(Form, "_store");
+        // TABTAK_GATE_ONLY=packs runs just the checks of a plugin that provides things (TABTAK_GATE_PLUGIN names its folder).
+        if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "packs") { PackChecks(); return; }
 
         Check("self lock", "TABTAK opens locked to self (locate button on) before any position arrives", () => Map.FollowSelf);
         // v0.9.20: with no Arma feed, TABTAK goes on the TAK Server by itself with the built-in BLUFOR account.
@@ -3371,6 +3373,7 @@ static partial class Program
         ArmaMarkerChecks();
         IconPackChecks();
         PluginChecks();
+        PackChecks();
         PointerChecks();
         RangeBearingChecks();
         MgrsChecks();

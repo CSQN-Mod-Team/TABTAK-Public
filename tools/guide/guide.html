@@ -142,7 +142,7 @@ code { font: 9.5pt "DejaVu Sans Mono", monospace; background: #f1f1f1; padding: 
 <tr><td class="b">Open georeferenced image… / MBTiles file… / tile folder…</td><td>Use your own imagery: GeoTIFF or PNG/JPG with a world file, an <code>.mbtiles</code> file, or a <code>z/x/y</code> tile folder. TABTAK remembers it in the list above.</td></tr>
 <tr><td class="b">Open elevation…</td><td>A height file: DTED (<code>.dt0/.dt1/.dt2</code>), GeoTIFF or <code>.asc</code>. It is used on every terrain until you tap <b>Follow the terrain</b> again.</td></tr>
 <tr><td class="b">Choose elevation folder (DTED per terrain)…</td><td>Use another folder of per-terrain DTED (sub-folders named by the terrain's worldName, e.g. <code>altis\DTED\e025\n39.dt2</code>). Turns <b>Follow the terrain</b> on.</td></tr>
-<tr><td class="b">Client certificate … Map servers that ask for one get it.</td><td>The client certificate TABTAK offers to map servers that ask for one (v0.9.10). A <code>tabtak-client.p12</code> beside TABTAK.exe replaces the built-in one.</td></tr>
+<tr><td class="b">Client certificate … Map servers that ask for one get it.</td><td>The client certificate TABTAK offers to map servers that ask for one (v0.9.10). A <code>tabtak-client.p12</code> beside TABTAK.exe replaces the built-in one. A plugin can bring one too, for the map servers it names (v0.9.39).</td></tr>
 <tr><td class="b">Remove basemap and elevation</td><td>Goes back to the world map only.</td></tr>
 <tr><td class="b">Show map sources folder</td><td>Opens the folder holding your XML map sources in Explorer.</td></tr>
 </table>
@@ -408,7 +408,7 @@ code { font: 9.5pt "DejaVu Sans Mono", monospace; background: #f1f1f1; padding: 
 <div class="fig"><img src="{{SHOTS}}/takserver-crop.png"></div>
 <div><p><b>Menu &gt; TAK Server</b> links TABTAK to a TAK Server. The top line says whether it is connected, with which account, and how many messages have gone each way.</p>
 <p><b>From Arma:</b> when the Arma server hands out TAK accounts, TABTAK gets the one for your side (or the Zeus account in a Zeus slot) from ArmaTAK and connects by itself. It switches when your side or slot changes, and disconnects if your slot has no account. Zeus sees every side and is seen by nobody.</p>
-<p><b>Built in (plan without Arma):</b> TABTAK can carry a built-in BLUFOR account (a client certificate, no password). When it is not fed by an Arma mission, it connects with it by itself at start, so you can plan on the BLUFOR map (markers, drawings, chat, the BLUFOR Data Sync mission) without joining the Arma server. When you join a mission, the account ArmaTAK gives your slot takes over; a minute or two after you leave, TABTAK goes back to the built-in one. <b>Use it</b> switches between <i>when not in Arma</i> (default), <i>always</i> (also in a mission that hands out no account) and <i>never</i>. A <code>tabtak-tak.p12</code> (and <code>tabtak-tak.txt</code>) beside TABTAK.exe replaces the built-in account.</p>
+<p><b>Built in (plan without Arma):</b> TABTAK can carry a built-in BLUFOR account (a client certificate, no password). When it is not fed by an Arma mission, it connects with it by itself at start, so you can plan on the BLUFOR map (markers, drawings, chat, the BLUFOR Data Sync mission) without joining the Arma server. When you join a mission, the account ArmaTAK gives your slot takes over; a minute or two after you leave, TABTAK goes back to the built-in one. <b>Use it</b> switches between <i>when not in Arma</i> (default), <i>always</i> (also in a mission that hands out no account) and <i>never</i>. A <code>tabtak-tak.p12</code> (and <code>tabtak-tak.txt</code>) beside TABTAK.exe replaces the built-in account. A plugin can bring this account too (v0.9.39): turn the plugin on and the page names it.</p>
 <p><b>By hand:</b> type the server, the streaming port (8089) and enrollment port (8446), your username and password, and press <b>Connect</b>. TABTAK enrolls for a client certificate, like ATAK's <i>Enroll for client certificate</i>, and keeps it for next time. <b>Forget</b> clears what you typed. The account from Arma wins when there is one, then the typed one, then the built-in one.</p>
 <p>While connected, your position, markers, drawings and chat go to the TAK Server, which shares them with Arma and everyone else. <b>Turn TAK Server link off</b> sends everything to ArmaTAK again.</p>
 <p><b>Mission graphics:</b> TABTAK joins your side's Data Sync mission by itself, so markers and drawings made before you joined are on your map, and the ones you make are kept for people who join later. The status lines name the missions and how many items they hold.</p></div></div>
@@ -472,10 +472,11 @@ code { font: 9.5pt "DejaVu Sans Mono", monospace; background: #f1f1f1; padding: 
 <tr><td class="b">Reload plugins</td><td>Reads the folder again after you add, update or remove a plugin.</td></tr>
 <tr><td class="b">Open the plugins folder</td><td>Opens the folder in Explorer (and makes it if it isn't there).</td></tr>
 </table>
+<p>A plugin can also bring <b>maps, elevation, a map server certificate and a TAK Server account</b> (v0.9.39), such as a unit's own. Such a plugin may have no program at all.</p>
 <p><b>Every plugin is off until you turn it on.</b> Only install plugins from people you trust: a plugin is a program running on your PC.</p></div></div>
 <div class="two">
 <div class="fig"><img src="{{SHOTS}}/plugin-info-crop.png"></div>
-<div><p>A plugin's page shows who made it and what it asks to do: see your position, see everything on the map, read or send chat, put markers on the map, or move the map. A plugin never gets TABTAK's TAK Server login, certificates or settings, can't send as you, and can't change or delete markers it didn't make.</p>
+<div><p>A plugin's page shows who made it and what it asks to do: see your position, see everything on the map, read or send chat, put markers on the map, or move the map. <b>It provides</b> lists the maps, elevation, certificate and TAK Server account it brings; TABTAK uses them only while the plugin is on. A plugin never gets TABTAK's TAK Server login, certificates or settings, can't send as you, and can't change or delete markers it didn't make.</p>
 <table>
 <tr><th>Button</th><th>What it does</th></tr>
 <tr><td class="b">Turn on</td><td>Approves the plugin's files as they are now and starts it. It starts again each time TABTAK opens.</td></tr>
@@ -490,6 +491,9 @@ code { font: 9.5pt "DejaVu Sans Mono", monospace; background: #f1f1f1; padding: 
 <div><p><b>Example: Range rings.</b> The SDK's example plugin adds a <b>Range rings</b> tile. Its page sets the ring spacing and count; <b>Rings on me</b> draws the rings around you, <b>Clear</b> removes them, and <b>Share centre as marker</b> sends the centre to everyone as a marker. Right-click an empty spot for <b>Range rings here</b>, or a contact for <b>Range rings on this</b>; hostiles get the same button on their page.</p>
 <p><b>Writing plugins.</b> The free <b>TABTAK Plugin SDK</b> (MIT licence) has a C# library, a Python module, the example in both languages and its own guide. You don't need TABTAK's source.</p></div></div>
 <div class="fig"><img src="{{SHOTS}}/plugin-context-crop.png" style="max-width:60%"></div>
+<div class="two">
+<div class="fig"><img src="{{SHOTS}}/plugin-provides-crop.png"></div>
+<div><p><b>A plugin that brings maps and an account (v0.9.39).</b> Its page lists what it provides before you turn it on: a TAK Server account (used like the built-in one, see TAK Server), a certificate and the map servers that get it, maps, and elevation. The maps join the Maps list, and the elevation is used when you follow the terrain. <b>Turn off</b> takes all of it away again. The folder holds the keys themselves, so don't pass such a plugin on to people it isn't meant for.</p></div></div>
 <h2>Updates</h2>
 <div class="two">
 <div class="fig"><img src="{{SHOTS}}/update-crop.png"></div>
