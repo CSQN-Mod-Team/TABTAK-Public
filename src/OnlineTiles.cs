@@ -47,7 +47,7 @@ namespace ArmaTakMap
             s.ServerParts = (V("serverParts") ?? "").Split(new[] { ' ', ',' }, StringSplitOptions.RemoveEmptyEntries);
             s.InvertY = (V("invertYCoordinate") ?? "").Equals("true", StringComparison.OrdinalIgnoreCase);
             var bg = V("backgroundColor");
-            if (bg != null && bg.StartsWith("#") && bg.Length == 7 &&
+            if (bg != null && bg.StartsWith("#", StringComparison.Ordinal) && bg.Length == 7 &&
                 int.TryParse(bg.Substring(1), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out int rgb))
                 s.Background = Color.FromArgb(255, Color.FromArgb(rgb));
             if (s.MaxZoom < s.MinZoom) s.MaxZoom = s.MinZoom;
@@ -316,12 +316,14 @@ namespace ArmaTakMap
             catch (WebException ex) when (ex.Response is HttpWebResponse r && (r.StatusCode == HttpStatusCode.NotFound || r.StatusCode == HttpStatusCode.NoContent))
             {
                 // Outside the map's coverage: don't ask again this session.
+                r.Dispose();   // or the connection stays taken until the garbage collector runs
                 lock (_lock) _retryAfter[k] = DateTime.MaxValue;
             }
             catch (Exception ex)
             {
                 Interlocked.Increment(ref Failed);
                 LastError = ex is WebException we && we.Response is HttpWebResponse hr ? $"HTTP {(int)hr.StatusCode}" : ex.Message;
+                (ex as WebException)?.Response?.Dispose();
                 lock (_lock) _retryAfter[k] = DateTime.UtcNow.AddSeconds(30);
             }
         }

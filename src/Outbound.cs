@@ -183,7 +183,7 @@ namespace ArmaTakMap
             string conv = string.IsNullOrEmpty(ev.ChatId) || ev.ChatId == CotWriter.AllChatRooms ? CotWriter.AllChatRooms : ev.ChatId;
             var m = new ChatMessage
             {
-                Conversation = conv, From = ev.ChatSender ?? ev.Callsign ?? "?", Text = ev.Remarks,
+                Conversation = conv, From = !string.IsNullOrEmpty(ev.ChatSender) ? ev.ChatSender : !string.IsNullOrEmpty(ev.Callsign) ? ev.Callsign : "?", Text = ev.Remarks,
                 Id = ev.MessageId ?? ev.Uid, Time = DateTime.Now,
             };
             lock (_lock)
@@ -204,7 +204,7 @@ namespace ArmaTakMap
             lock (_lock)
             {
                 _all.Add(new ChatMessage { Conversation = conv, From = from, Text = text, Id = id, Time = DateTime.Now, Outgoing = true });
-                if (id != null) _ids.Add(id);
+                if (id != null && _ids.Add(id)) _idOrder.Enqueue(id);
                 if (conv != CotWriter.AllChatRooms && title != null) _titles[conv] = title;
                 Trim();
                 Version++;
@@ -265,8 +265,8 @@ namespace ArmaTakMap
         {
             get
             {
-                string b = Base.StartsWith("ACRE_") ? Base.Substring(5) : Base;
-                if (b.StartsWith("PRC")) b = "PRC-" + b.Substring(3);
+                string b = Base.StartsWith("ACRE_", StringComparison.Ordinal) ? Base.Substring(5) : Base;
+                if (b.StartsWith("PRC", StringComparison.Ordinal)) b = "PRC-" + b.Substring(3);
                 return b + " #" + Number;
             }
         }

@@ -24,17 +24,20 @@ head -1 "$HERE/README.md" | grep -q "v$VER" && log "PASS  README title version" 
 grep -q 'level="asInvoker"' "$HERE/src/app.manifest" && log "PASS  runs at normal user level (asInvoker)" || { log "FAIL  manifest is not asInvoker"; FAILS=$((FAILS+1)); }
 
 log "== Scenario and protocol checks (TABTAK's own parser and track store)"
-(cd "$HERE/tests" && dotnet run -c Release --no-build -- "$OUT/unit-results.txt" > "$OUT/unit-tests.log" 2>&1)
+rm -rf "$OUT/unit-results.txt" "$OUT/ui"   # never count results of an earlier run
+(cd "$HERE/tests" && dotnet run -c Release --no-build -- "$OUT/unit-results.txt" > "$OUT/unit-tests.log" 2>&1); URC=$?
 UP=$(grep -c '^PASS' "$OUT/unit-results.txt" 2>/dev/null || true); UF=$(grep -c '^FAIL' "$OUT/unit-results.txt" 2>/dev/null || true); UP=${UP:-0}; UF=${UF:-0}
 [ "$UP" -gt 0 ] || UF=$((UF+1))
+[ "$URC" -eq 0 ] || [ "$UF" -gt 0 ] || { UF=1; log "FAIL  scenario/protocol checks exited with $URC (see unit-tests.log)"; }
 log "scenario/protocol checks: $UP passed, $UF failed"; FAILS=$((FAILS+UF))
 
 log "== Window checks (real TABTEST window, Mono + Xvfb, TABTAK's listeners as the target)"
 WORK="$(mktemp -d)"; cp "$HERE"/tests/UiCheck/bin/Release/net48/*.exe "$WORK/"; mkdir -p "$WORK/home"
 DISP=:$((80 + RANDOM % 9)); Xvfb $DISP -screen 0 1400x900x24 >/dev/null 2>&1 & XV=$!; sleep 1
-(cd "$WORK" && HOME="$WORK/home" DISPLAY=$DISP timeout 240 mono UiCheck.exe "$OUT/ui" > "$OUT/ui-check.log" 2>&1)
+(cd "$WORK" && HOME="$WORK/home" DISPLAY=$DISP timeout 240 mono UiCheck.exe "$OUT/ui" > "$OUT/ui-check.log" 2>&1); WRC=$?
 WP=$(grep -c '^PASS' "$OUT/ui/results.txt" 2>/dev/null || true); WF=$(grep -c '^FAIL' "$OUT/ui/results.txt" 2>/dev/null || true); WP=${WP:-0}; WF=${WF:-0}
 [ "$WP" -gt 0 ] || WF=$((WF+1))
+[ "$WRC" -eq 0 ] || [ "$WF" -gt 0 ] || { WF=1; log "FAIL  window checks exited with $WRC (see ui-check.log)"; }
 log "window checks: $WP passed, $WF failed"; FAILS=$((FAILS+WF))
 
 if [ -n "${TABTAK_EXE:-}" ] && [ -f "$TABTAK_EXE" ]; then
@@ -64,5 +67,6 @@ kill $XV 2>/dev/null; rm -rf "$WORK"
   echo "- Real Arma/ArmaTAK: formats are copied from TABTAK's tests and send_test_cot.py, which mirror ArmaTAK 1.1.1."
   echo "- The online basemap under the picture (tile host not reachable from the build machine)."
 } > "$REPORT"
-if [ "$FAILS" -eq 0 ]; then log "GATE PASSED"; else log "GATE FAILED ($FAILS)"; fi
-exit $FAILS
+if [ "$FAILS" -eq 0 ]; then log "GATE PASSED"; exit 0; fi
+log "GATE FAILED ($FAILS)"
+exit 1

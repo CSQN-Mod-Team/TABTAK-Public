@@ -254,7 +254,7 @@ namespace ArmaTakMap
             foreach (var p in parts.Select(x => x.Trim()))
             {
                 var up = p.ToUpperInvariant();
-                if (up.StartsWith("PRIMARY KEY") || up.StartsWith("UNIQUE") || up.StartsWith("CONSTRAINT") || up.StartsWith("CHECK") || up.StartsWith("FOREIGN")) continue;
+                if (up.StartsWith("PRIMARY KEY", StringComparison.Ordinal) || up.StartsWith("UNIQUE", StringComparison.Ordinal) || up.StartsWith("CONSTRAINT", StringComparison.Ordinal) || up.StartsWith("CHECK", StringComparison.Ordinal) || up.StartsWith("FOREIGN", StringComparison.Ordinal)) continue;
                 var m = Regex.Match(p, "^[\"`\\[]?([^\"`\\]\\s]+)[\"`\\]]?\\s*(.*)$", RegexOptions.Singleline);
                 if (m.Success) list.Add((m.Groups[1].Value.ToLowerInvariant(), m.Groups[2].Value.ToLowerInvariant()));
             }

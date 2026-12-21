@@ -59,7 +59,7 @@ namespace ArmaTakMap
         /// <summary>The 2525C lookup key for a CoT type, e.g. a-f-G-U-C-I -> "f|S-G-UCI---", or null.</summary>
         public static string Key(string cotType)
         {
-            if (string.IsNullOrEmpty(cotType) || !cotType.StartsWith("a-")) return null;
+            if (string.IsNullOrEmpty(cotType) || !cotType.StartsWith("a-", StringComparison.Ordinal)) return null;
             var p = cotType.Split('-');
             if (p.Length < 3 || p[1].Length != 1 || p[2].Length != 1) return null;
             var fn = new StringBuilder();

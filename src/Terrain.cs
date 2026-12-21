@@ -85,7 +85,7 @@ namespace ArmaTakMap
         public static bool IsSatellite(Tileset t)
         {
             string layer = LayerOf(t.Path).ToLowerInvariant();
-            if (layer.StartsWith("sat") || layer.StartsWith("imagery")) return true;
+            if (layer.StartsWith("sat", StringComparison.Ordinal) || layer.StartsWith("imagery", StringComparison.Ordinal)) return true;
             string name = t.Name ?? "";
             return name.IndexOf("satellite", StringComparison.OrdinalIgnoreCase) >= 0 || name.IndexOf("imagery", StringComparison.OrdinalIgnoreCase) >= 0;
         }
@@ -135,7 +135,7 @@ namespace ArmaTakMap
             void Add(string u)
             {
                 u = (u ?? "").Trim();
-                if (u.Length == 0 || u.StartsWith("#") || list.Contains(u, StringComparer.OrdinalIgnoreCase)) return;
+                if (u.Length == 0 || u.StartsWith("#", StringComparison.Ordinal) || list.Contains(u, StringComparer.OrdinalIgnoreCase)) return;
                 if (Uri.TryCreate(u, UriKind.Absolute, out var uri) && (uri.Scheme == "https" || (uri.Scheme == "http" && uri.IsLoopback))) list.Add(u);
             }
             foreach (var u in (setting ?? "").Split('|')) Add(u);
@@ -181,7 +181,9 @@ namespace ArmaTakMap
             string Str(Dictionary<string, object> d, string k) => d.TryGetValue(k, out var v) ? v as string : null;
             foreach (var o in list.OfType<Dictionary<string, object>>())
             {
-                var t = new CatalogTerrain { World = Str(o, "world"), Name = Str(o, "name") };
+                // The terrain's name becomes part of a file name: a plain worldName only (as for the name ArmaTAK reports).
+                string world = Str(o, "world");
+                var t = new CatalogTerrain { World = CotParser.CleanWorld(world) == null ? null : world.Trim(), Name = Str(o, "name") };
                 if (o.TryGetValue("sources", out var ss) && ss is List<object> sl)
                     foreach (var so in sl.OfType<Dictionary<string, object>>()) t.Sources.Add(new CatalogSource { Name = Str(so, "name"), Xml = Str(so, "xml"), Base = baseUrl });
                 if (!string.IsNullOrEmpty(t.World)) cat.Terrains.Add(t);
@@ -196,7 +198,14 @@ namespace ArmaTakMap
             public Json(string s) { _s = s ?? ""; }
             void Ws() { while (_i < _s.Length && char.IsWhiteSpace(_s[_i])) _i++; }
             char Peek() { Ws(); if (_i >= _s.Length) throw new FormatException("Unexpected end of JSON"); return _s[_i]; }
+            int _depth;
             public object Value()
+            {
+                // A map list of "[[[[..." must not overflow the stack (that cannot be caught and closes TABTAK).
+                if (++_depth > 64) throw new FormatException("JSON nested too deep");
+                try { return Read(); } finally { _depth--; }
+            }
+            object Read()
             {
                 char c = Peek();
                 if (c == '{')
@@ -306,10 +315,19 @@ namespace ArmaTakMap
         public static string LocalName(Uri u, string world)
         {
             string name = System.IO.Path.GetFileName(u.AbsolutePath);
-            if (!name.EndsWith(".xml", StringComparison.OrdinalIgnoreCase) || name.IndexOfAny(System.IO.Path.GetInvalidFileNameChars()) >= 0 || name.StartsWith(".")) return null;
+            if (!name.EndsWith(".xml", StringComparison.OrdinalIgnoreCase) || name.IndexOfAny(System.IO.Path.GetInvalidFileNameChars()) >= 0 || name.StartsWith(".", StringComparison.Ordinal)) return null;
             // Keep the terrain in the file name so the map is matched to it later.
             if (!string.Equals(WorldOf(name), world, StringComparison.OrdinalIgnoreCase)) name = world.ToLowerInvariant() + "_" + name;
             return name;
+        }
+
+        /// <summary>The full path of a file directly in dir, or null when the name would leave it.</summary>
+        public static string Inside(string dir, string name)
+        {
+            if (string.IsNullOrEmpty(name) || name.IndexOfAny(new[] { '/', '\\', ':' }) >= 0 || name == "." || name == "..") return null;
+            string root = System.IO.Path.GetFullPath(dir).TrimEnd(System.IO.Path.DirectorySeparatorChar) + System.IO.Path.DirectorySeparatorChar;
+            string dest = System.IO.Path.GetFullPath(System.IO.Path.Combine(root, name));
+            return dest.StartsWith(root, StringComparison.OrdinalIgnoreCase) ? dest : null;
         }
 
         /// <summary>
@@ -318,7 +336,8 @@ namespace ArmaTakMap
         /// </summary>
         public static string WriteSource(string dir, string name, string xml)
         {
-            string dest = System.IO.Path.Combine(dir, name);
+            string dest = Inside(dir, name);
+            if (dest == null) return null;
             if (File.Exists(dest))
             {
                 try { if (File.ReadAllText(dest, Encoding.UTF8) == xml) return "same"; } catch { }

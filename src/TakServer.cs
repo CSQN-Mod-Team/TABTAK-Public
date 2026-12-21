@@ -129,12 +129,14 @@ namespace ArmaTakMap
             _thread.Start();
         }
 
+        static readonly Regex XmlDeclRx = new Regex(@"^\s*<\?xml[^>]*\?>", RegexOptions.CultureInvariant);
+
         /// <summary>Queues CoT for the server. False if not connected (the caller sends it to ArmaTAK instead).</summary>
         public bool Send(string xml)
         {
             if (!Connected || string.IsNullOrEmpty(xml)) return false;
             // The server takes events one after another: drop the XML declaration.
-            xml = Regex.Replace(xml, @"^\s*<\?xml[^>]*\?>", "");
+            xml = XmlDeclRx.Replace(xml, "");
             return _outbox.TryAdd(xml);
         }
 
@@ -178,7 +180,7 @@ namespace ArmaTakMap
                     var writer = new Thread(() => WriteLoop(ssl)) { IsBackground = true, Name = "takserver-w" };
                     writer.Start();
                     lock (_subscribed) _subscribed.Clear();
-                    var missions = new Thread(() => MissionLoop(p)) { IsBackground = true, Name = "takserver-m" };
+                    var missions = new Thread(() => MissionLoop(p, ssl)) { IsBackground = true, Name = "takserver-m" };
                     missions.Start();
                     ReadLoop(ssl);
                 }
@@ -188,6 +190,7 @@ namespace ArmaTakMap
                     Status = $"TAK Server {p.Host}: {ex.Message} (retrying in {backoff} s)";
                 }
                 Connected = false;
+                _missionPoke.Set();
                 try { _stream?.Dispose(); } catch { }
                 try { _tcp?.Close(); } catch { }
                 for (int i = 0; i < backoff * 10 && _running; i++) Thread.Sleep(100);
@@ -204,7 +207,7 @@ namespace ArmaTakMap
             {
                 int n = s.Read(buf, 0, buf.Length);
                 if (n <= 0) throw new IOException("the server closed the connection");
-                bytes.AddRange(buf.Take(n));
+                for (int i = 0; i < n; i++) bytes.Add(buf[i]);
                 // Keep a multi-byte character split across reads whole.
                 int valid = Utf8Prefix(bytes);
                 text.Append(Encoding.UTF8.GetString(bytes.GetRange(0, valid).ToArray()));
@@ -213,8 +216,8 @@ namespace ArmaTakMap
                     foreach (var ev in CotParser.Parse(xml))
                     {
                         if (ev.Type == "t-x-c-t" || ev.Type == "t-x-c-t-r") continue;   // pings
-                        if (ev.Type.StartsWith("t-x-m-")) { _missionPoke.Set(); continue; } // a Data Sync mission changed
-                        if (ev.Type.StartsWith("y-a-")) continue;                        // ArmaTAK-private, never from a server
+                        if (ev.Type.StartsWith("t-x-m-", StringComparison.Ordinal)) { _missionPoke.Set(); continue; } // a Data Sync mission changed
+                        if (ev.Type.StartsWith("y-a-", StringComparison.Ordinal)) continue;                        // ArmaTAK-private, never from a server
                         Interlocked.Increment(ref Received);
                         _store.Apply(ev, FeedRole.Team);
                     }
@@ -264,10 +267,11 @@ namespace ArmaTakMap
         /// account can see, subscribes to each, and loads what is in them, so graphics built before a
         /// session show up for everyone who joins later. They stay until removed from the mission.
         /// </summary>
-        void MissionLoop(TakServerProfile p)
+        void MissionLoop(TakServerProfile p, Stream mine)
         {
             string baseUrl = $"https://{p.Host}:{p.MissionPort}/Marti/api";
-            while (_running && Connected && Profile == p)
+            // Each connection has its own loop: one left over from a dropped connection ends here.
+            while (_running && Connected && Profile == p && ReferenceEquals(_stream, mine))
             {
                 try
                 {
@@ -282,7 +286,7 @@ namespace ArmaTakMap
                         lock (_subscribed) isNew = _subscribed.Add(name);
                         if (isNew) Marti("PUT", baseUrl + "/missions/" + esc + "/subscription?uid=" + Uri.EscapeDataString(ClientUid()), null);
                         var events = CotParser.Parse(Marti("GET", baseUrl + "/missions/" + esc + "/cot", null))
-                            .Where(e => !e.Type.StartsWith("y-a-") && !e.IsChat && !e.IsDelete).ToList();
+                            .Where(e => !e.Type.StartsWith("y-a-", StringComparison.Ordinal) && !e.IsChat && !e.IsDelete).ToList();
                         _store.ApplyMission(name, events);
                         items += events.Count;
                     }
@@ -379,7 +383,7 @@ namespace ArmaTakMap
             }
             catch (WebException ex) when (ex.Response is HttpWebResponse hr)
             {
-                throw new IOException($"{method} {new Uri(url).AbsolutePath} failed ({(int)hr.StatusCode} {hr.StatusDescription})");
+                using (hr) throw new IOException($"{method} {new Uri(url).AbsolutePath} failed ({(int)hr.StatusCode} {hr.StatusDescription})");
             }
         }
 
@@ -482,7 +486,7 @@ namespace ArmaTakMap
             }
             catch (WebException ex) when (ex.Response is HttpWebResponse hr)
             {
-                throw new IOException(hr.StatusCode == HttpStatusCode.Unauthorized
+                using (hr) throw new IOException(hr.StatusCode == HttpStatusCode.Unauthorized
                     ? "wrong username or password" : $"enrollment failed ({(int)hr.StatusCode} {hr.StatusDescription})");
             }
         }
@@ -561,7 +565,7 @@ namespace ArmaTakMap
             foreach (var line in Encoding.UTF8.GetString(info).Split('\n'))
             {
                 var t = line.Trim();
-                if (t.Length == 0 || t.StartsWith("#")) continue;
+                if (t.Length == 0 || t.StartsWith("#", StringComparison.Ordinal)) continue;
                 int eq = t.IndexOf('=');
                 if (eq > 0) kv[t.Substring(0, eq).Trim()] = t.Substring(eq + 1).Trim();
             }
@@ -809,7 +813,7 @@ namespace ArmaTakMap
             string N(double v) => v.ToString("0.0000000", CultureInfo.InvariantCulture);
             string X(string v) => SecurityElement.Escape(v ?? "");
             string hae = double.IsNaN(self.Hae) ? "9999999.0" : self.Hae.ToString("0.0", CultureInfo.InvariantCulture);
-            string type = string.IsNullOrEmpty(self.Type) || !self.Type.StartsWith("a-f") ? "a-f-G-U-C" : self.Type;
+            string type = string.IsNullOrEmpty(self.Type) || !self.Type.StartsWith("a-f", StringComparison.Ordinal) ? "a-f-G-U-C" : self.Type;
             var sb = new StringBuilder();
             sb.Append($"<event version=\"2.0\" uid=\"{X(self.Uid)}\" type=\"{X(type)}\" how=\"m-g\" time=\"{T(now)}\" start=\"{T(now)}\" stale=\"{T(now.AddSeconds(30))}\">");
             sb.Append($"<point lat=\"{N(self.Lat)}\" lon=\"{N(self.Lon)}\" hae=\"{hae}\" ce=\"9999999.0\" le=\"9999999.0\"/>");

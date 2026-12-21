@@ -219,7 +219,7 @@ namespace ArmaTakMap
 
         public bool FitAll()
         {
-            var tracks = Store == null ? null : Visible(Store.Snapshot()).Where(t => t.Event.Type.StartsWith("a-") || t.Event.IsDrawing).ToList();
+            var tracks = Store == null ? null : Visible(Store.Snapshot()).Where(t => t.Event.Type.StartsWith("a-", StringComparison.Ordinal) || t.Event.IsDrawing).ToList();
             if (tracks != null && tracks.Count > 0)
             {
                 double n = tracks.Max(t => t.Event.Lat), s = tracks.Min(t => t.Event.Lat);
@@ -528,7 +528,7 @@ namespace ArmaTakMap
                     case "up": FollowSelf = false; Pan(0, -Height / 3); break;
                     case "down": FollowSelf = false; Pan(0, Height / 3); break;
                     default:
-                        if (id.StartsWith("tool:")) TopTools.FirstOrDefault(t => t.Id == id.Substring(5))?.Run();
+                        if (id.StartsWith("tool:", StringComparison.Ordinal)) TopTools.FirstOrDefault(t => t.Id == id.Substring(5))?.Run();
                         break;
                 }
                 Invalidate();
@@ -626,7 +626,7 @@ namespace ArmaTakMap
         }
 
         public static bool Drawable(CotEvent e)
-            => !e.Type.StartsWith("b-t-f") && !e.Type.StartsWith("t-") && !(e.Lat == 0 && e.Lon == 0);
+            => !e.Type.StartsWith("b-t-f", StringComparison.Ordinal) && !e.Type.StartsWith("t-", StringComparison.Ordinal) && !(e.Lat == 0 && e.Lon == 0);
 
         // ---------- painting ----------
 
@@ -658,7 +658,7 @@ namespace ArmaTakMap
             if (PluginOverlay != null) { var st = g.Save(); PluginOverlay(g, View, _dpi); g.Restore(st); }
             if (Drawing != null) DrawDraft(g);
             if (ShowTrails)
-                foreach (var t in tracks.Where(t => t.Trail.Count > 1 && t.Event.Type.StartsWith("a-")))
+                foreach (var t in tracks.Where(t => t.Trail.Count > 1 && t.Event.Type.StartsWith("a-", StringComparison.Ordinal)))
                 {
                     var pts = t.Trail.Select(p => View.ToScreen(p.Lat, p.Lon)).ToArray();
                     using (var pen = new Pen(Color.FromArgb(110, AffColor(t.Event.Affiliation)), S(1.5f)) { DashStyle = DashStyle.Dot })
@@ -668,7 +668,7 @@ namespace ArmaTakMap
             DrawNineLineLines(g, tracks);
             var now = DateTime.UtcNow;
             foreach (var t in tracks.Where(t => !t.Event.IsDrawing && Drawable(t.Event) && t.Event.Uid != Store.SelfUid)
-                                    .OrderBy(t => t.Event.Type.StartsWith("a-") ? 1 : 0))
+                                    .OrderBy(t => t.Event.Type.StartsWith("a-", StringComparison.Ordinal) ? 1 : 0))
                 DrawTrack(g, t, now);
             var me = tracks.FirstOrDefault(t => t.Event.Uid == Store?.SelfUid);
             if (me != null) DrawSelf(g, me.Event);
@@ -738,8 +738,6 @@ namespace ArmaTakMap
         bool _baseWorld, _baseOutline;
         DateTime _baseAt;
 
-        /// <summary>Forget the cached basemap: the next paint draws it again.</summary>
-        public void InvalidateBase() { _baseGen = -1; Invalidate(); }
 
         void DrawBase(Graphics g)
         {
@@ -997,7 +995,7 @@ namespace ArmaTakMap
             int alpha = old ? 130 : 255;
             float s = S(11);
 
-            if (e.Type.StartsWith("a-"))
+            if (e.Type.StartsWith("a-", StringComparison.Ordinal))
             {
                 DrawUnitSymbol(g, e, p, s, alpha);
                 if (e.ShowsHeading)
@@ -1050,7 +1048,7 @@ namespace ArmaTakMap
             if (e.Uid == SelectedUid)
                 using (var pen = new Pen(Color.Yellow, S(2)))
                     g.DrawEllipse(pen, p.X - s * 1.8f, p.Y - s * 1.8f, s * 3.6f, s * 3.6f);
-            if (ShowLabels && !e.HideLabel) DrawLabel(g, e.DisplayName, p.X + (e.Type.StartsWith("a-") ? S(22) : s * 1.6f), p.Y - S(7), alpha, e.Type.StartsWith("a-") ? 1 : 2);
+            if (ShowLabels && !e.HideLabel) DrawLabel(g, e.DisplayName, p.X + (e.Type.StartsWith("a-", StringComparison.Ordinal) ? S(22) : s * 1.6f), p.Y - S(7), alpha, e.Type.StartsWith("a-", StringComparison.Ordinal) ? 1 : 2);
         }
 
         /// <summary>
@@ -1129,9 +1127,9 @@ namespace ArmaTakMap
         Color MarkerColor(CotEvent e)
         {
             if (e.StrokeArgb.HasValue) return Color.FromArgb(255, Color.FromArgb(e.StrokeArgb.Value));
-            if (e.Type.StartsWith("b-m-p-s-p-loc")) return Color.DeepSkyBlue;
-            if (e.Type.StartsWith("b-i-v")) return Color.Orange;
-            if (e.Type.StartsWith("b-m-p")) return Color.White;
+            if (e.Type.StartsWith("b-m-p-s-p-loc", StringComparison.Ordinal)) return Color.DeepSkyBlue;
+            if (e.Type.StartsWith("b-i-v", StringComparison.Ordinal)) return Color.Orange;
+            if (e.Type.StartsWith("b-m-p", StringComparison.Ordinal)) return Color.White;
             return Color.LightGray;
         }
 
@@ -1233,18 +1231,18 @@ namespace ArmaTakMap
                     g.DrawPath(pen, path);
                     var box = path.GetBounds();
                     var inner = RectangleF.Inflate(box, -box.Width * 0.18f, -box.Height * 0.22f);
-                    if (fn.StartsWith("U-C-I"))
+                    if (fn.StartsWith("U-C-I", StringComparison.Ordinal))
                     {   // infantry: the cross
                         g.DrawLine(pen, box.Left, box.Top, box.Right, box.Bottom);
                         g.DrawLine(pen, box.Left, box.Bottom, box.Right, box.Top);
                     }
-                    else if (fn.StartsWith("E-V-A-A"))
+                    else if (fn.StartsWith("E-V-A-A", StringComparison.Ordinal))
                     {   // armoured personnel carrier: track oval plus cross
                         g.DrawEllipse(pen, inner);
                         g.DrawLine(pen, inner.Left, inner.Top, inner.Right, inner.Bottom);
                         g.DrawLine(pen, inner.Left, inner.Bottom, inner.Right, inner.Top);
                     }
-                    else if (fn.StartsWith("E-V-A") || fn.StartsWith("U-C-A"))
+                    else if (fn.StartsWith("E-V-A", StringComparison.Ordinal) || fn.StartsWith("U-C-A", StringComparison.Ordinal))
                         g.DrawEllipse(pen, inner);
                     else
                     {
@@ -1263,13 +1261,13 @@ namespace ArmaTakMap
 
         static string Glyph(string dim, string fn)
         {
-            if (fn.EndsWith("-Q") || fn == "Q") return "UAV";
-            if (dim == "A") return fn.StartsWith("M-H") || fn.StartsWith("C-H") ? "H" : fn.StartsWith("M-F") || fn.StartsWith("C-F") ? "F" : "";
+            if (fn.EndsWith("-Q", StringComparison.Ordinal) || fn == "Q") return "UAV";
+            if (dim == "A") return fn.StartsWith("M-H", StringComparison.Ordinal) || fn.StartsWith("C-H", StringComparison.Ordinal) ? "H" : fn.StartsWith("M-F", StringComparison.Ordinal) || fn.StartsWith("C-F", StringComparison.Ordinal) ? "F" : "";
             if (dim == "S") return "S";
-            if (fn.StartsWith("E-W-H")) return "ART";
-            if (fn.StartsWith("E-W")) return "W";
-            if (fn.StartsWith("E-V-U")) return "U";
-            if (fn.StartsWith("E-V")) return "V";
+            if (fn.StartsWith("E-W-H", StringComparison.Ordinal)) return "ART";
+            if (fn.StartsWith("E-W", StringComparison.Ordinal)) return "W";
+            if (fn.StartsWith("E-V-U", StringComparison.Ordinal)) return "U";
+            if (fn.StartsWith("E-V", StringComparison.Ordinal)) return "V";
             return "";
         }
 
@@ -1327,7 +1325,7 @@ namespace ArmaTakMap
                         if (!placed.Any(pr => pr.IntersectsWith(r))) { placed.Add(r); dy = off; break; }
                     }
                     if (dy == null) continue;
-                    var m = new Matrix(); m.Translate(l.x, l.y + dy.Value); path.Transform(m);
+                    using (var m = new Matrix()) { m.Translate(l.x, l.y + dy.Value); path.Transform(m); }
                     using (var halo = new Pen(Color.FromArgb(l.alpha * 200 / 255, 0, 0, 0), S(3)) { LineJoin = LineJoin.Round })
                         g.DrawPath(halo, path);
                     using (var br = new SolidBrush(Color.FromArgb(l.alpha, 255, 255, 255)))
@@ -1918,21 +1916,21 @@ namespace ArmaTakMap
 
         public static string Describe(string type)
         {
-            if (type.StartsWith("a-"))
+            if (type.StartsWith("a-", StringComparison.Ordinal))
             {
                 var p = type.Split('-');
                 string aff = p.Length > 1 ? (p[1] == "f" ? "Friendly" : p[1] == "h" ? "Hostile" : p[1] == "n" ? "Neutral" : p[1] == "u" ? "Unknown" : p[1] == "s" ? "Suspect" : p[1]) : "";
                 string fn = p.Length > 3 ? string.Join("-", p.Skip(3)) : "";
-                string what = fn.StartsWith("U-C-I") ? "infantry" : fn.StartsWith("E-V-A-T") ? "tank" : fn.StartsWith("E-V-A-A") ? "APC / IFV"
-                    : fn.StartsWith("E-V-A") ? "armoured vehicle" : fn.StartsWith("E-V-U") ? "utility vehicle" : fn.StartsWith("E-V") ? "vehicle"
-                    : fn.StartsWith("E-W-H") ? "artillery" : fn.StartsWith("E-W") ? "weapon" : fn.StartsWith("M-H") ? "helicopter"
-                    : fn.StartsWith("M-F") ? "fixed wing" : p.Length > 2 && p[2] == "S" ? "surface vessel" : p.Length > 2 && p[2] == "A" ? "air" : "ground";
-                if (fn.EndsWith("-Q")) what = "UAV (" + what + ")";
+                string what = fn.StartsWith("U-C-I", StringComparison.Ordinal) ? "infantry" : fn.StartsWith("E-V-A-T", StringComparison.Ordinal) ? "tank" : fn.StartsWith("E-V-A-A", StringComparison.Ordinal) ? "APC / IFV"
+                    : fn.StartsWith("E-V-A", StringComparison.Ordinal) ? "armoured vehicle" : fn.StartsWith("E-V-U", StringComparison.Ordinal) ? "utility vehicle" : fn.StartsWith("E-V", StringComparison.Ordinal) ? "vehicle"
+                    : fn.StartsWith("E-W-H", StringComparison.Ordinal) ? "artillery" : fn.StartsWith("E-W", StringComparison.Ordinal) ? "weapon" : fn.StartsWith("M-H", StringComparison.Ordinal) ? "helicopter"
+                    : fn.StartsWith("M-F", StringComparison.Ordinal) ? "fixed wing" : p.Length > 2 && p[2] == "S" ? "surface vessel" : p.Length > 2 && p[2] == "A" ? "air" : "ground";
+                if (fn.EndsWith("-Q", StringComparison.Ordinal)) what = "UAV (" + what + ")";
                 return $"{aff} {what}  [{type}]";
             }
-            if (type.StartsWith("b-m-p")) return $"Marker  [{type}]";
-            if (type.StartsWith("b-r-f-h-c")) return $"MEDEVAC request  [{type}]";
-            if (type.StartsWith("u-d")) return $"Drawing  [{type}]";
+            if (type.StartsWith("b-m-p", StringComparison.Ordinal)) return $"Marker  [{type}]";
+            if (type.StartsWith("b-r-f-h-c", StringComparison.Ordinal)) return $"MEDEVAC request  [{type}]";
+            if (type.StartsWith("u-d", StringComparison.Ordinal)) return $"Drawing  [{type}]";
             return type;
         }
     }

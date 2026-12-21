@@ -1856,6 +1856,17 @@ static partial class Program
         Check("map sync", "a terrain that already had a map also gets the map the server added (Lythium Satellite)", () => Read("lythium_Sat.xml").Contains("Lythium Satellite"));
         Check("map sync", "a map source the server changed is updated on this PC", () => Read("lythium_Topo.xml").Contains("/lythium/") && r.Updated == 1 && r.Added == 3);
         Check("map sync", "sources on another server are refused (security review S7)", () => !File.Exists(Path.Combine(dir, "kujari_x_Topo.xml")) && !File.Exists(Path.Combine(dir, "x_Topo.xml")));
+        Check("map sync", "a map list terrain whose name is a path is left out, and files stay inside the map folder", () =>
+        {
+            var bad = Terrain.ParseCatalog("{\"terrains\":[{\"world\":\"..\\\\..\\\\x\",\"name\":\"Bad\",\"sources\":[]},{\"world\":\"Salkhad\",\"name\":\"Good\",\"sources\":[]}]}");
+            return bad.Terrains.Count == 1 && bad.Terrains[0].World == "Salkhad"
+                && Terrain.Inside(dir, "a.xml") != null && Terrain.Inside(dir, "..\\a.xml") == null && Terrain.Inside(dir, "../a.xml") == null && Terrain.Inside(dir, "..") == null
+                && Terrain.WriteSource(dir, "../escaped.xml", "<customMapSource/>") == null;
+        });
+        Check("map sync", "deeply nested JSON in a map list is refused, not a stack overflow", () =>
+        {
+            try { Terrain.ParseCatalog(new string('[', 100000)); return false; } catch (FormatException) { return true; }
+        });
         Check("map sync", "what it wrote is recorded in mapsources\\.mapsync, with its map list", () =>
         {
             var m = MapSync.Manifest.Load(dir);
