@@ -11,7 +11,7 @@ using System.Windows.Forms;
 namespace ArmaTakMap
 {
     /// <summary>The map: basemap layers, CoT drawings and contacts, on-map buttons for tablet use.</summary>
-    public class MapView : Control
+    public partial class MapView : Control
     {
         public readonly Viewport View = new Viewport { CenterLat = 39.85, CenterLon = 25.2, Zoom = 10 };
         public readonly List<IMapLayer> Layers = new List<IMapLayer>();
@@ -274,6 +274,7 @@ namespace ArmaTakMap
             TrackPointer(e.Location);
             Focus();
             _sideDrag = Side.Contains(e.Location);
+            _videoDown = !_sideDrag && OnVideo(e.Location); _videoDrag = false;
             _down = _last = e.Location; _dragging = false; _mouseDown = true; _downUtc = DateTime.UtcNow;
             base.OnMouseDown(e);
         }
@@ -301,7 +302,7 @@ namespace ArmaTakMap
             new Rectangle(p.X - (int)S(12), p.Y - (int)S(12), (int)S(24) + 2, (int)S(24) + 2));
 
         /// <summary>The point is over the map itself, not the side panel or a button.</summary>
-        public bool OverMap(Point p) => !Side.Contains(p) && !_buttons.Any(b => b.rect.Contains(p));
+        public bool OverMap(Point p) => !Side.Contains(p) && !VideoRect.Contains(p) && !_buttons.Any(b => b.rect.Contains(p));
 
         /// <summary>v0.8.8: over the map the pointer is a small black + crosshair.</summary>
         public static readonly Color CrosshairColor = Color.Black;
@@ -420,6 +421,7 @@ namespace ArmaTakMap
                 _last = e.Location;
                 return;
             }
+            if (_mouseDown && _videoDown) { VideoMouseMove(e.Location); return; }
             if (Side.Contains(e.Location)) { base.OnMouseMove(e); return; }
             View.FromScreen(e.X, e.Y, out double lat, out double lon);
             if (_mouseDown && (HeldButtons(e.Button, _moveKeys) & (MouseButtons.Left | MouseButtons.Right)) != 0)
@@ -448,7 +450,7 @@ namespace ArmaTakMap
 
         protected override void OnMouseUp(MouseEventArgs e)
         {
-            bool click = _mouseDown && !_dragging;
+            bool click = _mouseDown && !_dragging && !_videoDrag;
             if (_freeDrag && Drawing != null) { View.FromScreen(e.X, e.Y, out double ulat, out double ulon); Drawing.DragEnd(ulat, ulon); Invalidate(); }
             _freeDrag = false;
             _mouseDown = false; _dragging = false;
@@ -464,9 +466,10 @@ namespace ArmaTakMap
             else if (click && e.Button == MouseButtons.Left)
             {
                 if (_sideDrag) { Side.Click(e.Location); Invalidate(); }
+                else if (_videoDown) VideoClick(e.Location);
                 else HandleClick(e.Location);
             }
-            _sideDrag = false;
+            _sideDrag = _videoDown = _videoDrag = false;
             base.OnMouseUp(e);
         }
 
@@ -498,6 +501,7 @@ namespace ArmaTakMap
         protected override void OnMouseDoubleClick(MouseEventArgs e)
         {
             if (Side.Contains(e.Location)) { Side.Click(e.Location); Invalidate(); return; }
+            if (OnVideo(e.Location)) return;
             if (_buttons.Any(b => b.rect.Contains(e.Location))) return;
             FollowSelf = false;
             ZoomBy(1, e.Location);
@@ -506,6 +510,7 @@ namespace ArmaTakMap
         protected override void OnMouseWheel(MouseEventArgs e)
         {
             if (Side.Contains(e.Location)) { Side.Wheel(e.Delta); Invalidate(); return; }
+            if (OnVideo(e.Location)) return;
             ZoomBy(e.Delta / 120.0 * 0.5, e.Location);
         }
 
@@ -633,6 +638,7 @@ namespace ArmaTakMap
         protected override void OnPaint(PaintEventArgs pe)
         {
             var g = pe.Graphics;
+            if (PaintVideoOnly(g, pe.ClipRectangle)) return;
             View.Width = VW; View.Height = Height;
             if (!CacheBase || Side.Open) g.Clear(Bg); // the cached basemap covers the whole map area
             var mapState = g.Save();
@@ -686,6 +692,7 @@ namespace ArmaTakMap
             if (me != null) DrawSelfBox(g, me);
             DrawFilterPill(g);
             if (all.Count == 0) DrawHint(g);
+            DrawVideo(g);
             float alertsBottom = DrawAlertBanners(g);
             if (!string.IsNullOrEmpty(Warning))
                 using (var f = new Font("Segoe UI", S(13), FontStyle.Bold, GraphicsUnit.Pixel))

@@ -72,6 +72,7 @@ static partial class Program
     {
         Console.OutputEncoding = Encoding.UTF8;
         Out = Path.GetFullPath(args[0]); Repo = Path.GetFullPath(args[1]); Ver = args.Length > 2 ? args[2] : "";
+        GateFfmpeg = TakeEnv("TABTAK_FFMPEG"); GateVideoUrl = TakeEnv("TABTAK_GATE_VIDEO_URL");
         Directory.CreateDirectory(Out);
         MainForm.Notifier = (o, text, title) => Notes.Add(title + ": " + text);
         Application.EnableVisualStyles();
@@ -1544,7 +1545,7 @@ static partial class Program
         Send(TeamPort, Ev("TGP-PILOT", "a-f-A-M-F-A", lat0 + 600 * mLat, lon0, "Hawg 1 (A-10C)", "<track course=\"90\" speed=\"120\"/>" + ce));
         Check("video", "an aircraft contact with ArmaTAK's <__video> arrives with its stream address", () => WaitFor(() => Get("TGP-PILOT")?.Event.Video?.Url == "rtsp://video.example.org:8554/8d8e30cb-202b-4772-b50e-687651b317e3"));
         Map.Select("TGP-PILOT"); Pump(300); Repaint();
-        Check("video", "its page has Watch video (first), the address and Copy video address", () => Page == "details" && PanelButton("▶ Watch video") != null && PanelButton("Copy video address") != null
+        Check("video", "its page has Watch video (first), the address and Copy video address", () => Page == "details" && PanelButton("▶ Watch video") != null && PanelButton("Open in another player") != null && PanelButton("Copy video address") != null
               && Map.Side.Items.OfType<TextItem>().Any(t => t.Text == "Video: rtsp://video.example.org:8554/8d8e30cb-202b-4772-b50e-687651b317e3"));
         Shot("video-details");
         var items = Map.ContextItems(Get("TGP-PILOT").Event);
@@ -2971,6 +2972,8 @@ static partial class Program
         Store = (TrackStore)Field(Form, "_store");
         // TABTAK_GATE_ONLY=packs runs just the checks of a plugin that provides things (TABTAK_GATE_PLUGIN names its folder).
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "packs") { PackChecks(); return; }
+        // TABTAK_GATE_ONLY=video runs just the video checks.
+        if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "video") { Directory.CreateDirectory(Path.Combine(Out, "guide")); VideoChecks(); VideoWindowChecks(); return; }
 
         Check("self lock", "TABTAK opens locked to self (locate button on) before any position arrives", () => Map.FollowSelf);
         // v0.9.20: with no Arma feed, TABTAK goes on the TAK Server by itself with the built-in BLUFOR account.
@@ -3201,6 +3204,7 @@ static partial class Program
         EmergencyChecks();
         MedevacChecks();
         VideoChecks();
+        VideoWindowChecks();
         RadioChecks();
         TakServerPageChecks();
 
