@@ -30,6 +30,8 @@ namespace ArmaTakMap
         /// <summary>A ready client certificate and the server's CA (the built-in account): no enrollment, no password.</summary>
         public X509Certificate2 Cert, Ca;
         public bool BuiltIn;
+        /// <summary>v0.9.39: the name of the plugin a built-in account came from, or null.</summary>
+        public string FromPlugin;
 
         public bool IsEmpty => string.IsNullOrEmpty(Host) || string.IsNullOrEmpty(Username);
         public string Key => $"{Host}|{EnrollPort}|{StreamPort}|{Username}|{Password}|{Cert?.Thumbprint}";
@@ -507,9 +509,32 @@ namespace ArmaTakMap
             {
                 if (_loaded) return _profile;
                 _loaded = true;
-                try { _profile = Load(Read(P12Name), Read(InfoName), Read(CaName)); }
+                try
+                {
+                    // Files beside the EXE come first, then a plugin's account, then one built into the EXE.
+                    if (_plugin != null && !File.Exists(Path.Combine(Settings.ExeDir ?? "", P12Name)))
+                    {
+                        Source = "plugin " + _plugin;
+                        _profile = Load(_plugP12, _plugInfo, _plugCa, _plugPassword);
+                        if (_profile != null) _profile.FromPlugin = _plugin;
+                    }
+                    else _profile = Load(Read(P12Name), Read(InfoName), Read(CaName));
+                }
                 catch (Exception ex) { _profile = null; Source = "unreadable: " + ex.Message; }
                 return _profile;
+            }
+        }
+
+        static string _plugin, _plugPassword;
+        static byte[] _plugP12, _plugInfo, _plugCa;
+
+        /// <summary>v0.9.39: the account a plugin provides (null name = none). The next Get() uses it.</summary>
+        public static void SetPlugin(string name, byte[] p12, byte[] info, byte[] ca, string password)
+        {
+            lock (_lock)
+            {
+                _plugin = name; _plugP12 = p12; _plugInfo = info; _plugCa = ca; _plugPassword = password;
+                _loaded = false; _profile = null; Source = "";
             }
         }
 
@@ -529,7 +554,7 @@ namespace ArmaTakMap
         /// Builds the profile from the .p12 and the info text (null if either is missing). The server CA comes from
         /// the .p12, else from <paramref name="caCer"/> (Mono drops the CA when it reads a .p12).
         /// </summary>
-        public static TakServerProfile Load(byte[] p12, byte[] info, byte[] caCer = null)
+        public static TakServerProfile Load(byte[] p12, byte[] info, byte[] caCer = null, string password = Password)
         {
             if (p12 == null || info == null) { if (p12 == null) Source = "none"; return null; }
             var kv = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -545,7 +570,7 @@ namespace ArmaTakMap
 
             // UserKeySet, not EphemeralKeySet: Windows TLS (SChannel) cannot sign with an ephemeral key.
             var all = new X509Certificate2Collection();
-            all.Import(p12, Password, X509KeyStorageFlags.UserKeySet | X509KeyStorageFlags.Exportable);
+            all.Import(p12, password, X509KeyStorageFlags.UserKeySet | X509KeyStorageFlags.Exportable);
             var leaf = all.Cast<X509Certificate2>().FirstOrDefault(c => c.HasPrivateKey);
             if (leaf == null) throw new IOException("no certificate with a key in " + P12Name);
             var ca = all.Cast<X509Certificate2>().FirstOrDefault(c => !c.HasPrivateKey && c.Subject == leaf.Issuer)
@@ -564,7 +589,7 @@ namespace ArmaTakMap
         {
             var p = Get();
             return p == null ? "No built-in TAK Server account (" + Source + ")."
-                : $"Built-in account {p.Username} ({p.RoleLabel}) on {p.Host}, certificate valid to {p.Cert.NotAfter:yyyy-MM-dd} ({Source}).";
+                : (p.FromPlugin != null ? "Account" : "Built-in account") + $" {p.Username} ({p.RoleLabel}) on {p.Host}, certificate valid to {p.Cert.NotAfter:yyyy-MM-dd} ({Source}).";
         }
     }
 

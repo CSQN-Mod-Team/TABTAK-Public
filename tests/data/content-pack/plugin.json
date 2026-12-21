@@ -1,0 +1,15 @@
+{
+  "id": "content-pack",
+  "name": "Test pack",
+  "version": "1.0.0",
+  "author": "TABTAK release check",
+  "description": "A test account, a map certificate, a map, a map list and elevation. The keys are made for this test and open nothing.",
+  "api": 1,
+  "provides": {
+    "tak_account": { "p12": "certs/tak.p12", "ca": "certs/ca.cer", "password": "test", "host": "127.0.0.1", "stream_port": 9, "role": "west" },
+    "client_cert": { "p12": "certs/map.p12", "password": "test", "hosts": ["maps.example.org"] },
+    "map_sources": "maps",
+    "map_lists": ["https://maps.example.org/terrains.json"],
+    "elevation": "elevation"
+  }
+}

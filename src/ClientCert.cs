@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Security.Cryptography.X509Certificates;
 
@@ -41,6 +43,11 @@ namespace ArmaTakMap
             }
         }
 
+        /// <summary>v0.9.39: a certificate a plugin provides, offered only to the map servers it names.</summary>
+        public class PluginCert { public string Name; public string[] Hosts; public X509Certificate2 Cert; }
+        static volatile List<PluginCert> _plugins = new List<PluginCert>();
+        public static void SetPlugins(List<PluginCert> certs) { _plugins = certs; }
+
         static byte[] ReadResource()
         {
             using (var s = typeof(ClientCert).Assembly.GetManifestResourceStream("ArmaTakMap.tabtak-client.p12"))
@@ -55,12 +62,22 @@ namespace ArmaTakMap
         {
             if (req == null || !string.Equals(req.RequestUri.Scheme, "https", StringComparison.OrdinalIgnoreCase)) return;
             var c = Get();
+            // A tabtak-client.p12 beside the EXE comes first, then a plugin's for this server, then the built-in one.
+            var p = _plugins.FirstOrDefault(x => x.Hosts.Contains(req.RequestUri.Host, StringComparer.OrdinalIgnoreCase));
+            if (p != null && (c == null || Source == "built in"))
+            {
+                c = p.Cert;
+                req.ConnectionGroupName = c.Thumbprint;   // never reuse a connection opened without it
+            }
             if (c != null) req.ClientCertificates.Add(c);
         }
 
         public static string Describe()
         {
             var c = Get();
+            var given = _plugins;
+            if (given.Count > 0 && (c == null || Source == "built in"))
+                return string.Join(" ", given.Select(p => "Client certificate " + p.Cert.GetNameInfo(X509NameType.SimpleName, false) + ", valid to " + p.Cert.NotAfter.ToString("yyyy-MM-dd") + ", for " + string.Join(", ", p.Hosts) + " (plugin " + p.Name + ")."));
             return c == null ? "No client certificate (" + Source + ")."
                 : "Client certificate " + c.GetNameInfo(X509NameType.SimpleName, false) + ", valid to " + c.NotAfter.ToString("yyyy-MM-dd") + " (" + Source + ").";
         }

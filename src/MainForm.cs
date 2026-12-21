@@ -499,10 +499,13 @@ namespace ArmaTakMap
         {
             if (_settings.Elevation != TerrainElevation.Mode) return;
             string root = TerrainElevation.Root(_settings);
-            var list = TerrainElevation.Index(root);
+            // The player's own folder first, then what plugins provide (v0.9.39).
+            var given = ArmaTakMap.Plugins.PluginPacks.ElevationRoots.SelectMany(TerrainElevation.Index).ToList();
+            var list = TerrainElevation.Index(root).Concat(given).ToList();
             string world = CurrentWorld;
             var e = TerrainElevation.ForWorld(list, world);
             if (e == null && world == null && _store.Self?.Event is CotEvent me) e = TerrainElevation.ForPosition(list, me.Lat, me.Lon);
+            if (e == null && world == null) e = given.FirstOrDefault();   // no terrain known yet: as the built-in DTED did
             string key = e != null ? "dted:" + e.Dir : world == null || world == "salkhad" ? "builtin" : "none:" + world;
             if (!force && key == _elevKey) return;
             _elevKey = key; _elevEntry = e; _elevNote = null;
@@ -642,6 +645,8 @@ namespace ArmaTakMap
             if (follow)
             {
                 int n = TerrainElevation.Index(TerrainElevation.Root(_settings)).Count;
+                var given = ArmaTakMap.Plugins.PluginPacks.ElevationRoots.SelectMany(TerrainElevation.Index).Select(x => x.Name).ToList();
+                if (given.Count > 0) Side.Text("From plugins: " + string.Join(", ", given) + ".", Color.Gray, 12);
                 Side.Text(n == 0 ? "No terrain elevation in " + TerrainElevation.Root(_settings) + (ElevationGrid.HasBuiltIn ? ": the built-in Salkhad DTED is used" : "") + ". Put the per-terrain DTED there, or choose its folder under Advanced settings."
                                  : $"DTED for {n} terrains in {TerrainElevation.Root(_settings)}. TABTAK loads the one for the terrain ArmaTAK reports.", Color.Gray, 12);
             }
@@ -1103,7 +1108,7 @@ namespace ArmaTakMap
             {
                 string who = _tak.Profile == null || _tak.Profile.IsEmpty ? ""
                     : _tak.Profile.Role == "manual" ? $"\nAccount: {_tak.Profile.Username} (typed in below)"
-                    : _tak.Profile.BuiltIn ? $"\nAccount: {_tak.Profile.Username}, built into TABTAK ({_tak.Profile.RoleLabel})"
+                    : _tak.Profile.BuiltIn ? $"\nAccount: {_tak.Profile.Username}, " + (_tak.Profile.FromPlugin != null ? "from the plugin " + _tak.Profile.FromPlugin : "built into TABTAK") + $" ({_tak.Profile.RoleLabel})"
                     : $"\nAccount: {_tak.Profile.Username}, from ArmaTAK for your slot ({_tak.Profile.RoleLabel})";
                 status.Text = (!_settings.TakServer ? "TAK Server link is off." : _tak.Status) + who
                     + (_tak.Connected ? $"\n{_tak.Received} received, {_tak.Sent} sent" : "")
@@ -1115,10 +1120,11 @@ namespace ArmaTakMap
                 _settings.TakServer = !_settings.TakServer; _settings.Save(); UseTakServer(); ShowPage("takserver");
             }, _settings.TakServer);
             Side.Text("While connected, your position, markers, drawings and chat go to the TAK Server, which shares them with Arma and everyone else. When the Arma server hands out TAK accounts, TABTAK connects by itself with the one for your side (or Zeus).", Color.Gray, 12);
-            // A public build (PublicRelease) has no built-in account: the section shows only when a tabtak-tak.p12 is beside the EXE.
-            if (BuiltInTak.Get() != null)
+            // A public build (PublicRelease) has no built-in account: the section shows only when a tabtak-tak.p12 is beside
+            // the EXE or a plugin that is on provides one (v0.9.39).
+            if (BuiltInTak.Get() is TakServerProfile ready)
             {
-                Side.Heading("Built-in BLUFOR account");
+                Side.Heading(ready.FromPlugin != null ? "Account from " + ready.FromPlugin : "Built-in BLUFOR account");
                 Side.Text(BuiltInTak.Describe(), Color.Gainsboro, 12);
                 Side.Button("Use it: " + BuiltInLabel(_settings.TakBuiltIn), () =>
                 {
@@ -1893,7 +1899,11 @@ namespace ArmaTakMap
 
         void OnLoad(object sender, EventArgs e)
         {
+            if (AppLog.Dir == null) AppLog.Start();
+            // A build without the built-in DTED can't use a saved Elevation=builtin: follow the terrain (a plugin may have it).
+            if (_settings.Elevation == ElevationGrid.BuiltIn && !ElevationGrid.HasBuiltIn) { _settings.Elevation = TerrainElevation.Mode; _settings.Save(); }
             StartFeeds();
+            StartPlugins();   // before the maps: plugins can provide maps and elevation (v0.9.39)
             if (!OpenOnSatellite() && !string.IsNullOrEmpty(_settings.Imagery)) TryLoadImagery(_settings.Imagery, quiet: true);
             if (_settings.Elevation == TerrainElevation.Mode) FollowElevation(true);
             else if (!string.IsNullOrEmpty(_settings.Elevation)) TryLoadElevation(_settings.Elevation, quiet: true);
@@ -1901,7 +1911,6 @@ namespace ArmaTakMap
             LoadMarkers();
             if (_settings.ShowList) ShowPage("contacts");
             ShowStartupNote();
-            if (AppLog.Dir == null) AppLog.Start();
             AppLog.Info(Settings.AppTitle + " window open, settings " + _settings.Path + ", program " + Application.ExecutablePath);
             _lastCrash = AppLog.TakeCrash();
             if (_lastCrash != null && string.IsNullOrEmpty(StartupNote))
@@ -1911,7 +1920,7 @@ namespace ArmaTakMap
                 _map.ToastUntil = DateTime.UtcNow.AddSeconds(30);
                 _map.ToastClicked = OpenBugReport;
             }
-            StartPlugins();
+            _opened = true;
             _timer.Start();
         }
 
@@ -1982,11 +1991,53 @@ namespace ArmaTakMap
 
         // ---------- layers ----------
 
-        static IEnumerable<string> MapSourceDirs => new[]
+        /// <summary>Where map sources are read from; of files with the same name, the first folder's is used.</summary>
+        static IEnumerable<string> MapSourceDirs => new[] { Path.Combine(Settings.ExeDir, "mapsources") }
+            .Concat(ArmaTakMap.Plugins.PluginPacks.MapDirs)
+            .Concat(new[] { Path.Combine(Settings.UserDir, "mapsources") });
+
+        bool _opened;
+        string[] _packLists = new string[0];
+
+        /// <summary>
+        /// v0.9.39: a plugin that provides an account, maps or elevation was turned on or off: use what there is now.
+        /// A map that came from a plugin that is off comes down, and its terrain's best map goes up.
+        /// </summary>
+        void PluginProvidesChanged()
         {
-            Path.Combine(Settings.ExeDir, "mapsources"),
-            Path.Combine(Settings.UserDir, "mapsources"),
-        };
+            var lists = ArmaTakMap.Plugins.PluginPacks.MapLists;
+            var gone = _packLists.Except(lists, StringComparer.OrdinalIgnoreCase).Except(Terrain.CatalogUrls(_settings.TerrainCatalog), StringComparer.OrdinalIgnoreCase).ToList();
+            bool more = lists.Except(_packLists, StringComparer.OrdinalIgnoreCase).Any();
+            _packLists = lists;
+            if (gone.Count > 0) MapSync.Forget(Path.Combine(Settings.UserDir, "mapsources"), gone);
+            if (!_opened) return;   // starting: the window puts up the maps, elevation and TAK Server link itself
+            if (more) { _syncNext = DateTime.UtcNow; _syncFails = 0; }
+            UseTakServer();
+            string up = _settings.Imagery;
+            bool ours = up.Length > 0 && Path.GetDirectoryName(up) is string dir && dir.StartsWith(PluginFolderPath, StringComparison.OrdinalIgnoreCase);
+            if (up.Length > 0 && !AllMaps().Any(IsCurrent) && (ours || !(File.Exists(up) || Directory.Exists(up))))
+            {
+                TakeMapDown();
+                _settings.MapPin = ""; _settings.MapPinTerrain = ""; _settings.Save();
+            }
+            if (_settings.Imagery.Length == 0)
+            {
+                string world = CurrentWorld;
+                var best = world == null ? null : Terrain.Best(AllMaps(), world);
+                if (best != null) UseMap(best, false); else OpenOnSatellite();
+            }
+            _elevKey = null;
+            FollowElevation(true);
+            _dirty = true; _map.Invalidate();
+        }
+
+        string PluginFolderPath => ArmaTakMap.Plugins.PluginHost.DefaultFolder(_settings);
+
+        void TakeMapDown()
+        {
+            foreach (var l in _map.Layers.Where(l => !(l is ReliefLayer)).ToList()) { _map.Layers.Remove(l); l.Dispose(); }
+            _settings.Imagery = ""; _settings.Save();
+        }
 
         void AddMapSource()
         {

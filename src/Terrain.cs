@@ -140,6 +140,7 @@ namespace ArmaTakMap
             }
             foreach (var u in (setting ?? "").Split('|')) Add(u);
             foreach (var u in BuiltInMaps.ExtraCatalogs) Add(u);
+            foreach (var u in Plugins.PluginPacks.MapLists) Add(u);   // v0.9.39
             return list;
         }
 

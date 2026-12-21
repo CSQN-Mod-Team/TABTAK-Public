@@ -54,6 +54,10 @@ namespace ArmaTakMap.Plugins
         public string Id = "", Name = "", Version = "", Author = "", Description = "", Run = "", Args = "", Folder = "";
         public int Api = 1;
         public List<string> Permissions = new List<string>();
+        /// <summary>v0.9.39: what it gives TABTAK (accounts, maps, elevation), or null.</summary>
+        public PluginProvides Provides;
+        /// <summary>False for a plugin that only provides things: there is no program to start.</summary>
+        public bool HasProgram => Run.Length > 0;
         /// <summary>Why the plugin can't be used (bad manifest), or null.</summary>
         public string Error;
 
@@ -83,10 +87,16 @@ namespace ArmaTakMap.Plugins
                 if (!IdRx.IsMatch(m.Id)) m.Error = "id must be 2-64 lower-case letters, digits, '.', '_' or '-'";
                 else if (m.Api < 1 || m.Api > ApiVersion) m.Error = $"needs plugin API {m.Api}; this TABTAK has API {ApiVersion} (update TABTAK)";
                 else if (m.Permissions.FirstOrDefault(p => !Perm.All.Contains(p)) is string bad) m.Error = "unknown permission \"" + bad + "\"";
+                else if (d.ContainsKey("provides") && !(d["provides"] is Dictionary<string, object>)) m.Error = "\"provides\" is not a JSON object";
+                else if (m.Run.Length == 0 && d.ContainsKey("provides")) { if (m.Permissions.Count > 0) m.Error = "permissions are for a plugin with a program (\"run\")"; }
                 else if (m.Run.Length == 0) m.Error = "\"run\" is missing (the program to start, e.g. myplugin.exe or main.py)";
                 else if (Path.IsPathRooted(m.Run) || m.Run.Split('/', '\\').Contains("..")) m.Error = "\"run\" must be a file inside the plugin folder";
                 else if (!RunTypes.Contains(Path.GetExtension(m.Run).ToLowerInvariant())) m.Error = "\"run\" must be a .exe, .py, .pyw, .cmd or .bat file";
                 else if (!File.Exists(Path.Combine(folder, m.Run))) m.Error = "\"run\" file " + m.Run + " is not in the folder";
+                if (m.Error == null && d.O("provides") is Dictionary<string, object> pv)
+                {
+                    try { m.Provides = PluginProvides.Read(pv, folder); } catch (FormatException ex) { m.Error = ex.Message; }
+                }
             }
             catch (Exception ex) { m.Error = "plugin.json can't be read: " + ex.Message; }
             return m;
@@ -150,6 +160,10 @@ namespace ArmaTakMap.Plugins
         public string Id => Manifest.Id;
         public bool Enabled => Approved != null && Approved == Fingerprint && Manifest.Error == null;
         public bool Connected => Client != null;
+        /// <summary>Working now: its program is connected, or it has none and what it provides is in use.</summary>
+        public bool On => Connected || (Providing && !Manifest.HasProgram);
+        /// <summary>What it provides is in use (set by the host).</summary>
+        public bool Providing { get; internal set; }
         public bool Has(string perm) => Manifest.Permissions.Contains(perm);
         public string ShortPrint => Fingerprint.Length >= 12 ? Fingerprint.Substring(0, 12) : Fingerprint;
 
@@ -168,6 +182,8 @@ namespace ArmaTakMap.Plugins
         /// <summary>Handles one message from a plugin (on the UI thread). Returns null or an error to send back.</summary>
         string Handle(Plugin p, string type, Dictionary<string, object> msg);
         void Changed();
+        /// <summary>v0.9.39: what the plugins that are on provide has changed (accounts, maps, elevation).</summary>
+        void ProvidesChanged();
         Dictionary<string, object> Welcome(Plugin p);
     }
 
@@ -221,9 +237,17 @@ namespace ArmaTakMap.Plugins
                     }
             }
             catch (Exception ex) { AppLog.Error("Plugins folder " + folder + " can't be read", ex); }
+            Provide(true);
             foreach (var p in Plugins) p.Status = StatusOf(p);
             AppLog.Info($"Plugins: {Plugins.Count} found in {folder}" + (Plugins.Count > 0 ? ": " + string.Join(", ", Plugins.Select(p => p.Id + (p.Enabled ? " (on)" : ""))) : ""));
             foreach (var p in Plugins.Where(CanRun)) Start(p);
+        }
+
+        /// <summary>Takes on what the plugins that are on provide, and drops what the others did.</summary>
+        void Provide(bool reread = false)
+        {
+            foreach (var p in Plugins) p.Providing = p.Manifest.Provides != null && CanRun(p);
+            if (PluginPacks.Apply(Plugins.Where(p => p.Providing), reread)) _ui.ProvidesChanged();
         }
 
         public bool CanRun(Plugin p) => p.Enabled && (!ApprovedOnly || p.OnUnitList || DevMode);
@@ -234,6 +258,7 @@ namespace ArmaTakMap.Plugins
             if (ApprovedOnly && !p.OnUnitList && !DevMode) return "Not on the unit's approved list";
             if (p.Approved == null) return "Off";
             if (p.Approved != p.Fingerprint) return "Off: its files changed since you turned it on";
+            if (!p.Manifest.HasProgram) return p.LastError != null ? "On, but " + p.LastError : "On";
             return p.Connected ? "On" : p.LastError != null ? "On, stopped: " + p.LastError : "On, starting";
         }
 
@@ -319,9 +344,19 @@ namespace ArmaTakMap.Plugins
         public void Enable(Plugin p)
         {
             if (p.Manifest.Error != null) return;
+            // What the player approves is what they were shown: files that changed since the folder was read need a reload.
+            string now = null;
+            try { now = Fingerprint(p.Manifest.Folder); } catch { }
+            if (now != p.Fingerprint && !DevMode)
+            {
+                p.Status = "Off: its files just changed. Press Reload plugins, then turn it on";
+                _ui.Changed();
+                return;
+            }
             p.Approved = p.Fingerprint;
             p.LastError = null; p.Restarts = 0;
             WriteStore();
+            Provide();
             AppLog.Info($"Plugin {p.Id} {p.Manifest.Version} turned on (files {p.ShortPrint}…, permissions: {string.Join(", ", p.Manifest.Permissions.DefaultIfEmpty("none"))})");
             if (CanRun(p)) Start(p);
             p.Status = StatusOf(p);
@@ -330,8 +365,9 @@ namespace ArmaTakMap.Plugins
 
         public void Disable(Plugin p)
         {
-            p.Approved = null;
+            p.Approved = null; p.LastError = null;
             WriteStore();
+            Provide();
             Stop(p, "turned off");
             AppLog.Info($"Plugin {p.Id} turned off");
             p.Status = StatusOf(p);
@@ -344,6 +380,7 @@ namespace ArmaTakMap.Plugins
             try { p.Fingerprint = Fingerprint(p.Manifest.Folder); } catch { }
             if (DevMode && p.Approved != null) p.Approved = p.Fingerprint;
             p.LastError = null; p.Restarts = 0;
+            Provide();
             if (CanRun(p)) Start(p);
             p.Status = StatusOf(p);
             _ui.Changed();
@@ -383,7 +420,7 @@ namespace ArmaTakMap.Plugins
 
         void Start(Plugin p)
         {
-            if (_closing || p.Process != null) return;
+            if (_closing || p.Process != null || !p.Manifest.HasProgram) return;
             try
             {
                 EnsureListener();
