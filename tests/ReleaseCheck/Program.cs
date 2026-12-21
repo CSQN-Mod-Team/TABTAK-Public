@@ -1797,6 +1797,133 @@ static partial class Program
         http.Stop();
     }
 
+    /// <summary>
+    /// v0.9.38: every map on the map server reaches this PC (MapSync). Before, a terrain that already had one map never
+    /// got the others the server added later.
+    /// </summary>
+    static void MapSyncChecks()
+    {
+        string dir = Path.Combine(Settings.UserDir, "mapsources");
+        Directory.CreateDirectory(dir);
+        int port; { var l = new TcpListener(IPAddress.Loopback, 0); l.Start(); port = ((IPEndPoint)l.LocalEndpoint).Port; l.Stop(); }
+        string host = "http://127.0.0.1:" + port + "/";
+        foreach (var f in new[] { "lythium_Topo.xml", "lythium_Sat.xml", "kujari_Topo.xml", "dcs_test_Sat.xml", "dcs_test_Map.xml", MapSync.Manifest.FileName })
+            File.Delete(Path.Combine(dir, f));
+        // Lythium is on this PC with one map already (fetched by an older TABTAK, so not in the sync's record).
+        File.WriteAllText(Path.Combine(dir, "lythium_Topo.xml"), Xml("Lythium Topo", host + "old/{$z}/{$x}/{$y}.png"));
+        File.WriteAllText(Path.Combine(dir, "my_own_Topo.xml"), Xml("My own map", host + "mine/{$z}/{$x}/{$y}.png"));
+        var files = new Dictionary<string, string>
+        {
+            ["/lythium_Topo.xml"] = Xml("Lythium Topo", host + "lythium/{$z}/{$x}/{$y}.png"),
+            ["/lythium_Sat.xml"] = Xml("Lythium Satellite", host + "lythiumsat/{$z}/{$x}/{$y}.jpg"),
+            ["/kujari_Topo.xml"] = Xml("Kujari Topo", host + "kujari/{$z}/{$x}/{$y}.png"),
+            ["/extra/dcs_test_Sat.xml"] = Xml("DCS Test Satellite", host + "dcs/{$z}/{$x}/{$y}.jpg"),
+            ["/evil.xml"] = Xml("Off-server", "http://192.0.2.1/{$z}/{$x}/{$y}.png"),
+        };
+        string catalog = "{\"terrains\":[{\"world\":\"lythium\",\"name\":\"Lythium\",\"sources\":[{\"name\":\"Lythium Satellite\",\"xml\":\"lythium_Sat.xml\"},{\"name\":\"Lythium Topo\",\"xml\":\"lythium_Topo.xml\"}]},"
+            + "{\"world\":\"kujari\",\"name\":\"Kujari\",\"sources\":[{\"name\":\"Kujari Topo\",\"xml\":\"kujari_Topo.xml\"},{\"name\":\"Elsewhere\",\"xml\":\"https://example.org/x_Topo.xml\"}]}]}";
+        string extra = "{\"terrains\":[{\"world\":\"dcs_test\",\"name\":\"DCS Test\",\"sources\":[{\"name\":\"DCS Test Satellite\",\"xml\":\"dcs_test_Sat.xml\"}]}]}";
+        bool offline = false; int hits = 0;
+        var http = new HttpListener(); http.Prefixes.Add(host); http.Start();
+        new Thread(() =>
+        {
+            while (http.IsListening)
+            {
+                HttpListenerContext c;
+                try { c = http.GetContext(); } catch { return; }
+                Interlocked.Increment(ref hits);
+                string path = c.Request.Url.AbsolutePath, body = null;
+                if (!offline)
+                {
+                    if (path == "/terrains.json") body = catalog;
+                    else if (path == "/extra/terrains.json") body = extra;
+                    else lock (files) files.TryGetValue(path, out body);
+                }
+                if (body == null) { c.Response.StatusCode = offline ? 503 : 404; c.Response.Close(); continue; }
+                var b = Encoding.UTF8.GetBytes(body); c.Response.OutputStream.Write(b, 0, b.Length); c.Response.Close();
+            }
+        }) { IsBackground = true }.Start();
+        string savedCat = Live.TerrainCatalog; bool savedSync = Live.MapSync;
+        Live.TerrainCatalog = host + "terrains.json|" + host + "extra/terrains.json";
+        MapSync.Result Run() { Call(Form, "SyncMaps", true); for (int i = 0; i < 80 && (bool)Field(Form, "_syncing"); i++) Pump(100); Pump(200); return (MapSync.Result)Field(Form, "_syncLast"); }
+        string Read(string f) => File.Exists(Path.Combine(dir, f)) ? File.ReadAllText(Path.Combine(dir, f)) : null;
+
+        Check("map sync", "MapSync is on by default, every 6 hours, and is saved", () => new Settings().MapSync && new Settings().MapSyncHours == 6
+            && File.ReadAllText(Cfg.Path).Contains("MapSync=") && Terrain.CatalogUrls("https://a/terrains.json| https://b/t.json |http://evil/t.json|https://a/terrains.json").Count == 2);
+        var r = Run();
+        Check("map sync", "one check fetches every map source on every map list (both lists, 3 terrains)", () => r != null && r.Terrains == 3
+            && Read("lythium_Sat.xml") != null && Read("kujari_Topo.xml") != null && Read("dcs_test_Sat.xml") != null);
+        Check("map sync", "a terrain that already had a map also gets the map the server added (Lythium Satellite)", () => Read("lythium_Sat.xml").Contains("Lythium Satellite"));
+        Check("map sync", "a map source the server changed is updated on this PC", () => Read("lythium_Topo.xml").Contains("/lythium/") && r.Updated == 1 && r.Added == 3);
+        Check("map sync", "sources on another server are refused (security review S7)", () => !File.Exists(Path.Combine(dir, "kujari_x_Topo.xml")) && !File.Exists(Path.Combine(dir, "x_Topo.xml")));
+        Check("map sync", "what it wrote is recorded in mapsources\\.mapsync, with its map list", () =>
+        {
+            var m = MapSync.Manifest.Load(dir);
+            return m.Files.TryGetValue("lythium_Sat.xml", out var c1) && c1 == host + "terrains.json" && m.Files.TryGetValue("dcs_test_Sat.xml", out var c2) && c2 == host + "extra/terrains.json" && !m.Files.ContainsKey("my_own_Topo.xml");
+        });
+        Check("map sync", "the new terrains show under Maps for other terrains…", () =>
+        {
+            ShowPageNow("mapsterrains");
+            var t = Map.Side.Items.OfType<ButtonItem>().Select(b => b.Text).ToList();
+            return t.Any(x => x.StartsWith("Kujari  (1 on this PC)")) && t.Any(x => x.StartsWith("Lythium  (2 on this PC)")) && t.Any(x => x.StartsWith("DCS Test"));
+        });
+        ShowPageNow("basemap");
+        Check("map sync", "the Maps page has Map server: the toggle, the last check and Check the map server now", () =>
+            Map.Side.Items.OfType<HeadingItem>().Any(h => h.Text == "Map server") && PanelButton("○ Keep every map from the map server") != null
+            && PanelButton("Check the map server now") != null && Map.Side.Items.OfType<TextItem>().Any(t => t.Text.StartsWith("Map server: 3 new, 1 changed")));
+        CheckPageRender("maps-sync");
+        Shot("maps-sync");
+        var r2 = Run();
+        Check("map sync", "a second check with nothing new changes nothing", () => r2.Added + r2.Updated + r2.Removed == 0 && r2.Same == 4
+            && (Map.Toast ?? "").StartsWith("Maps are up to date with the map server: 4 map sources for 3 terrains"));
+
+        // The server drops Kujari and the DCS list goes away; your own map stays.
+        catalog = catalog.Replace(",{\"world\":\"kujari\",\"name\":\"Kujari\",\"sources\":[{\"name\":\"Kujari Topo\",\"xml\":\"kujari_Topo.xml\"},{\"name\":\"Elsewhere\",\"xml\":\"https://example.org/x_Topo.xml\"}]}", "");
+        lock (files) files.Remove("/extra/dcs_test_Sat.xml");
+        extra = null;
+        var r3 = Run();
+        Check("map sync", "a map the server no longer lists is removed", () => r3.Removed == 1 && Read("kujari_Topo.xml") == null);
+        Check("map sync", "a map list that can't be read keeps its maps (DCS Test stays)", () => Read("dcs_test_Sat.xml") != null && r3.Errors.Count == 1);
+        Check("map sync", "map sources you added yourself are never touched", () => Read("my_own_Topo.xml") != null && Read("my_own_Topo.xml").Contains("My own map"));
+        Check("map sync", "after a partial failure the next try is in 5 minutes, not 6 hours", () =>
+            (DateTime)Field(Form, "_syncNext") < DateTime.UtcNow.AddMinutes(6) && (DateTime)Field(Form, "_syncNext") > DateTime.UtcNow.AddMinutes(4));
+
+        // Offline: nothing is removed, and it tries again soon (catches up when the PC comes back online).
+        offline = true;
+        Call(Form, "SyncMaps", true); for (int i = 0; i < 80 && (bool)Field(Form, "_syncing"); i++) Pump(100); Pump(200);
+        Check("map sync", "offline: the maps on this PC stay, and it says it could not reach the map server", () => Read("lythium_Sat.xml") != null && Read("dcs_test_Sat.xml") != null
+            && (string)Field(Form, "_syncErr") != null && (Map.Toast ?? "").StartsWith("Could not reach the map server"));
+        Check("map sync", "offline twice: the retries back off (10 minutes)", () => (DateTime)Field(Form, "_syncNext") > DateTime.UtcNow.AddMinutes(9) && (DateTime)Field(Form, "_syncNext") < DateTime.UtcNow.AddMinutes(11));
+        offline = false;
+        typeof(MainForm).GetField("_syncNext", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(Form, DateTime.UtcNow.AddSeconds(-1));
+        Live.MapSync = true; int before = hits;
+        Check("map sync", "back online, the timer runs the check by itself", () => WaitFor(() => hits > before && !(bool)Field(Form, "_syncing") && (string)Field(Form, "_syncErr") == null, 8000));
+        ShowPageNow("basemap");
+        Tap(PanelButton("● Keep every map from the map server").Rect); Pump(200);
+        Check("map sync", "the toggle turns it off and saves MapSync=false", () => !Live.MapSync && !Settings.LoadFrom(Cfg.Path).MapSync);
+
+        // The snapshot built into the EXE at release (tools/sync-maps.py -> catalogmaps/).
+        var snap = BuiltInMaps.Snapshot;
+        string snapList = Path.Combine(Repo, "catalogmaps", "sources.txt");
+        int inTree = File.Exists(snapList) ? File.ReadAllLines(snapList).Count(l => l.Contains("\t")) : 0;
+        Check("map sync", $"the EXE carries the map server snapshot from catalogmaps/ ({snap.Count} map sources)", () => snap.Count == inTree);
+        if (snap.Count > 0)
+        {
+            string sdir = Path.Combine(Out, "snapshot-test");
+            if (Directory.Exists(sdir)) Directory.Delete(sdir, true);
+            int n = BuiltInMaps.InstallSnapshot(sdir);
+            Check("map sync", "on first start the snapshot lists every terrain's maps before the map server is reached", () => n == snap.Count && snap.All(kv => File.Exists(Path.Combine(sdir, kv.Key))));
+            Check("map sync", "and only once per version", () => BuiltInMaps.InstallSnapshot(sdir) == 0);
+        }
+        else Results.Add("SKIP  " + "map sync".PadRight(14) + "no map server snapshot in this tree (the gate runs tools/sync-maps.py; the map server could not be reached)");
+
+        foreach (var f in new[] { "lythium_Topo.xml", "lythium_Sat.xml", "kujari_Topo.xml", "dcs_test_Sat.xml", "my_own_Topo.xml", MapSync.Manifest.FileName })
+            File.Delete(Path.Combine(dir, f));
+        http.Stop();
+        Live.TerrainCatalog = savedCat; Live.MapSync = savedSync; Live.Save();
+        Call(Form, "ClosePanel"); Pump(100); Map.Toast = null;
+    }
+
     /// <summary>A small DTED level 0 cell (30 arc-second posts) for the checks; height(lat, lon) = -32767 is void.</summary>
     static void WriteDted(string path, int lon0, int lat0, Func<double, double, int> height)
     {
@@ -2831,6 +2958,7 @@ static partial class Program
         Cfg.SelfPort = SelfPort; Cfg.TeamPort = TeamPort; Cfg.Imagery = ""; Cfg.Elevation = "";
         Check("updates", "the update check is on by default and reads TABTAK-Public's latest.json", () => new Settings().UpdateCheck && new Settings().UpdateUrl == UpdateCheck.DefaultUrl);
         Cfg.UpdateCheck = false;   // no network during the run; the update section points it at a stand-in
+        Cfg.MapSync = false;       // the same for the map server sync (MapSyncChecks)
         Check("chat", "chat is on by default", () => new Settings().Chat);
         Cfg.ChatHost = "127.0.0.1"; Cfg.ChatPort = ArmaTakChatPort; Cfg.Chat = true;
         StartArmaTakStub();
@@ -3199,6 +3327,7 @@ static partial class Program
         Tap(PanelButton("Remove basemap").Rect); Pump(200);
         Check("maps page", "Remove basemap and elevation (now under Advanced settings) clears the layers", () => Map.Layers.Count == 0);
         TerrainChecks();
+        MapSyncChecks();
         TerrainElevationChecks();
 
         // --- Data packages.

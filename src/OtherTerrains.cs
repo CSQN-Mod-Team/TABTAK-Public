@@ -31,7 +31,7 @@ namespace ArmaTakMap
             new System.Threading.Thread(() =>
             {
                 Terrain.Catalog cat = null; string err = null;
-                try { cat = Terrain.FetchCatalog(url); }
+                try { cat = Terrain.FetchCatalogs(Terrain.CatalogUrls(url)); }
                 catch (Exception ex) { err = ex.Message; }
                 try
                 {
