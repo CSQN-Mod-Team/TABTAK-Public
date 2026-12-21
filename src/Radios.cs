@@ -42,8 +42,17 @@ namespace ArmaTakMap
         void BuildRadiosPage()
         {
             Side.Title = "Radios";
-            Side.Button("Harris", () => ShowPage("harris"), true);
-            Side.Text("KDU-style control of your ACRE radios: every radio you carry, its channel and net, volume, ear, active radio and PTT keys.", Color.Gray, 12);
+            var plugin = HarrisStandIn(out var tile);
+            if (plugin != null)
+            {
+                Side.Button(tile.Name, () => SendPluginEvent(plugin, "tile", new System.Collections.Generic.Dictionary<string, object> { ["id"] = tile.Id }), true);
+                Side.Text("From the " + plugin.Manifest.Name + " plugin, in place of the Harris panel for ACRE radios. Turn the plugin off to get that panel back.", Color.Gray, 12);
+            }
+            else
+            {
+                Side.Button("Harris", () => ShowPage("harris"), true);
+                Side.Text("KDU-style control of your ACRE radios: every radio you carry, its channel and net, volume, ear, active radio and PTT keys.", Color.Gray, 12);
+            }
             Side.Button("WaveRelay", () => ShowPage("waverelay"));
             Side.Text("MPU-5 talkgroups on TX1-TX4, monitoring with ear and volume, frequency bank, gateway and the Wave Relay mesh.", Color.Gray, 12);
         }
