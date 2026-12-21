@@ -74,8 +74,7 @@ namespace ArmaTakMap
             if (_settings.Imagery.Length > 0 && cur == null && !File.Exists(_settings.Imagery) && !Directory.Exists(_settings.Imagery))
             {
                 // The map that was up is gone from the server: take it down (its terrain's best map goes up below).
-                foreach (var l in _map.Layers.Where(l => !(l is ReliefLayer)).ToList()) { _map.Layers.Remove(l); l.Dispose(); }
-                _settings.Imagery = ""; _settings.Save();
+                TakeMapDown();
             }
             else if (cur != null && res.Changed.Contains(Path.GetFileName(cur.Path), StringComparer.OrdinalIgnoreCase))
                 TryLoadImagery(cur.Path, true);
