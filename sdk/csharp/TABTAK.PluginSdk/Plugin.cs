@@ -63,6 +63,8 @@ namespace Tabtak.PluginSdk
             });
         /// <summary>A dark radio-style display with monospaced lines (like Radios > Harris).</summary>
         public Page Display(bool transmitting, params string[] lines) => Add(new Dictionary<string, object> { ["type"] = "display", ["tx"] = transmitting, ["lines"] = lines.Cast<object>().ToList() });
+        /// <summary>A display that shows a picture (a PNG, at most 512 KB and 1024 px a side). TABTAK 0.9.39 and earlier show the lines.</summary>
+        public Page Display(bool transmitting, byte[] png, params string[] lines) => Add(new Dictionary<string, object> { ["type"] = "display", ["tx"] = transmitting, ["lines"] = lines.Cast<object>().ToList(), ["image"] = png == null ? null : Convert.ToBase64String(png) });
     }
 
     /// <summary>Things drawn on a map layer. Colours are "#rrggbb" or "#aarrggbb".</summary>
@@ -195,8 +197,9 @@ namespace Tabtak.PluginSdk
             return d;
         }
 
-        /// <summary>Adds (or replaces) a tile in TABTAK's ≡ menu (at most 4). glyph = a TABTAK icon name; icon = a PNG in your folder.</summary>
-        public void AddTile(string id, string name, string glyph = "puzzle", string icon = null) => Send(M("tile.add", ("id", id), ("name", name), ("glyph", glyph), ("icon", icon)));
+        /// <summary>Adds (or replaces) a tile in TABTAK's ≡ menu (at most 4). glyph = a TABTAK icon name; icon = a PNG in your folder.
+        /// replaces = "harris" puts it in the place of Radios > Harris; TABTAK 0.9.39 and earlier keep it in the menu.</summary>
+        public void AddTile(string id, string name, string glyph = "puzzle", string icon = null, string replaces = null) => Send(M("tile.add", ("id", id), ("name", name), ("glyph", glyph), ("icon", icon), ("replaces", replaces)));
         public void RemoveTile(string id) => Send(M("tile.remove", ("id", id)));
         /// <summary>Sets a side-panel page's contents. If the page is showing it is redrawn at once.</summary>
         public void SetPage(string page, string title, Page content) => Send(M("page.set", ("page", page), ("title", title), ("items", content.Items.Cast<object>().ToList())));

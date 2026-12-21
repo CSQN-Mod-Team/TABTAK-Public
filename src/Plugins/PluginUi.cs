@@ -18,6 +18,8 @@ namespace ArmaTakMap
     {
         PluginHost _plugins;
         public PluginHost PluginHostForChecks => _plugins;
+        /// <summary>The picture each plugin page display shows now, with the text it was made from.</summary>
+        readonly Dictionary<string, (string Data, Bitmap Picture)> _pagePictures = new Dictionary<string, (string, Bitmap)>();
         readonly Dictionary<string, Bitmap> _pluginIcons = new Dictionary<string, Bitmap>(StringComparer.OrdinalIgnoreCase);
 
         class Bridge : IPluginUi
@@ -67,6 +69,7 @@ namespace ArmaTakMap
             _dirty = true;
             _map.Invalidate();
             if (_page != null && (_page == "menu" || _page == "plugins" || _page.StartsWith("plugin:", StringComparison.Ordinal))) ShowPage(_page);
+            else if (_page == "radios" || (_page == "harris" || _page == "harris-ch") && HarrisStandIn(out _) != null) ShowPage("radios");
             else if (_page != null && _page.StartsWith("pp:", StringComparison.Ordinal) && !PluginPageExists(_page)) ClosePanel();
         }
 
@@ -189,7 +192,7 @@ namespace ArmaTakMap
                     string id = Id(m); if (id == null) return "tile needs an id";
                     if (p.Tiles.Count >= 4 && !p.Tiles.Any(t => t.Id == id)) return "at most 4 menu tiles per plugin";
                     p.Tiles.RemoveAll(t => t.Id == id);
-                    p.Tiles.Add(new PluginTile { Id = id, Name = Clip(m.S("name") ?? p.Manifest.Name, 24), Glyph = m.S("glyph") ?? "puzzle", Icon = m.S("icon") });
+                    p.Tiles.Add(new PluginTile { Id = id, Name = Clip(m.S("name") ?? p.Manifest.Name, 24), Glyph = m.S("glyph") ?? "puzzle", Icon = m.S("icon"), Replaces = m.S("replaces") });
                     PluginsChanged();
                     return null;
                 }
@@ -374,12 +377,30 @@ namespace ArmaTakMap
 
         // ---------- menu tiles and pages ----------
 
+        /// <summary>
+        /// The running plugin whose tile takes the place of Radios > Harris ("replaces": "harris"), or null. The first
+        /// one wins; a second keeps its tile in the menu. The built-in page comes back when the plugin stops.
+        /// </summary>
+        Plugin HarrisStandIn(out PluginTile tile)
+        {
+            tile = null;
+            if (_plugins == null) return null;
+            foreach (var p in _plugins.Plugins.Where(x => x.Connected))
+                if ((tile = p.Tiles.ToList().FirstOrDefault(t => t.Replaces == "harris")) != null) return p;
+            return null;
+        }
+
+        /// <summary>A page of the plugin that stands in for Radios > Harris: it belongs to the Radios tool.</summary>
+        bool OnHarrisStandIn => _page != null && HarrisStandIn(out _) is Plugin p && _page.StartsWith("pp:" + p.Id + ":");
+
         void AddPluginTiles(TilesItem grid)
         {
             if (_plugins == null || _editToolbar) return;
+            HarrisStandIn(out var harris);
             foreach (var p in _plugins.Plugins.Where(x => x.Connected))
                 foreach (var t in p.Tiles.ToList())
                 {
+                    if (t == harris) continue;   // it is under Radios
                     var plugin = p; string id = t.Id;
                     grid.Tiles.Add(new Tile
                     {
@@ -411,6 +432,41 @@ namespace ArmaTakMap
             catch { bmp = null; }
             _pluginIcons[key] = bmp;
             return bmp;
+        }
+
+        const int MaxPictureBytes = 512 * 1024, MaxPictureSide = 1024;
+
+        /// <summary>The picture of a plugin page's display: a base64 PNG, at most 512 KB and 1024 px a side. Null when there
+        /// is none or it can't be used, so the display shows its lines. Kept until the plugin sends another for that place.</summary>
+        Bitmap PagePicture(string place, string data)
+        {
+            if (_pagePictures.TryGetValue(place, out var had))
+            {
+                if (had.Data == data) return had.Picture;
+                _pagePictures.Remove(place);
+                had.Picture?.Dispose();
+            }
+            if (string.IsNullOrEmpty(data)) return null;
+            var picture = DecodePicture(data);
+            _pagePictures[place] = (data, picture);
+            return picture;
+        }
+
+        internal static Bitmap DecodePicture(string data)
+        {
+            try
+            {
+                if (data.Length > MaxPictureBytes / 3 * 4 + 8) return null;
+                var png = Convert.FromBase64String(data);
+                // The size is read from the PNG's header first, so a small file can't ask for a huge picture.
+                byte[] start = { 137, 80, 78, 71, 13, 10, 26, 10 };
+                if (png.Length < 33 || !png.Take(8).SequenceEqual(start)) return null;
+                int Size(int at) => png[at] << 24 | png[at + 1] << 16 | png[at + 2] << 8 | png[at + 3];
+                int w = Size(16), h = Size(20);
+                if (w < 1 || h < 1 || w > MaxPictureSide || h > MaxPictureSide || h > 2 * w) return null;
+                using (var ms = new MemoryStream(png)) using (var src = new Bitmap(ms)) return new Bitmap(src);
+            }
+            catch { return null; }
         }
 
         Plugin PluginById(string id) => _plugins?.Plugins.FirstOrDefault(p => p.Id == id);
@@ -492,10 +548,12 @@ namespace ArmaTakMap
                         break;
                     }
                     case "display":
-                        Side.Add(new KduDisplayItem { Lines = (it.L("lines") ?? new List<object>()).Select(o => Clip(Convert.ToString(o, CultureInfo.InvariantCulture), 40)).Take(12).ToArray(), Transmitting = it.B("tx") });
+                        Side.Add(new KduDisplayItem { Lines = (it.L("lines") ?? new List<object>()).Select(o => Clip(Convert.ToString(o, CultureInfo.InvariantCulture), 40)).Take(12).ToArray(), Transmitting = it.B("tx"),
+                            Picture = PagePicture(page + ":" + pg.Items.IndexOf(it), it.S("image")) });
                         break;
                 }
             }
+            if (HarrisStandIn(out _) == p) Side.Button("< Radios", () => ShowPage("radios"));
             Side.Text(p.Manifest.Name + " " + p.Manifest.Version + " (plugin)", Color.Gray, 11);
         }
 

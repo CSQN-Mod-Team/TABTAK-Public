@@ -186,7 +186,7 @@ namespace ArmaTakMap
             T("takserver", "TAK Server", "takserver", () => TogglePage("takserver"), () => _page == "takserver");
             T("settings", "Settings", "settings", () => TogglePage("settings"), () => _page == "settings");
             T("bugreport", "Report a bug", "bug", OpenBugReport, () => _page == "bugreport" || _page == "bugreport-done");
-            T("radios", "Radios", "radios", () => TogglePage("radios"), () => _page == "radios" || _page == "harris" || _page == "harris-ch" || _page == "waverelay" || _page == "waverelay-mesh");
+            T("radios", "Radios", "radios", () => TogglePage("radios"), () => _page == "radios" || _page == "harris" || _page == "harris-ch" || _page == "waverelay" || _page == "waverelay-mesh" || OnHarrisStandIn);
             T("emergency", "Emergency", "emergency", () => TogglePage("emergency"), () => _sos != null);
             T("tablet", "Field Tablet", "tablet", RegisterTablet);
             T("clear", "Clear contacts", "clear", () => { _store.Clear(); _map.Select(null); });

@@ -124,7 +124,7 @@ namespace ArmaTakMap.Plugins
         public int Order;
     }
 
-    public class PluginTile { public string Id = "", Name = "", Glyph = "puzzle", Icon; }
+    public class PluginTile { public string Id = "", Name = "", Glyph = "puzzle", Icon, Replaces; }
     public class PluginPage { public string Id = "", Title = ""; public List<Dictionary<string, object>> Items = new List<Dictionary<string, object>>(); }
     public class PluginAction { public string Id = "", Label = "", Target = "contact", Types = ""; }
 
