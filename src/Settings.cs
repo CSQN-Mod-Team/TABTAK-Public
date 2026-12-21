@@ -67,6 +67,10 @@ namespace ArmaTakMap
         public bool TerrainMaps = true;
         /// <summary>Where maps for a terrain are found when none is on this PC (terrains.json).</summary>
         public string TerrainCatalog = "https://tiles.clearedhot.ca/armatak/terrains.json";
+        /// <summary>v0.9.38: keep every map on the map list(s) on this PC (MapSync=): checked at start, every
+        /// MapSyncHours, and again soon after a failed check (e.g. when the PC comes back online).</summary>
+        public bool MapSync = true;
+        public int MapSyncHours = 6;
         /// <summary>Imagery opened under Advanced settings (images, MBTiles, tile folders), offered again later. Separated by |.</summary>
         public string MyMaps = "";
         /// <summary>A map picked under Advanced settings for a terrain it isn't made for (kept until the terrain changes).</summary>
@@ -283,6 +287,8 @@ namespace ArmaTakMap
             s.BugReportRepo = Str("BugReportRepo", s.BugReportRepo).Trim();
             s.AutoPublish = B("AutoPublish", s.AutoPublish);
             s.UpdateCheck = B("UpdateCheck", s.UpdateCheck);
+            s.MapSync = B("MapSync", s.MapSync);
+            if (d.TryGetValue("MapSyncHours", out var msh) && int.TryParse(msh, out var mshv)) s.MapSyncHours = Math.Max(1, Math.Min(168, mshv));
             s.UpdateUrl = Str("UpdateUrl", s.UpdateUrl).Trim();
             if (!ArmaTakMap.UpdateCheck.SafeSource(s.UpdateUrl)) s.UpdateUrl = ArmaTakMap.UpdateCheck.DefaultUrl;
             if (!BugReport.ValidRepo(s.BugReportRepo)) s.BugReportRepo = BugReport.DefaultRepo;
@@ -390,8 +396,11 @@ namespace ArmaTakMap
                     "# Terrain last reported by ArmaTAK (Arma worldName). TerrainMaps=true lists only the maps made for it.",
                     "Terrain=" + Terrain,
                     "TerrainMaps=" + TerrainMaps.ToString().ToLowerInvariant(),
-                    "# Catalog of maps per terrain, downloaded when this PC has none for the terrain",
+                    "# Map list(s) of maps per terrain (terrains.json); several may be given, separated by |",
                     "TerrainCatalog=" + TerrainCatalog,
+                    "# Keep every map on the map list(s) on this PC: at start, every MapSyncHours, and soon after a failed check",
+                    "MapSync=" + (MapSync ? "true" : "false"),
+                    "MapSyncHours=" + MapSyncHours,
                     "# Imagery opened under Maps > Advanced settings, and a map picked there for another terrain",
                     "MyMaps=" + MyMaps,
                     "MapPin=" + MapPin,

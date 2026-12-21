@@ -3,7 +3,7 @@
 # extras is inside it, even when they are present in the tree:
 #   - the client certificate (tabtak-client.p12)
 #   - the built-in TAK account (tabtak-tak.p12/.txt/.cer)  a key in a public EXE opens the TAK Server to everyone
-#   - the built-in map sources (mapsources/*.xml)
+#   - the built-in map sources (mapsources/*.xml) and extra map lists (catalogs.txt)
 #   - the built-in DTED (salkhad-n32.dt2.gz)
 # Ship the public EXE only when this ends with "PUBLIC BUILD OK".
 #   tools/public-build.sh <out-dir>
@@ -16,7 +16,7 @@ python3 -I - "$EXE" "$HERE" <<'PY' || FAILS=1
 import glob, os, sys
 exe = open(sys.argv[1], "rb").read(); here = sys.argv[2]; bad = 0
 for s in ["tabtak-client.p12", "tabtak-tak.p12", "tabtak-tak.txt", "tabtak-tak-ca.cer", "salkhad-n32.dt2.gz",
-          "ArmaTakMap.mapsources."]:
+          "ArmaTakMap.mapsources.", "ArmaTakMap.catalogs.txt", ":8448/"]:
     hit = s.encode() in exe; bad += hit
     print(("FAIL  public EXE contains '%s'" if hit else "PASS  no '%s'") % s)
 files = [os.path.join(here, "src/Resources", f) for f in

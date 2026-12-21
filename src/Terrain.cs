@@ -122,13 +122,57 @@ namespace ArmaTakMap
 
         public class Catalog { public List<CatalogTerrain> Terrains = new List<CatalogTerrain>(); }
         public class CatalogTerrain { public string World, Name; public List<CatalogSource> Sources = new List<CatalogSource>(); }
-        public class CatalogSource { public string Name, Xml; }
+        /// <summary>A map source on the map list. Base is the URL of the map list it came from (its XML is relative to it).</summary>
+        public class CatalogSource { public string Name, Xml, Base; }
+
+        /// <summary>
+        /// v0.9.38: the map lists to use. TerrainCatalog= may name several, separated by |, and a build can carry more
+        /// (catalogs.txt, one URL per line, from the optional private extras). Duplicates are dropped.
+        /// </summary>
+        public static List<string> CatalogUrls(string setting)
+        {
+            var list = new List<string>();
+            void Add(string u)
+            {
+                u = (u ?? "").Trim();
+                if (u.Length == 0 || u.StartsWith("#") || list.Contains(u, StringComparer.OrdinalIgnoreCase)) return;
+                if (Uri.TryCreate(u, UriKind.Absolute, out var uri) && (uri.Scheme == "https" || (uri.Scheme == "http" && uri.IsLoopback))) list.Add(u);
+            }
+            foreach (var u in (setting ?? "").Split('|')) Add(u);
+            foreach (var u in BuiltInMaps.ExtraCatalogs) Add(u);
+            return list;
+        }
 
         /// <summary>Downloads and reads the map list (terrains.json). Throws on network errors.</summary>
-        public static Catalog FetchCatalog(string catalogUrl) => ParseCatalog(Get(catalogUrl));
+        public static Catalog FetchCatalog(string catalogUrl) => ParseCatalog(Get(catalogUrl), catalogUrl);
+
+        /// <summary>
+        /// Downloads every map list and merges them by terrain. Throws only when none could be read; errors holds the
+        /// ones that failed.
+        /// </summary>
+        public static Catalog FetchCatalogs(IEnumerable<string> urls, List<string> errors = null, List<string> fetched = null)
+        {
+            var merged = new Catalog(); Exception first = null; int ok = 0;
+            foreach (var u in urls)
+            {
+                Catalog c;
+                try { c = FetchCatalog(u); ok++; fetched?.Add(u); }
+                catch (Exception ex) { first = first ?? ex; errors?.Add(u + ": " + ex.Message); continue; }
+                foreach (var t in c.Terrains)
+                {
+                    var m = merged.Terrains.FirstOrDefault(x => string.Equals(x.World, t.World, StringComparison.OrdinalIgnoreCase));
+                    if (m == null) { merged.Terrains.Add(t); continue; }
+                    if (string.IsNullOrWhiteSpace(m.Name)) m.Name = t.Name;
+                    foreach (var s in t.Sources)
+                        if (!m.Sources.Any(x => string.Equals(x.Xml, s.Xml, StringComparison.OrdinalIgnoreCase) && x.Base == s.Base)) m.Sources.Add(s);
+                }
+            }
+            if (ok == 0 && first != null) throw first;
+            return merged;
+        }
 
         /// <summary>Reads terrains.json: {"terrains":[{"world","name","sources":[{"name","xml"}]}]}.</summary>
-        public static Catalog ParseCatalog(string json)
+        public static Catalog ParseCatalog(string json, string baseUrl = null)
         {
             var cat = new Catalog();
             var root = new Json(json).Value() as Dictionary<string, object>;
@@ -138,7 +182,7 @@ namespace ArmaTakMap
             {
                 var t = new CatalogTerrain { World = Str(o, "world"), Name = Str(o, "name") };
                 if (o.TryGetValue("sources", out var ss) && ss is List<object> sl)
-                    foreach (var so in sl.OfType<Dictionary<string, object>>()) t.Sources.Add(new CatalogSource { Name = Str(so, "name"), Xml = Str(so, "xml") });
+                    foreach (var so in sl.OfType<Dictionary<string, object>>()) t.Sources.Add(new CatalogSource { Name = Str(so, "name"), Xml = Str(so, "xml"), Base = baseUrl });
                 if (!string.IsNullOrEmpty(t.World)) cat.Terrains.Add(t);
             }
             return cat;
@@ -204,7 +248,7 @@ namespace ArmaTakMap
             }
         }
 
-        static string Get(string url)
+        internal static string Get(string url)
         {
             ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
             var req = (HttpWebRequest)WebRequest.Create(url);
@@ -218,42 +262,74 @@ namespace ArmaTakMap
         }
 
         /// <summary>
-        /// Downloads the map source XMLs listed for a terrain in the catalog into dir. Returns the files written
-        /// (checked to be map sources), and the catalog's name for the terrain. Throws on network errors.
+        /// Downloads the map source XMLs listed for a terrain in the map lists into dir. Returns the files written
+        /// (checked to be map sources), and the map list's name for the terrain. Throws on network errors.
         /// </summary>
         public static List<string> Download(string catalogUrl, string world, string dir, out string prettyName)
         {
             prettyName = null;
             var files = new List<string>();
-            var cat = ParseCatalog(Get(catalogUrl));
+            var rec = new List<KeyValuePair<string, string>>();
+            var cat = FetchCatalogs(CatalogUrls(catalogUrl));
             var t = cat.Terrains?.FirstOrDefault(x => string.Equals(x.World, world, StringComparison.OrdinalIgnoreCase));
             if (t == null) return files;
             prettyName = t.Name;
             Directory.CreateDirectory(dir);
-            var baseUri = new Uri(catalogUrl);
             foreach (var s in t.Sources ?? new List<CatalogSource>())
             {
-                if (string.IsNullOrEmpty(s.Xml)) continue;
-                var u = new Uri(baseUri, s.Xml);
-                // Security review S7: map XMLs only over https, and only from the catalog's own server.
-                // (http only for a catalog on this PC, e.g. for testing.)
-                bool secure = u.Scheme == "https" || (u.Scheme == "http" && baseUri.IsLoopback);
-                if (!secure || !string.Equals(u.Host, baseUri.Host, StringComparison.OrdinalIgnoreCase)) continue;
-                string name = System.IO.Path.GetFileName(u.AbsolutePath);
-                if (!name.EndsWith(".xml", StringComparison.OrdinalIgnoreCase) || name.IndexOfAny(System.IO.Path.GetInvalidFileNameChars()) >= 0) continue;
-                // Keep the terrain in the file name so the map is matched to it later.
-                if (!string.Equals(WorldOf(name), world, StringComparison.OrdinalIgnoreCase)) name = world + "_" + name;
+                var u = SourceUri(s, catalogUrl);
+                string name = u == null ? null : LocalName(u, t.World);
+                if (name == null) continue;
                 string xml = Get(u.ToString());
-                string tmp = System.IO.Path.Combine(dir, name + ".part");
-                File.WriteAllText(tmp, xml, new UTF8Encoding(false));
-                try { CustomMapSource.Load(tmp); }
-                catch { File.Delete(tmp); continue; }
-                string dest = System.IO.Path.Combine(dir, name);
-                if (File.Exists(dest)) File.Delete(dest);
-                File.Move(tmp, dest);
-                files.Add(dest);
+                if (WriteSource(dir, name, xml) != null) { files.Add(System.IO.Path.Combine(dir, name)); rec.Add(new KeyValuePair<string, string>(name, s.Base ?? catalogUrl)); }
             }
+            MapSync.Record(dir, rec);
             return files;
+        }
+
+        /// <summary>
+        /// Where a map list entry's XML is, or null when it may not be fetched. Security review S7: map XMLs only over
+        /// https, and only from the map list's own server (http only for a map list on this PC, e.g. for testing).
+        /// </summary>
+        public static Uri SourceUri(CatalogSource s, string fallbackBase = null)
+        {
+            string b = s.Base ?? fallbackBase;
+            if (string.IsNullOrEmpty(s.Xml) || string.IsNullOrEmpty(b) || !Uri.TryCreate(b, UriKind.Absolute, out var baseUri)) return null;
+            if (!Uri.TryCreate(baseUri, s.Xml, out var u)) return null;
+            bool secure = u.Scheme == "https" || (u.Scheme == "http" && baseUri.IsLoopback);
+            if (!secure || !string.Equals(u.Host, baseUri.Host, StringComparison.OrdinalIgnoreCase)) return null;
+            return u;
+        }
+
+        /// <summary>The file name a map list XML is kept under: its own name, with the terrain in front when it lacks it.</summary>
+        public static string LocalName(Uri u, string world)
+        {
+            string name = System.IO.Path.GetFileName(u.AbsolutePath);
+            if (!name.EndsWith(".xml", StringComparison.OrdinalIgnoreCase) || name.IndexOfAny(System.IO.Path.GetInvalidFileNameChars()) >= 0 || name.StartsWith(".")) return null;
+            // Keep the terrain in the file name so the map is matched to it later.
+            if (!string.Equals(WorldOf(name), world, StringComparison.OrdinalIgnoreCase)) name = world.ToLowerInvariant() + "_" + name;
+            return name;
+        }
+
+        /// <summary>
+        /// Writes a downloaded XML into dir under name when it reads as a map source. Returns "added", "updated" or
+        /// "same", or null when it is not a map source (nothing is written then).
+        /// </summary>
+        public static string WriteSource(string dir, string name, string xml)
+        {
+            string dest = System.IO.Path.Combine(dir, name);
+            if (File.Exists(dest))
+            {
+                try { if (File.ReadAllText(dest, Encoding.UTF8) == xml) return "same"; } catch { }
+            }
+            string tmp = dest + ".part";
+            File.WriteAllText(tmp, xml, new UTF8Encoding(false));
+            try { CustomMapSource.Load(tmp); }
+            catch { File.Delete(tmp); return null; }
+            bool had = File.Exists(dest);
+            if (had) File.Delete(dest);
+            File.Move(tmp, dest);
+            return had ? "updated" : "added";
         }
     }
 }

@@ -631,6 +631,7 @@ namespace ArmaTakMap
             {
                 _settings.StartOnSatellite = !_settings.StartOnSatellite; _settings.Save(); ShowPage("basemap");
             }, _settings.StartOnSatellite);
+            BuildMapSyncSection();
 
             Side.Heading("Elevation");
             var dem = _map.Layers.OfType<ReliefLayer>().FirstOrDefault();
@@ -1948,6 +1949,7 @@ namespace ArmaTakMap
             MedevacTick();
             PluginTick();
             UpdateTick();
+            MapSyncTick();
             // Joining or leaving an Arma mission switches between ArmaTAK's account and the built-in one.
             if (DateTime.UtcNow - _takChosenAt > TimeSpan.FromSeconds(2)) UseTakServer();
             // On the TAK Server, our position goes there too, so TAK users and Zeus see us.

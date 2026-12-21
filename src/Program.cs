@@ -8,7 +8,7 @@ namespace ArmaTakMap
     /// those are written only on request (Add to Field Tablet, or --register).</summary>
     public static class Startup
     {
-        public static string BeforeWindow() { var note = Settings.MigrateFromOldName(); BuiltInMaps.Install(); return note; }
+        public static string BeforeWindow() { var note = Settings.MigrateFromOldName(); BuiltInMaps.Install(); BuiltInMaps.InstallSnapshot(); return note; }
     }
 
     static class Program
