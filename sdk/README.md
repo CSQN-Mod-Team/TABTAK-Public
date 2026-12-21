@@ -52,6 +52,10 @@ using (var tak = Plugin.Connect())
 }
 ```
 
+## Bringing maps, elevation or an account
+
+From TABTAK 0.9.39 a plugin can also bring map sources, map lists, elevation, a certificate for a map server and a TAK Server account, with or without a program: see "What a plugin can provide" in `PROTOCOL.md`.
+
 ## Rules a plugin lives by
 
 * Players turn each plugin on themselves, after seeing what it asks to do. A changed file turns it off again (set `PluginDevMode=true` in `settings.ini` while you develop).
