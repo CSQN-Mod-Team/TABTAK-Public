@@ -12,3 +12,6 @@ src/Resources/tabtak-tak.txt
 src/Resources/tabtak-tak-ca.cer
 src/Resources/salkhad-n32.dt2.gz
 mapsources/*.xml
+catalogmaps/
+catalogs.txt
+__pycache__/

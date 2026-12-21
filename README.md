@@ -1,4 +1,4 @@
-# TABTAK (v0.9.37)
+# TABTAK (v0.9.38)
 
 A small Windows Cursor-on-Target (CoT) map client for Arma 3. It listens for the CoT that the
 **ArmaTAK** mod sends and draws it on a map, and it runs as an app inside **Rabbit Field Tablet**.
@@ -22,6 +22,8 @@ A small Windows Cursor-on-Target (CoT) map client for Arma 3. It listens for the
   and publishing.
 - CAS 9-line builder, MEDEVAC/CASEVAC 9-line, Emergency/TIC alert, video feeds on map items.
 - Radios: a Harris KDU-style panel for ACRE2 radios and an MPU-5 / Wave Relay remote (see THIRD-PARTY-NOTICES.md).
+- Every map on the map server, kept in step by itself (Maps → Map server), and a tool that keeps the same maps in
+  one data package on a TAK Server for ATAK and WinTAK users.
 - Layer filter, plugins for other modders (see `sdk/`), ATAK-format icon packs, Report a bug, and an update checker.
 
 ## Update checker
@@ -147,6 +149,22 @@ servers. Tiles download in the background, centre of the view first. They're kep
 Past `maxZoom` the deepest tiles are enlarged. The status bar shows the tile count and any
 download errors.
 
+**Map server.** TABTAK reads the map list (`terrains.json`, `TerrainCatalog=`; several lists may be given,
+separated by `|`) and keeps every map source on it in `%LOCALAPPDATA%\TABTAK\mapsources`: at start, every
+`MapSyncHours` (default 6), and again 5, 10, 20… minutes after a check that failed, so it catches up when the PC
+comes back online. New terrains and new layers for a terrain you already have appear by themselves, changed map
+sources are updated, and ones the server dropped are removed. Only files the sync wrote are ever removed (they are
+listed in `mapsources\.mapsync`); map sources you added under other names are never touched. Maps → Map server
+has the switch (`MapSync=`), the last result and **Check the map server now**. Only the small XMLs are fetched;
+tiles still download as you view them. Every release also carries a snapshot of the map server's map sources
+(`tools/sync-maps.py`, run by the release check), so a new install lists every terrain before it is online.
+
+**TAK Server data package for ATAK and WinTAK.** `tools/tak/maps-datapackage.py --server https://tak:8443 --cert
+user.pem` builds one data package (`TABTAK map sources`) holding every map source on the map list and keeps exactly
+one copy of it on the TAK Server: when the map server changed it uploads the new one, makes it public and deletes
+the older copies; when nothing changed it does nothing. `--every 6` keeps it running; `--dry-run` only says what it
+would do; `--out maps.zip` builds the package without a TAK Server.
+
 **Maps → Open georeferenced image…** opens a single image:
 - GeoTIFF in EPSG:4326 (degrees) or EPSG:3857 (Web Mercator metres), or
 - PNG/JPG/TIF with a world file beside it (`.pgw`, `.jgw`, `.tfw`, `.wld`), or
@@ -218,8 +236,8 @@ the port under **Settings** and in ArmaTAK's dialog.
 
 ### Release check (run before every release)
 
-    tools/release-check.sh 0.9.37 out/       # Linux: needs mono, xvfb and the .NET 8 SDK
-    powershell -ExecutionPolicy Bypass -File tools\release-check.ps1 0.9.37 out -ArmaTak C:\path\to\armatak   # Windows
+    tools/release-check.sh 0.9.38 out/       # Linux: needs mono, xvfb and the .NET 8 SDK
+    powershell -ExecutionPolicy Bypass -File tools\release-check.ps1 0.9.38 out -ArmaTak C:\path\to\armatak   # Windows
 
 On Windows the same script runs in Git Bash: the feature checks run natively on .NET Framework 4.8 in a real
 window, with `TABTAK_LOCALAPPDATA` pointing the app at a scratch folder so a run never touches your settings,

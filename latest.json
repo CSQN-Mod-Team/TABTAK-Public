@@ -1,5 +1,5 @@
 {
-  "version": "0.9.37",
+  "version": "0.9.38",
   "url": "https://github.com/Roborob1234/TABTAK-Public/releases",
-  "notes": "Update checker: TABTAK tells you when a newer version is out (Settings > About > Check for updates)."
+  "notes": "Every map on the map server is kept on this PC by itself (Maps > Map server), and releases carry a snapshot of them."
 }

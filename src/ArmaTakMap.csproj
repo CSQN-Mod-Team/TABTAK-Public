@@ -6,7 +6,7 @@
     <LangVersion>latest</LangVersion>
     <AssemblyName>TABTAK</AssemblyName>
     <RootNamespace>ArmaTakMap</RootNamespace>
-    <Version>0.9.37</Version>
+    <Version>0.9.38</Version>
     <!-- Shown in Explorer > Properties > Details: file version 0.8.9.0, product version 0.8.9. -->
     <FileVersion>$(Version).0</FileVersion>
     <AssemblyVersion>$(Version).0</AssemblyVersion>
@@ -35,6 +35,9 @@
     <EmbeddedResource Include="Resources/armaicons.bin" LogicalName="ArmaTakMap.armaicons.bin" />
     <!-- v0.9.22: NOAA World Magnetic Model coefficients 1985-2025, the same files DCS World uses (Data\MagVar\COF). -->
     <EmbeddedResource Include="Resources/wmm/WMM*.COF" LogicalName="ArmaTakMap.wmm.%(Filename)%(Extension)" />
+    <!-- v0.9.38: snapshot of the public map server's map sources at build time (tools/sync-maps.py, git-ignored). -->
+    <EmbeddedResource Include="../catalogmaps/*.xml" LogicalName="ArmaTakMap.catalogmaps.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../catalogmaps/sources.txt" Condition="Exists('../catalogmaps/sources.txt')" LogicalName="ArmaTakMap.catalogmaps.sources.txt" />
   </ItemGroup>
   <!-- Optional private extras, left out of a public build (see PublicRelease above). -->
   <ItemGroup Condition="'$(PublicRelease)' != 'true'">
@@ -48,6 +51,8 @@
     <EmbeddedResource Include="Resources/tabtak-tak-ca.cer" LogicalName="ArmaTakMap.tabtak-tak-ca.cer" />
     <!-- v0.9.21: built-in map sources (mapsources/*.xml), written to UserDir\mapsources at every start. -->
     <EmbeddedResource Include="../mapsources/*.xml" LogicalName="ArmaTakMap.mapsources.%(Filename)%(Extension)" />
+    <!-- v0.9.38: extra map lists (one URL per line), e.g. a map list on a server that asks for the client certificate. -->
+    <EmbeddedResource Include="../catalogs.txt" Condition="Exists('../catalogs.txt')" LogicalName="ArmaTakMap.catalogs.txt" />
   </ItemGroup>
   <ItemGroup>
     <Reference Include="System.Windows.Forms" />
