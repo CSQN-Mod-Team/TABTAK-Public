@@ -128,7 +128,7 @@ A tap on a point sends `item`.
 | `field` | `id`, `value`, `label`, `numeric`, `password` | `field` {page, id, value, enter} |
 | `keys` | `columns`, `height`, `keys` [{`id`,`text`,`sub`,`on`,`dim`}] | `click` {page, id} |
 | `table` | `id`, `columns`, `weights`, `rows` [{`id`,`cells`,`color`}], `empty` | `row` {page, id, row} |
-| `display` | `lines`, `tx` | a radio-style text display |
+| `display` | `lines`, `tx`, `image` | a radio-style text display; `image` (optional) is a picture to show in place of the lines: a base64 PNG, at most 512 KB, 1024 px a side and twice as tall as it is wide, drawn across the panel. Always send `lines` too: they show if the picture can't be used, and TABTAK 0.9.38 and earlier don't know `image` |
 
 ## TABTAK to plugin
 

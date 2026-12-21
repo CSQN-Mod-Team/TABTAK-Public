@@ -105,6 +105,8 @@ static partial class Program
         CheckPageRender("plugin-page");
         Check("tablet", "with a plugin running the window still holds only the map (no child windows)", () => Form.Controls.Count == 1 && Map.Controls.Count == 0);
 
+        PagePictureChecks(rr);
+
         // Rings on me: a layer of circles around own position, drawn on the map.
         Pump(1300); // TABTAK sends the plugin your position at most once a second
         bool followWas = Map.FollowSelf;
@@ -275,5 +277,41 @@ static partial class Program
         Map.FollowSelf = followWas;
         Call(Form, "ClosePanel"); Pump(100);
         try { Directory.Delete(dir, true); } catch { }
+    }
+
+    /// <summary>A plugin page's display can show a picture (display.image). A picture that breaks the rules shows the lines.</summary>
+    static void PagePictureChecks(Plugin p)
+    {
+        byte[] Png(int w, int h, Color color)
+        {
+            using (var b = new Bitmap(w, h)) using (var g = Graphics.FromImage(b)) using (var ms = new MemoryStream())
+            { g.Clear(color); b.Save(ms, System.Drawing.Imaging.ImageFormat.Png); return ms.ToArray(); }
+        }
+        KduDisplayItem Show(string image, bool tx = false)
+        {
+            p.Pages["picture"] = new PluginPage { Id = "picture", Title = "Picture", Items = new List<Dictionary<string, object>> { new Dictionary<string, object>
+                { ["type"] = "display", ["lines"] = new List<object> { "TEXT SCREEN" }, ["tx"] = tx, ["image"] = image } } };
+            Call(Form, "ShowPageNow", "pp:" + p.Id + ":picture"); Pump(100); Repaint();
+            return Map.Side.Items.OfType<KduDisplayItem>().Single();
+        }
+        string was = Page;
+        string good = Convert.ToBase64String(Png(200, 50, Color.FromArgb(200, 30, 220)));
+        var item = Show(good);
+        Check("plugins", "a display shows the plugin's picture, as wide as the panel and in proportion",
+            () => item.Picture != null && item.Rect.Width > 100 && Math.Abs(item.Rect.Height - item.Rect.Width / 4) < 1.5f);
+        using (var shot = Capture("plugin-picture"))
+        {
+            var c = shot.GetPixel((int)(item.Rect.X + item.Rect.Width / 2), (int)(item.Rect.Y + item.Rect.Height / 2));
+            Check("plugins", $"the picture is drawn on the panel ({c})", () => Math.Abs(c.R - 200) < 12 && Math.Abs(c.G - 30) < 12 && Math.Abs(c.B - 220) < 12);
+        }
+        var first = item.Picture;
+        Check("plugins", "the same picture is not read again when the page is redrawn", () => ReferenceEquals(Show(good, true).Picture, first));
+        var huge = Png(8, 8, Color.Red); huge[16] = 0; huge[17] = 1; // the header now says more than 65,000 pixels wide
+        foreach (var bad in new[] { ("not base64", "%%%"), ("not a PNG", Convert.ToBase64String(new byte[200])), ("a cut-off PNG", good.Substring(0, 48)),
+            ("1025 pixels wide", Convert.ToBase64String(Png(1025, 4, Color.Red))), ("a header that asks for a huge picture", Convert.ToBase64String(huge)),
+            ("over 512 KB", Convert.ToBase64String(new byte[600 * 1024])), ("none", null) })
+            Check("plugins", "a display with a bad picture (" + bad.Item1 + ") shows its lines", () => { var d = Show(bad.Item2); return d.Picture == null && d.Lines[0] == "TEXT SCREEN" && d.Rect.Height > 40; });
+        p.Pages.Remove("picture");
+        Call(Form, "ShowPageNow", was); Pump(100); Repaint();
     }
 }
