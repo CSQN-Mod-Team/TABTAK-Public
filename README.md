@@ -1,4 +1,4 @@
-# TABTAK (v0.9.38)
+# TABTAK (v0.9.39)
 
 A small Windows Cursor-on-Target (CoT) map client for Arma 3. It listens for the CoT that the
 **ArmaTAK** mod sends and draws it on a map, and it runs as an app inside **Rabbit Field Tablet**.
@@ -24,7 +24,7 @@ A small Windows Cursor-on-Target (CoT) map client for Arma 3. It listens for the
 - Radios: a Harris KDU-style panel for ACRE2 radios and an MPU-5 / Wave Relay remote (see THIRD-PARTY-NOTICES.md).
 - Every map on the map server, kept in step by itself (Maps → Map server), and a tool that keeps the same maps in
   one data package on a TAK Server for ATAK and WinTAK users.
-- Layer filter, plugins for other modders (see `sdk/`), ATAK-format icon packs, Report a bug, and an update checker.
+- Layer filter, plugins for other modders (see `sdk/`; a plugin can also bring maps, elevation and a TAK Server account), ATAK-format icon packs, Report a bug, and an update checker.
 
 ## Update checker
 
@@ -236,8 +236,8 @@ the port under **Settings** and in ArmaTAK's dialog.
 
 ### Release check (run before every release)
 
-    tools/release-check.sh 0.9.38 out/       # Linux: needs mono, xvfb and the .NET 8 SDK
-    powershell -ExecutionPolicy Bypass -File tools\release-check.ps1 0.9.38 out -ArmaTak C:\path\to\armatak   # Windows
+    tools/release-check.sh 0.9.39 out/       # Linux: needs mono, xvfb and the .NET 8 SDK
+    powershell -ExecutionPolicy Bypass -File tools\release-check.ps1 0.9.39 out -ArmaTak C:\path\to\armatak   # Windows
 
 On Windows the same script runs in Git Bash: the feature checks run natively on .NET Framework 4.8 in a real
 window, with `TABTAK_LOCALAPPDATA` pointing the app at a scratch folder so a run never touches your settings,

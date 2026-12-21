@@ -72,7 +72,7 @@ tr { page-break-inside: avoid; }
 <tr><th>Field</th><th>Meaning</th></tr>
 <tr><td><code>id</code></td><td>2 to 64 characters: lower-case letters, digits, <code>. _ -</code>. Unique; TABTAK keeps your data folder and the player's approval under it.</td></tr>
 <tr><td><code>name</code>, <code>version</code>, <code>author</code>, <code>description</code></td><td>Shown on the plugin's page in TABTAK.</td></tr>
-<tr><td><code>run</code></td><td>The file to start, inside the folder: <code>.exe</code>, <code>.cmd</code>, <code>.bat</code>, <code>.py</code> or <code>.pyw</code>. Python runs with <code>py -3</code> (the Windows Python launcher) unless the player sets <code>PluginPython=</code>.</td></tr>
+<tr><td><code>run</code></td><td>The file to start, inside the folder: <code>.exe</code>, <code>.cmd</code>, <code>.bat</code>, <code>.py</code> or <code>.pyw</code>. Python runs with <code>py -3</code> (the Windows Python launcher) unless the player sets <code>PluginPython=</code>. Leave it out only for a plugin that just <code>provides</code> maps, elevation or an account (TABTAK 0.9.39 and later, see the appendix).</td></tr>
 <tr><td><code>args</code></td><td>Optional command-line text for the program.</td></tr>
 <tr><td><code>api</code></td><td>Always 1 for now.</td></tr>
 <tr><td><code>permissions</code></td><td>What your plugin needs, from the table below. Ask only for what you use: players see the list before they turn it on.</td></tr>

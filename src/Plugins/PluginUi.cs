@@ -32,6 +32,7 @@ namespace ArmaTakMap
             }
             public string Handle(Plugin p, string type, Dictionary<string, object> msg) => _f.HandlePlugin(p, type, msg);
             public void Changed() => _f.PluginsChanged();
+            public void ProvidesChanged() => _f.PluginProvidesChanged();
             public Dictionary<string, object> Welcome(Plugin p) => _f.PluginWelcome(p);
         }
 
@@ -506,7 +507,7 @@ namespace ArmaTakMap
         string PluginsSummary()
         {
             if (_plugins == null || _plugins.Plugins.Count == 0) return "none";
-            int on = _plugins.Plugins.Count(p => p.Connected);
+            int on = _plugins.Plugins.Count(p => p.On);
             return on + " on of " + _plugins.Plugins.Count;
         }
 
@@ -514,14 +515,14 @@ namespace ArmaTakMap
         {
             Side.Title = "Plugins";
             var list = _plugins?.Plugins ?? new List<Plugin>();
-            Side.Text("Plugins are programs made by other people that add tools to TABTAK. Only turn on a plugin from someone you trust: it runs on this PC.", Color.Silver, 12);
+            Side.Text("Plugins are made by other people and add tools, maps or accounts to TABTAK. Only turn on a plugin from someone you trust: its program runs on this PC.", Color.Silver, 12);
             if (_settings.PluginDevMode) Side.Text("Developer mode is on: a plugin that is on stays on when its files change (PluginDevMode in settings.ini).", Color.Orange, 12);
             if (_settings.PluginsApprovedOnly) Side.Text("Only plugins on the unit's approved list (plugins-approved.txt) can be turned on.", Color.Silver, 12);
             Side.Heading(list.Count == 0 ? "None installed" : "Installed");
             foreach (var p in list)
             {
                 string id = p.Id;
-                Side.Button((p.Connected ? "● " : "○ ") + p.Manifest.Name + (p.Manifest.Version.Length > 0 ? "  " + p.Manifest.Version : "") + "  ›", () => ShowPage("plugin:" + id), p.Connected);
+                Side.Button((p.On ? "● " : "○ ") + p.Manifest.Name + (p.Manifest.Version.Length > 0 ? "  " + p.Manifest.Version : "") + "  ›", () => ShowPage("plugin:" + id), p.On);
                 Side.Text(p.Status, p.Manifest.Error != null || p.LastError != null ? Color.Orange : Color.Gray, 12);
             }
             string folder = _plugins?.Folder ?? PluginHost.DefaultFolder(_settings);
@@ -543,12 +544,21 @@ namespace ArmaTakMap
             Side.Title = m.Name;
             Side.Text((m.Version.Length > 0 ? "Version " + m.Version : "") + (m.Author.Length > 0 ? "  ·  by " + m.Author : ""), Color.Silver, 13);
             if (m.Description.Length > 0) Side.Text(m.Description, Color.Gainsboro, 13);
-            Side.Text(p.Status, m.Error != null || p.LastError != null ? Color.Orange : p.Connected ? SidePanel.Accent : Color.Gray, 13);
+            Side.Text(p.Status, m.Error != null || p.LastError != null ? Color.Orange : p.On ? SidePanel.Accent : Color.Gray, 13);
+            if (m.Provides != null)
+            {
+                Side.Heading("It provides");
+                foreach (var line in m.Provides.Describe()) Side.Text("• " + line, Color.Gainsboro, 13);
+                Side.Text("TABTAK uses these only while the plugin is on.", Color.Gray, 12);
+            }
+            if (m.HasProgram) {
             Side.Heading("It asks to");
             Side.Text("Add menu tiles, pages, map layers and buttons to TABTAK", Color.Gainsboro, 13);
             foreach (var perm in m.Permissions) Side.Text("• " + Perm.Describe(perm), Color.Gainsboro, 13);
             if (m.Permissions.Count == 0) Side.Text("Nothing else: it can't see your position, contacts or chat, and can't send anything.", Color.Gray, 12);
             Side.Text("It never gets TABTAK's TAK Server login, certificates or settings.", Color.Gray, 12);
+            }
+            else if (m.Provides != null) Side.Text("It has no program: nothing of it runs on this PC.", Color.Gray, 12);
             if (m.Error == null)
             {
                 if (p.Approved == null || p.Approved != p.Fingerprint)
@@ -559,7 +569,7 @@ namespace ArmaTakMap
                 if (p.Approved != null)
                 {
                     Side.Button("Turn off", () => { _plugins.Disable(p); ShowPageNow("plugin:" + id); }, half: true);
-                    Side.Button("Restart", () => { _plugins.Restart(p); ShowPageNow("plugin:" + id); }, half: true);
+                    if (m.HasProgram) Side.Button("Restart", () => { _plugins.Restart(p); ShowPageNow("plugin:" + id); }, half: true);
                 }
                 foreach (var pg in p.Pages.Keys.Take(1))
                 {

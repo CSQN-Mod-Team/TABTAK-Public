@@ -1,5 +1,5 @@
 {
-  "version": "0.9.38",
+  "version": "0.9.39",
   "url": "https://github.com/Roborob1234/TABTAK-Public/releases",
-  "notes": "Every map on the map server is kept on this PC by itself (Maps > Map server), and releases carry a snapshot of them."
+  "notes": "Plugins can bring maps, elevation, a map server certificate and a TAK Server account (Settings > Plugins)."
 }
