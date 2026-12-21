@@ -6,7 +6,8 @@
 #   - the built-in map sources (mapsources/*.xml) and extra map lists (catalogs.txt)
 #   - the built-in DTED (salkhad-n32.dt2.gz)
 # Ship the public EXE only when this ends with "PUBLIC BUILD OK".
-#   tools/public-build.sh <out-dir>
+#   tools/public-build.sh <out-dir> [ffmpeg-dir]
+# [ffmpeg-dir] is the output of tools/video/build-ffmpeg.sh: it becomes the video folder that ships beside TABTAK.exe.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"; OUT="$(mkdir -p "${1:-$HERE/public-build}" && cd "${1:-$HERE/public-build}" && pwd)"
 dotnet build "$HERE/src" -c Release -p:PublicRelease=true -o "$OUT/obj-bin" -nologo -v q >"$OUT/build.log" 2>&1 || { echo "FAIL  build (see $OUT/build.log)"; exit 1; }
@@ -30,4 +31,7 @@ PY
 FAILS=${FAILS:-0}
 [ $FAILS -eq 0 ] || { echo "PUBLIC BUILD FAILED ($FAILS)"; exit 1; }
 cp "$EXE" "$OUT/TABTAK.exe"; rm -rf "$OUT/obj-bin"
+if [ -f "${2:-}/ffmpeg.exe" ]; then
+  mkdir -p "$OUT/video"; cp "$2/ffmpeg.exe" "$2/ffmpeg-LICENSE.txt" "$OUT/video/"; echo "PASS  video folder (ffmpeg.exe and its licence)"
+else echo "NOTE  no ffmpeg-dir given: add the video folder (ffmpeg.exe, ffmpeg-LICENSE.txt) before you ship"; fi
 echo "PUBLIC BUILD OK: $OUT/TABTAK.exe ($(sha256sum "$OUT/TABTAK.exe" | cut -c1-16)...)"

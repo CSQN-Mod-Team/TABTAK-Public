@@ -155,6 +155,26 @@ static class T
             Check(!TakFraming.SelfReport(new CotEvent { Uid = "SELF-1", Type = "a-f-G-U-C" }, "Me", "0.9.35").Contains("__video"), "video: no stream, no <__video> on our PLI");
             Check(VideoFeed.PlayerArgs(@"C:\ff\ffplay.exe", pv.Video, "Hawg \"1\"") == "-rtsp_transport tcp -fflags nobuffer -window_title \"Hawg 1\" \"rtsp://video.example.org:8554/8d8e30cb-202b-4772-b50e-687651b317e3\"", "video: ffplay arguments (RTSP over TCP, quotes stripped from the title)");
             Check(VideoFeed.PlayerArgs(@"C:\Program Files\VideoLAN\VLC\vlc.exe", vOld.Video, "T").StartsWith("--rtsp-tcp --network-caching=300"), "video: VLC arguments");
+
+            // v0.9.40: the built-in window's decoder.
+            string da = VideoFeed.DecoderArgs(pv.Video);
+            Check(da.Contains("-rtsp_transport tcp -i \"" + pv.Video.Url + "\"") && da.EndsWith("-c:v bmp -pix_fmt bgra -f image2pipe pipe:1"), "video: the decoder reads RTSP over TCP and writes BMP pictures to the pipe");
+            string white = da.Substring(da.IndexOf("-protocol_whitelist ")).Split(' ')[1];
+            Check(!white.Split(',').Any(w => w == "file" || w == "concat" || w == "data" || w == "pipe" || w == "subfile"), "video: a stream can't make the decoder open files on this PC");
+            Check(!VideoFeed.DecoderArgs(raw.Video).Contains("rtsp_transport"), "video: RTSP options only for RTSP");
+            bool refused = false; try { VideoFeed.DecoderArgs(new VideoFeed { Protocol = "file", Address = "x" }); } catch (ArgumentException) { refused = true; }
+            Check(refused, "video: the decoder is never given an address that isn't a stream");
+            string vdir = Path.Combine(Path.GetTempPath(), "tabtak-video-" + Guid.NewGuid().ToString("N")), vexe = Path.DirectorySeparatorChar == '\\' ? "ffmpeg.exe" : "ffmpeg";
+            Directory.CreateDirectory(Path.Combine(vdir, "video"));
+            string own = Path.Combine(vdir, "video", vexe), beside = Path.Combine(vdir, vexe), set = Path.Combine(vdir, "mine.exe");
+            foreach (var x in new[] { own, beside, set }) File.WriteAllText(x, "");
+            Check(VideoFeed.FindDecoder("", "rtsp", vdir) == own, "video: the ffmpeg that comes with TABTAK is used first");
+            Check(VideoFeed.FindDecoder("", "srt", vdir) == beside, "video: SRT needs a full ffmpeg (TABTAK's small one has no SRT)");
+            Check(VideoFeed.FindDecoder(set, "rtsp", vdir) == set, "video: VideoDecoder= wins");
+            Directory.Delete(vdir, true);
+            Check(VideoFeed.Explain("[rtsp @ 0x1] method DESCRIBE failed: 404 Not Found", pv.Video, false) == "Nobody is sending this stream right now.", "video: 404 from the server means nobody is sending");
+            Check(VideoFeed.Explain("method DESCRIBE failed: 401 Unauthorized", pv.Video, false).Contains("login"), "video: 401 means a login is needed");
+            Check(VideoFeed.Explain("", pv.Video, true) == "The stream stopped.", "video: an ordinary end is said plainly");
         }
 
         // --- MEDEVAC / CASEVAC requests (v0.9.34): ATAK's b-r-f-h-c + <_medevac_> out and back in ---

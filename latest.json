@@ -1,5 +1,5 @@
 {
-  "version": "0.9.39",
+  "version": "0.9.40",
   "url": "https://github.com/Roborob1234/TABTAK-Public/releases",
-  "notes": "Plugins can bring maps, elevation, a map server certificate and a TAK Server account (Settings > Plugins)."
+  "notes": "Watch a pilot's video inside TABTAK, in a window on the map. Keep the new video folder beside TABTAK.exe."
 }

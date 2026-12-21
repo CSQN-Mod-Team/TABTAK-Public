@@ -1,4 +1,4 @@
-# TABTAK (v0.9.39)
+# TABTAK (v0.9.40)
 
 A small Windows Cursor-on-Target (CoT) map client for Arma 3. It listens for the CoT that the
 **ArmaTAK** mod sends and draws it on a map, and it runs as an app inside **Rabbit Field Tablet**.
@@ -20,7 +20,8 @@ A small Windows Cursor-on-Target (CoT) map client for Arma 3. It listens for the
 - Chat with other players through ArmaTAK's player chat relay (no cTab and nothing in Arma's chat).
 - TAK Server link with enrollment, streaming and Data Sync missions; ATAK data packages, KML/KMZ and `.cot` import
   and publishing.
-- CAS 9-line builder, MEDEVAC/CASEVAC 9-line, Emergency/TIC alert, video feeds on map items.
+- CAS 9-line builder, MEDEVAC/CASEVAC 9-line, Emergency/TIC alert.
+- Video feeds on map items (a pilot's TGP), played in a window on the map: RTSP, RTMP, HTTP/HLS and UDP.
 - Radios: a Harris KDU-style panel for ACRE2 radios and an MPU-5 / Wave Relay remote (see THIRD-PARTY-NOTICES.md).
 - Every map on the map server, kept in step by itself (Maps → Map server), and a tool that keeps the same maps in
   one data package on a TAK Server for ATAK and WinTAK users.
@@ -38,7 +39,7 @@ version is not the release's.
 
 ## Quick start
 
-1. Copy `TABTAK.exe` (and `TABTAK.exe.config`) to a folder, for example
+1. Copy `TABTAK.exe` (and `TABTAK.exe.config`, and the `video` folder for the video window) to a folder, for example
    `%LOCALAPPDATA%\TABTAK\`.
 2. Run it once and click **Add to Field Tablet**. This writes one entry in
    `%LOCALAPPDATA%\Rabbit Field Tablet\Applications\`, in the same form as the tablet's own
@@ -234,10 +235,18 @@ the port under **Settings** and in ArmaTAK's dialog.
 
     tools/public-build.sh out/public     # builds with -p:PublicRelease=true and checks no optional extras are inside
 
+### The video window's ffmpeg
+
+    tools/video/build-ffmpeg.sh ffmpeg-9.1.tar.xz out/ffmpeg     # out/ffmpeg/ffmpeg.exe, about 10 MB, LGPL
+
+The video window runs a small ffmpeg as a separate program (`video\ffmpeg.exe` beside `TABTAK.exe`). It is not in
+this repository; the script builds it from ffmpeg's own source with only what is needed to receive and decode
+streams. Releases carry it, its licence and the matching source. Any other `ffmpeg.exe` works too (`VideoDecoder=`).
+
 ### Release check (run before every release)
 
-    tools/release-check.sh 0.9.39 out/       # Linux: needs mono, xvfb and the .NET 8 SDK
-    powershell -ExecutionPolicy Bypass -File tools\release-check.ps1 0.9.39 out -ArmaTak C:\path\to\armatak   # Windows
+    tools/release-check.sh 0.9.40 out/       # Linux: needs mono, xvfb and the .NET 8 SDK
+    powershell -ExecutionPolicy Bypass -File tools\release-check.ps1 0.9.40 out -ArmaTak C:\path\to\armatak   # Windows
 
 On Windows the same script runs in Git Bash: the feature checks run natively on .NET Framework 4.8 in a real
 window, with `TABTAK_LOCALAPPDATA` pointing the app at a scratch folder so a run never touches your settings,
