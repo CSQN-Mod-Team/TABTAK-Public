@@ -22,6 +22,7 @@ A plugin is one folder under `Plugins\` beside `TABTAK.exe` (or under the folder
 
 * `id`: 2 to 64 characters, lower-case letters, digits, `.`, `_` and `-`, starting with a letter or digit. It must be unique.
 * `run`: a file inside the folder (no `..`, no absolute path): `.exe`, `.cmd`, `.bat`, `.py` or `.pyw`. Python files run with `py -3` on Windows (`python3` elsewhere), or with `PluginPython=` from `settings.ini`.
+* `run` may be left out when the plugin has `provides` (TABTAK 0.9.39 and later): then nothing is started, and `permissions` must be left out too.
 * `api`: must be 1.
 * `permissions`: any of the ones below. A plugin with an unknown permission can't be used.
 * `args` (optional): a command-line string passed to the program.
@@ -36,6 +37,32 @@ A plugin is one folder under `Plugins\` beside `TABTAK.exe` (or under the folder
 | `map` | move the map (`map.goto`) |
 
 Adding tiles, pages, layers, right-click entries, details buttons, banners and log lines needs no permission.
+
+## What a plugin can provide
+
+Since TABTAK 0.9.39 a plugin can bring files that TABTAK uses itself while the plugin is on. Add `provides` to `plugin.json`, with any of these:
+
+```json
+"provides": {
+  "tak_account": {
+    "p12": "certs/account.p12", "ca": "certs/ca.cer", "password": "secret",
+    "host": "tak.example.com", "stream_port": 8089, "mission_port": 8443, "enroll_port": 8446,
+    "role": "west"
+  },
+  "client_cert": { "p12": "certs/maps.p12", "password": "secret", "hosts": ["maps.example.com"] },
+  "map_sources": "maps",
+  "map_lists": ["https://maps.example.com/terrains.json"],
+  "elevation": "elevation"
+}
+```
+
+* `tak_account`: the TAK Server account TABTAK uses when Arma hands out none and the player typed none. `ca` is optional; the ports are the defaults; `role` is `west`, `east`, `guer` or `civ`.
+* `client_cert`: a client certificate, offered only to the map servers in `hosts`.
+* `map_sources`: a folder of XML map sources. They are listed under Maps as if they were in the map sources folder.
+* `map_lists`: `https` addresses of map lists, kept in step like TABTAK's own.
+* `elevation`: a folder of DTED per terrain (`<worldName>/DTED/e036/n32.dt2`, also `.dt2.gz`), with an optional `index.json`.
+
+Every path is inside the plugin folder. Files beside `TABTAK.exe` (`tabtak-tak.p12`, `tabtak-client.p12`) win over a plugin's. When two plugins bring an account, the first by folder name is used. The plugin's page shows the player all of it before they turn it on. Anyone who has the folder has the keys in it, so give it only to people who may use them. Older versions of TABTAK say `"run" is missing` for a plugin without a program.
 
 ## Trust
 

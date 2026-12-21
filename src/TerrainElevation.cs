@@ -32,7 +32,7 @@ namespace ArmaTakMap
         public static string Root(Settings s) =>
             string.IsNullOrWhiteSpace(s.ElevationFolder) ? Path.Combine(Settings.ExeDir, "Elevation") : s.ElevationFolder.Trim();
 
-        static string _cacheRoot; static DateTime _cacheStamp; static List<Entry> _cache;
+        static readonly Dictionary<string, KeyValuePair<DateTime, List<Entry>>> _cache = new Dictionary<string, KeyValuePair<DateTime, List<Entry>>>(StringComparer.OrdinalIgnoreCase);
 
         /// <summary>Every terrain in the folder: from index.json, else from its sub-folders. Empty if there is none.</summary>
         public static List<Entry> Index(string root)
@@ -40,11 +40,11 @@ namespace ArmaTakMap
             if (string.IsNullOrEmpty(root) || !Directory.Exists(root)) return new List<Entry>();
             string idx = Path.Combine(root, "index.json");
             DateTime stamp = File.Exists(idx) ? File.GetLastWriteTimeUtc(idx) : Directory.GetLastWriteTimeUtc(root);
-            if (_cache != null && _cacheRoot == root && _cacheStamp == stamp) return _cache;
+            if (_cache.TryGetValue(root, out var had) && had.Key == stamp) return had.Value;
             List<Entry> list;
             try { list = File.Exists(idx) ? ParseIndex(root, File.ReadAllText(idx)) : Scan(root); }
             catch (Exception) { list = Scan(root); }
-            _cacheRoot = root; _cacheStamp = stamp; _cache = list;
+            _cache[root] = new KeyValuePair<DateTime, List<Entry>>(stamp, list);
             return list;
         }
 
@@ -93,7 +93,34 @@ namespace ArmaTakMap
         }
 
         static IEnumerable<string> Dted(string dir) => !Directory.Exists(dir) ? Enumerable.Empty<string>()
-            : Directory.GetFiles(dir, "*.dt?", SearchOption.AllDirectories).Where(p => ".dt0.dt1.dt2".Contains(Path.GetExtension(p).ToLowerInvariant())).OrderBy(p => p);
+            : Directory.GetFiles(dir, "*", SearchOption.AllDirectories).Where(IsDted).OrderBy(p => p);
+
+        /// <summary>.dt0, .dt1 or .dt2, also gzipped (.dt2.gz, v0.9.39).</summary>
+        static bool IsDted(string p)
+        {
+            string n = p.ToLowerInvariant();
+            if (n.EndsWith(".gz")) n = n.Substring(0, n.Length - 3);
+            return n.EndsWith(".dt0") || n.EndsWith(".dt1") || n.EndsWith(".dt2");
+        }
+
+        const int MaxCell = 200 << 20;
+
+        static byte[] ReadCell(string p)
+        {
+            if (!p.EndsWith(".gz", StringComparison.OrdinalIgnoreCase)) return File.ReadAllBytes(p);
+            using (var f = File.OpenRead(p))
+            using (var z = new System.IO.Compression.GZipStream(f, System.IO.Compression.CompressionMode.Decompress))
+            using (var ms = new MemoryStream())
+            {
+                var buf = new byte[81920]; int n;
+                while ((n = z.Read(buf, 0, buf.Length)) > 0)
+                {
+                    ms.Write(buf, 0, n);
+                    if (ms.Length > MaxCell) throw new InvalidDataException(Path.GetFileName(p) + " is too large.");
+                }
+                return ms.ToArray();
+            }
+        }
 
         /// <summary>The terrain ArmaTAK named.</summary>
         public static Entry ForWorld(List<Entry> list, string world) =>
@@ -106,7 +133,7 @@ namespace ArmaTakMap
         /// <summary>One grid from a terrain's cells (each cropped to where it has heights).</summary>
         public static ElevationGrid Load(Entry e)
         {
-            var grids = e.Cells.Select(p => ElevationGrid.LoadDted(File.ReadAllBytes(p))).ToList();
+            var grids = e.Cells.Select(p => ElevationGrid.LoadDted(ReadCell(p))).ToList();
             var g = grids.Count == 1 ? grids[0] : Mosaic(grids);
             g.ComputeRange();
             g.Note = "DTED heights are above mean sea level (" + e.Name + ").";
