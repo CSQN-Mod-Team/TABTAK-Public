@@ -108,7 +108,7 @@ When TABTAK refuses a request it replies `{"type":"error","for":"<type>","text":
 |---|---|---|
 | `log` | `text` | a line on the plugin's page |
 | `subscribe` | `contacts` (bool), `types` (list of CoT type prefixes) | needs `contacts` |
-| `tile.add` | `id`, `name`, `glyph` or `icon` | a tile in the ≡ menu; `icon` is a PNG file in the plugin folder |
+| `tile.add` | `id`, `name`, `glyph` or `icon`, `replaces` | a tile in the ≡ menu; `icon` is a PNG file in the plugin folder. `replaces` (optional) puts it in the place of a built-in tool instead, while the plugin runs. The one value is `harris`: the Harris panel for ACRE radios under **Radios**. If two plugins ask, the first gets it. TABTAK 0.9.39 and earlier ignore `replaces` and keep the tile in the menu |
 | `tile.remove` | `id` | |
 | `page.set` | `page`, `title`, `items` | creates or replaces a page (see Page items) |
 | `page.open` | `page` | shows it in the side panel |
@@ -155,7 +155,7 @@ A tap on a point sends `item`.
 | `field` | `id`, `value`, `label`, `numeric`, `password` | `field` {page, id, value, enter} |
 | `keys` | `columns`, `height`, `keys` [{`id`,`text`,`sub`,`on`,`dim`}] | `click` {page, id} |
 | `table` | `id`, `columns`, `weights`, `rows` [{`id`,`cells`,`color`}], `empty` | `row` {page, id, row} |
-| `display` | `lines`, `tx` | a radio-style text display |
+| `display` | `lines`, `tx`, `image` | a radio-style text display; `image` (optional) is a picture to show in place of the lines: a base64 PNG, at most 512 KB, 1024 px a side and twice as tall as it is wide, drawn across the panel. Always send `lines` too: they show if the picture can't be used, and TABTAK 0.9.39 and earlier don't know `image` |
 
 ## TABTAK to plugin
 
