@@ -302,7 +302,7 @@ namespace ArmaTakMap.Plugins
                     foreach (var line in File.ReadAllLines(StoreFile))
                     {
                         var parts = line.Trim().Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
-                        if (parts.Length >= 2 && !parts[0].StartsWith("#")) d[parts[0]] = parts[1].ToLowerInvariant();
+                        if (parts.Length >= 2 && !parts[0].StartsWith("#", StringComparison.Ordinal)) d[parts[0]] = parts[1].ToLowerInvariant();
                     }
             }
             catch (Exception ex) { AppLog.Warn("Plugin approvals can't be read: " + ex.Message); }

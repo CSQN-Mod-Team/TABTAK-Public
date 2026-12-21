@@ -231,7 +231,7 @@ namespace ArmaTakMap
             var s = new Settings { Path = path };
             if (!File.Exists(s.Path)) return s;
             var d = File.ReadAllLines(s.Path)
-                .Select(l => l.Trim()).Where(l => l.Length > 0 && !l.StartsWith("#") && !l.StartsWith(";") && l.Contains("="))
+                .Select(l => l.Trim()).Where(l => l.Length > 0 && !l.StartsWith("#", StringComparison.Ordinal) && !l.StartsWith(";", StringComparison.Ordinal) && l.Contains("="))
                 .Select(l => l.Split(new[] { '=' }, 2))
                 .GroupBy(p => p[0].Trim(), StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(gp => gp.Key, gp => gp.Last()[1].Trim(), StringComparer.OrdinalIgnoreCase);
@@ -250,6 +250,11 @@ namespace ArmaTakMap
             s.Elevation = Environment.ExpandEnvironmentVariables(Str("Elevation", s.Elevation));
             s.ElevationFolder = Environment.ExpandEnvironmentVariables(Str("ElevationFolder", s.ElevationFolder));
             s.Lat = Dv("Lat", s.Lat); s.Lon = Dv("Lon", s.Lon); s.Zoom = Dv("Zoom", s.Zoom);
+            // A damaged or hand-edited file must not leave a blank map.
+            var d0 = new Settings();
+            if (double.IsNaN(s.Zoom) || double.IsInfinity(s.Zoom)) s.Zoom = d0.Zoom;
+            if (double.IsNaN(s.Lat) || Math.Abs(s.Lat) > 85.06) s.Lat = d0.Lat;
+            if (double.IsNaN(s.Lon) || Math.Abs(s.Lon) > 180) s.Lon = d0.Lon;
             s.Labels = B("Labels", s.Labels); s.Trails = B("Trails", s.Trails); s.ShowList = B("ShowList", s.ShowList);
             s.PanPad = B("PanPad", s.PanPad); s.HiddenLayers = Str("HiddenLayers", s.HiddenLayers).Trim();
             s.Pointer = Str("Pointer", s.Pointer).Trim().ToLowerInvariant();

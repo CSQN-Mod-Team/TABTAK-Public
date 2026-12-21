@@ -199,7 +199,7 @@ namespace ArmaTakMap
                 Dci = A("line_dci"),
             };
             if (!n.UseBlock && (n.BlockLow > 0 || n.BlockHigh > 0)) n.UseBlock = A("line_9_useBlock").Length == 0;
-            foreach (var s in nl.Elements("ninelinestatMap").SelectMany(e => e.Attributes()).Where(a => a.Name.LocalName.StartsWith("threat")))
+            foreach (var s in nl.Elements("ninelinestatMap").SelectMany(e => e.Attributes()).Where(a => a.Name.LocalName.StartsWith("threat", StringComparison.Ordinal)))
                 n.Threats.Add(s.Value);
             var weapon = nl.Element("nineLineMunitions")?.Elements("category").SelectMany(c => c.Elements("weapon").Select(w => (c, w))).FirstOrDefault();
             if (weapon?.w != null)
@@ -229,7 +229,7 @@ namespace ArmaTakMap
             var now = DateTime.UtcNow;
             string T(DateTime d) => d.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ss.fffZ", CultureInfo.InvariantCulture);
             string hae = double.IsNaN(t.Hae) ? "9999999.0" : t.Hae.ToString("0.0", CultureInfo.InvariantCulture);
-            string type = t.Type.StartsWith("a-h") ? t.Type : "a-h-G";
+            string type = t.Type.StartsWith("a-h", StringComparison.Ordinal) ? t.Type : "a-h-G";
             string creatorType = "a-f-G-U-C";
             var sb = new StringBuilder();
             sb.Append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>");

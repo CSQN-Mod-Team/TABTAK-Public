@@ -28,17 +28,17 @@ namespace ArmaTakMap
             if (sidc == null || sidc.Length < 10 || sidc[0] != 'G') return Kind.None;
             char c = sidc[2];
             string f = Fn(sidc);
-            if ((c == 'G' && f.StartsWith("OLA")) || (c == 'T' && f.StartsWith("K"))) return Kind.Axis;
-            if (c == 'G' && f.StartsWith("OLK")) return Kind.Arrow;
-            if ((c == 'T' && f.StartsWith("B")) || (c == 'M' && f.StartsWith("OEB"))) return Kind.Block;
-            if (c == 'T' && f.StartsWith("L")) return Kind.Delay;
-            if (c == 'T' && f.StartsWith("Q")) return Kind.Retain;
-            if (c == 'T' && (f.StartsWith("US") || f.StartsWith("UG") || f.StartsWith("UC"))) return Kind.Screen;
-            if (c == 'G' && f.StartsWith("GLP")) return Kind.PhaseLine;
-            if (c == 'G' && f.StartsWith("GLB")) return Kind.Boundary;
-            if ((c == 'G' && (f.StartsWith("GA") || f.StartsWith("OA") || f.StartsWith("DA") || f.StartsWith("SA")))
-                || (c == 'M' && (f.StartsWith("OG") || f.StartsWith("OFA")))
-                || (c == 'F' && f.StartsWith("A")) || (c == 'S' && f.StartsWith("A"))) return Kind.Area;
+            if ((c == 'G' && f.StartsWith("OLA", StringComparison.Ordinal)) || (c == 'T' && f.StartsWith("K", StringComparison.Ordinal))) return Kind.Axis;
+            if (c == 'G' && f.StartsWith("OLK", StringComparison.Ordinal)) return Kind.Arrow;
+            if ((c == 'T' && f.StartsWith("B", StringComparison.Ordinal)) || (c == 'M' && f.StartsWith("OEB", StringComparison.Ordinal))) return Kind.Block;
+            if (c == 'T' && f.StartsWith("L", StringComparison.Ordinal)) return Kind.Delay;
+            if (c == 'T' && f.StartsWith("Q", StringComparison.Ordinal)) return Kind.Retain;
+            if (c == 'T' && (f.StartsWith("US", StringComparison.Ordinal) || f.StartsWith("UG", StringComparison.Ordinal) || f.StartsWith("UC", StringComparison.Ordinal))) return Kind.Screen;
+            if (c == 'G' && f.StartsWith("GLP", StringComparison.Ordinal)) return Kind.PhaseLine;
+            if (c == 'G' && f.StartsWith("GLB", StringComparison.Ordinal)) return Kind.Boundary;
+            if ((c == 'G' && (f.StartsWith("GA", StringComparison.Ordinal) || f.StartsWith("OA", StringComparison.Ordinal) || f.StartsWith("DA", StringComparison.Ordinal) || f.StartsWith("SA", StringComparison.Ordinal)))
+                || (c == 'M' && (f.StartsWith("OG", StringComparison.Ordinal) || f.StartsWith("OFA", StringComparison.Ordinal)))
+                || (c == 'F' && f.StartsWith("A", StringComparison.Ordinal)) || (c == 'S' && f.StartsWith("A", StringComparison.Ordinal))) return Kind.Area;
             return Kind.Line;
         }
 
@@ -57,13 +57,13 @@ namespace ArmaTakMap
                 case Kind.Block: return "B";
                 case Kind.Delay: return "D";
                 case Kind.Retain: return "R";
-                case Kind.Screen: return f.StartsWith("UG") ? "G" : f.StartsWith("UC") ? "C" : "S";
+                case Kind.Screen: return f.StartsWith("UG", StringComparison.Ordinal) ? "G" : f.StartsWith("UC", StringComparison.Ordinal) ? "C" : "S";
                 case Kind.Area:
-                    if (c == 'G' && f.StartsWith("SAN")) return Join("NAI");
-                    if (c == 'G' && f.StartsWith("SAT")) return Join("TAI");
-                    if (c == 'G' && f.StartsWith("DAE")) return Join("EA");
-                    if (c == 'G' && f.StartsWith("OAO")) return Join("OBJ");
-                    if (c == 'G' && f.StartsWith("GAA")) return Join("AA");
+                    if (c == 'G' && f.StartsWith("SAN", StringComparison.Ordinal)) return Join("NAI");
+                    if (c == 'G' && f.StartsWith("SAT", StringComparison.Ordinal)) return Join("TAI");
+                    if (c == 'G' && f.StartsWith("DAE", StringComparison.Ordinal)) return Join("EA");
+                    if (c == 'G' && f.StartsWith("OAO", StringComparison.Ordinal)) return Join("OBJ");
+                    if (c == 'G' && f.StartsWith("GAA", StringComparison.Ordinal)) return Join("AA");
                     break;
             }
             if (!string.IsNullOrEmpty(t) && KindOf(e.Sidc) != Kind.Axis && KindOf(e.Sidc) != Kind.Arrow) return t;
@@ -144,7 +144,7 @@ namespace ArmaTakMap
                     var outline = new List<PointF>(left) { Add(baseP, n, half), tip, Add(baseP, n, -half) };
                     outline.AddRange(right.Reverse());
                     g.DrawLines(pen, outline.ToArray());
-                    if (e.Sidc[2] == 'G' && Fn(e.Sidc).StartsWith("OLAGM"))
+                    if (e.Sidc[2] == 'G' && Fn(e.Sidc).StartsWith("OLAGM", StringComparison.Ordinal))
                     {
                         // Main attack: a second arrowhead inside the head.
                         var b2 = Add(tip, d, -back * 0.45f);
@@ -158,7 +158,7 @@ namespace ArmaTakMap
                     if (pts.Length < 2) return null;
                     var line = pts.Reverse().ToArray(); // rear .. tip
                     g.DrawLines(pen, line);
-                    Arrowhead(g, pen, line[line.Length - 2], line[line.Length - 1], head, Fn(e.Sidc).StartsWith("OLKGM"));
+                    Arrowhead(g, pen, line[line.Length - 2], line[line.Length - 1], head, Fn(e.Sidc).StartsWith("OLKGM", StringComparison.Ordinal));
                     return Mid(line[0], line[line.Length - 1]);
                 }
                 case Kind.Block:

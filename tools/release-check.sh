@@ -34,7 +34,7 @@ esac
 
 log "== Build"
 for p in src tests tests/ReleaseCheck; do
-  if dotnet build "$HERE/$p" -c Release -nologo -v q >"$OUT/build-$(basename $p).log" 2>&1; then log "PASS  build $p"; else log "FAIL  build $p"; FAILS=$((FAILS+1)); fi
+  if dotnet build "$HERE/$p" -c Release -nologo -v q >"$OUT/build-$(basename "$p").log" 2>&1; then log "PASS  build $p"; else log "FAIL  build $p"; FAILS=$((FAILS+1)); fi
 done
 
 log "== Version $VER"
@@ -42,7 +42,7 @@ V4="$VER.0"; [[ "$VER" =~ ^[0-9]+\.[0-9]+$ ]] && V4="$VER.0.0"
 grep -q "<Version>$VER.0</Version>\|<Version>$VER</Version>" "$HERE/src/ArmaTakMap.csproj" && log "PASS  csproj version" || { log "FAIL  csproj version is not $VER"; FAILS=$((FAILS+1)); }
 grep -q "assemblyIdentity version=\"$V4\"" "$HERE/src/app.manifest" && log "PASS  app.manifest version" || { log "FAIL  app.manifest version is not $V4"; FAILS=$((FAILS+1)); }
 head -1 "$HERE/README.md" | grep -q "v$VER" && log "PASS  README title version" || { log "FAIL  README title is not v$VER"; FAILS=$((FAILS+1)); }
-grep -q "\"version\": *\"$VER\"" "$HERE/latest.json" && log "PASS  latest.json version (update checker)" || { log "FAIL  latest.json version is not $VER (the update checker reads it)"; FAILS=$((FAILS+1)); }
+grep -q "\"version\": *\"${VER//./\\.}\"" "$HERE/latest.json" && log "PASS  latest.json version (update checker)" || { log "FAIL  latest.json version is not $VER (the update checker reads it)"; FAILS=$((FAILS+1)); }
 
 log "== Unit tests"
 UT="$(cd "$HERE/tests" && dotnet run -c Release --no-build 2>&1)"; echo "$UT" > "$OUT/unit-tests.log"
@@ -53,23 +53,25 @@ log "unit tests: $UPASS passed, $UFAIL failed"; FAILS=$((FAILS+UFAIL))
 [ "$UPASS" -gt 0 ] || { log "FAIL  unit tests did not run"; FAILS=$((FAILS+1)); }
 
 log "== Map tools (tools/sync-maps.py, tools/tak/maps-datapackage.py against stand-ins)"
-MT="$($PY -I "$HERE/tests/test_map_tools.py" 2>&1)"; echo "$MT" > "$OUT/map-tools.log"
+MT="$($PY -I "$HERE/tests/test_map_tools.py" 2>&1)"; MRC=$?; echo "$MT" > "$OUT/map-tools.log"
 MPASS=$(echo "$MT" | grep -c '^PASS' || true); MFAIL=$(echo "$MT" | grep -c '^FAIL' || true); MPASS=${MPASS:-0}; MFAIL=${MFAIL:-0}
 [ "$MPASS" -gt 0 ] || MFAIL=$((MFAIL+1))
+[ "$MRC" -eq 0 ] || [ "$MFAIL" -gt 0 ] || { MFAIL=1; log "FAIL  map tool checks stopped early (exit $MRC, see map-tools.log)"; }
 log "map tools: $MPASS passed, $MFAIL failed"; FAILS=$((FAILS+MFAIL))
 
-[ -f "$HERE/tests/data/plain.mbtiles" ] || $PY -I "$HERE/tests/make_mbtiles.py" >/dev/null
+[ -f "$HERE/tests/data/plain.mbtiles" ] || $PY -I "$HERE/tests/make_mbtiles.py" >/dev/null || { log "FAIL  tests/make_mbtiles.py"; FAILS=$((FAILS+1)); }
+rm -rf "$OUT/feature-check"   # never count, or send on, results of an earlier run
 WORK="$(mktemp -d)"; cp "$HERE"/tests/ReleaseCheck/bin/Release/net48/*.exe "$WORK/"; : > "$WORK/settings.ini"
-export HOME="$WORK/home"; mkdir -p "$HOME"
+mkdir -p "$WORK/home"
 if [ $WIN -eq 1 ]; then
   log "== Feature checks (real window, Windows .NET Framework)"
   mkdir -p "$WORK/localappdata"; export TABTAK_LOCALAPPDATA="$(cygpath -w "$WORK/localappdata")"
-  (cd "$WORK" && timeout 600 ./ReleaseCheck.exe "$(cygpath -w "$OUT/feature-check")" "$(cygpath -w "$HERE")" "$VER" > "$OUT/feature-check.log" 2>&1); RC=$?
+  (cd "$WORK" && HOME="$WORK/home" timeout 600 ./ReleaseCheck.exe "$(cygpath -w "$OUT/feature-check")" "$(cygpath -w "$HERE")" "$VER" > "$OUT/feature-check.log" 2>&1); RC=$?
   unset TABTAK_LOCALAPPDATA
 else
   log "== Feature checks (real window, Mono + Xvfb)"
   DISP=:$((90 + RANDOM % 9)); Xvfb $DISP -screen 0 1700x1000x24 >/dev/null 2>&1 & XV=$!; sleep 1
-  (cd "$WORK" && DISPLAY=$DISP timeout 600 mono ReleaseCheck.exe "$OUT/feature-check" "$HERE" "$VER" > "$OUT/feature-check.log" 2>&1); RC=$?
+  (cd "$WORK" && HOME="$WORK/home" DISPLAY=$DISP timeout 600 mono ReleaseCheck.exe "$OUT/feature-check" "$HERE" "$VER" > "$OUT/feature-check.log" 2>&1); RC=$?
   kill $XV 2>/dev/null
 fi
 rm -rf "$WORK"
@@ -82,9 +84,10 @@ log "feature checks: $FPASS passed, $FFAIL failed$([ "$FSKIP" -gt 0 ] && echo ",
 log "== ArmaTAK accepts what the map sends (ArmaTAK's own Rust parsers)"
 ARMATAK_REPO="${ARMATAK_REPO:-$HERE/../armatak}"
 if [ -f "$ARMATAK_REPO/src/geochat.rs" ] && command -v rustc >/dev/null && [ -d "$OUT/feature-check/sent" ]; then
-  $PY -I "$HERE/tools/armatak_conformance.py" "$ARMATAK_REPO" "$OUT/feature-check/sent" "$OUT/armatak-conformance" > "$OUT/armatak-conformance.log" 2>&1
+  $PY -I "$HERE/tools/armatak_conformance.py" "$ARMATAK_REPO" "$OUT/feature-check/sent" "$OUT/armatak-conformance" > "$OUT/armatak-conformance.log" 2>&1; CRC=$?
   CPASS=$(grep -c '^PASS' "$OUT/armatak-conformance.log" || true); CFAIL=$(grep -c '^FAIL' "$OUT/armatak-conformance.log" || true)
   CPASS=${CPASS:-0}; CFAIL=${CFAIL:-0}; [ "$CPASS" -gt 0 ] || CFAIL=$((CFAIL+1))
+  [ "$CRC" -eq 0 ] || [ "$CFAIL" -gt 0 ] || CFAIL=1
   log "ArmaTAK parser checks: $CPASS passed, $CFAIL failed"; FAILS=$((FAILS+CFAIL))
 else
   log "SKIP  ArmaTAK parser checks (set ARMATAK_REPO to the ArmaTAK source and install rustc)"
@@ -127,5 +130,6 @@ fi
   echo "- ArmaTAK handing out the account for a side or Zeus slot in a real multiplayer game (its SQF passes hemtt check; the gate sends the account CoT in ArmaTAK's format)."
 } > "$REPORT"
 log "report: $REPORT"
-[ $FAILS -eq 0 ] && log "GATE PASSED" || log "GATE FAILED ($FAILS)"
-exit $FAILS
+if [ $FAILS -eq 0 ]; then log "GATE PASSED"; exit 0; fi
+log "GATE FAILED ($FAILS)"
+exit 1

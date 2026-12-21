@@ -45,7 +45,7 @@ namespace ArmaTakMap
 
         /// <summary>b-a-o-* (and b-a-g, ATAK's geo-fence breach) carrying an &lt;emergency&gt; detail.</summary>
         public static bool IsEmergency(CotEvent ev) =>
-            ev != null && (ev.Type.StartsWith("b-a-o-") || ev.Type == "b-a-g") && ev.Detail?.Element("emergency") != null;
+            ev != null && (ev.Type.StartsWith("b-a-o-", StringComparison.Ordinal) || ev.Type == "b-a-g") && ev.Detail?.Element("emergency") != null;
 
         public static bool IsCancel(CotEvent ev) =>
             ev.Type == CancelType || string.Equals((string)ev.Detail?.Element("emergency")?.Attribute("cancel"), "true", StringComparison.OrdinalIgnoreCase);

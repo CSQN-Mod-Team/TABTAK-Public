@@ -136,6 +136,7 @@ namespace ArmaTakMap
                 int tag = U16(p), type = U16(p + 2);
                 long n = big ? (long)U64(p + 4) : U32(p + 4);
                 int ts = TypeSize(type);
+                if (n < 0 || n > _b.Length) throw new InvalidDataException("TIFF tag " + tag + " is larger than the file");
                 long dataOff = n * ts <= (big ? 8 : 4) ? p + (big ? 12 : 8) : (big ? (long)U64(p + 12) : U32(p + 8));
                 long[] Ints() { var a = new long[n]; for (long k = 0; k < n; k++) a[k] = ReadInt(type, dataOff + k * ts); return a; }
                 double[] Doubles() { var a = new double[n]; for (long k = 0; k < n; k++) a[k] = type == 12 ? F64(dataOff + k * 8) : ReadInt(type, dataOff + k * ts); return a; }
@@ -345,6 +346,7 @@ namespace ArmaTakMap
                 else if (prev != null) { entry = new byte[prev.Length + 1]; Buffer.BlockCopy(prev, 0, entry, 0, prev.Length); entry[prev.Length] = prev[0]; }
                 else break;
                 output.AddRange(entry);
+                if (output.Count >= expected) break;   // never more than the strip or tile holds
                 if (prev != null)
                 {
                     var ne = new byte[prev.Length + 1]; Buffer.BlockCopy(prev, 0, ne, 0, prev.Length); ne[prev.Length] = entry[0];
@@ -489,7 +491,7 @@ namespace ArmaTakMap
             double y0 = header.TryGetValue("yllcorner", out var yc) ? yc : header["yllcenter"] - cellY / 2;
             var geo = new GeoRef { OriginX = x0, OriginY = y0 + h * cellY, PixelW = cell, PixelH = -cellY };
             geo.Crs = GeoRef.GuessCrs(x0, y0);
-            if (values.Count < w * h) throw new InvalidDataException($"ASCII grid has {values.Count} values, expected {w * h}");
+            if (w <= 0 || h <= 0 || (long)w * h > values.Count) throw new InvalidDataException($"ASCII grid has {values.Count} values, expected {w * h}");
             return new ElevationGrid
             {
                 Width = w, Height = h, Data = values.Take(w * h).ToArray(), GeoRef = geo,

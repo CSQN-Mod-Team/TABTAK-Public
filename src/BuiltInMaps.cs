@@ -69,7 +69,7 @@ namespace ArmaTakMap
         /// <summary>Extra map list URLs this build carries (catalogs.txt, optional private extras).</summary>
         public static string[] ExtraCatalogs => (Text("ArmaTakMap.catalogs.txt") ?? "")
             .Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries).Select(l => l.Trim())
-            .Where(l => l.Length > 0 && !l.StartsWith("#")).ToArray();
+            .Where(l => l.Length > 0 && !l.StartsWith("#", StringComparison.Ordinal)).ToArray();
 
         /// <summary>
         /// The map sources on the map server when this EXE was built (tools/sync-maps.py at release): file name and the
