@@ -69,6 +69,7 @@ namespace ArmaTakMap
             _dirty = true;
             _map.Invalidate();
             if (_page != null && (_page == "menu" || _page == "plugins" || _page.StartsWith("plugin:"))) ShowPage(_page);
+            else if (_page == "radios" || (_page == "harris" || _page == "harris-ch") && HarrisStandIn(out _) != null) ShowPage("radios");
             else if (_page != null && _page.StartsWith("pp:") && !PluginPageExists(_page)) ClosePanel();
         }
 
@@ -191,7 +192,7 @@ namespace ArmaTakMap
                     string id = Id(m); if (id == null) return "tile needs an id";
                     if (p.Tiles.Count >= 4 && !p.Tiles.Any(t => t.Id == id)) return "at most 4 menu tiles per plugin";
                     p.Tiles.RemoveAll(t => t.Id == id);
-                    p.Tiles.Add(new PluginTile { Id = id, Name = Clip(m.S("name") ?? p.Manifest.Name, 24), Glyph = m.S("glyph") ?? "puzzle", Icon = m.S("icon") });
+                    p.Tiles.Add(new PluginTile { Id = id, Name = Clip(m.S("name") ?? p.Manifest.Name, 24), Glyph = m.S("glyph") ?? "puzzle", Icon = m.S("icon"), Replaces = m.S("replaces") });
                     PluginsChanged();
                     return null;
                 }
@@ -374,12 +375,30 @@ namespace ArmaTakMap
 
         // ---------- menu tiles and pages ----------
 
+        /// <summary>
+        /// The running plugin whose tile takes the place of Radios > Harris ("replaces": "harris"), or null. The first
+        /// one wins; a second keeps its tile in the menu. The built-in page comes back when the plugin stops.
+        /// </summary>
+        Plugin HarrisStandIn(out PluginTile tile)
+        {
+            tile = null;
+            if (_plugins == null) return null;
+            foreach (var p in _plugins.Plugins.Where(x => x.Connected))
+                if ((tile = p.Tiles.ToList().FirstOrDefault(t => t.Replaces == "harris")) != null) return p;
+            return null;
+        }
+
+        /// <summary>A page of the plugin that stands in for Radios > Harris: it belongs to the Radios tool.</summary>
+        bool OnHarrisStandIn => _page != null && HarrisStandIn(out _) is Plugin p && _page.StartsWith("pp:" + p.Id + ":");
+
         void AddPluginTiles(TilesItem grid)
         {
             if (_plugins == null || _editToolbar) return;
+            HarrisStandIn(out var harris);
             foreach (var p in _plugins.Plugins.Where(x => x.Connected))
                 foreach (var t in p.Tiles.ToList())
                 {
+                    if (t == harris) continue;   // it is under Radios
                     var plugin = p; string id = t.Id;
                     grid.Tiles.Add(new Tile
                     {
@@ -532,6 +551,7 @@ namespace ArmaTakMap
                         break;
                 }
             }
+            if (HarrisStandIn(out _) == p) Side.Button("< Radios", () => ShowPage("radios"));
             Side.Text(p.Manifest.Name + " " + p.Manifest.Version + " (plugin)", Color.Gray, 11);
         }
 

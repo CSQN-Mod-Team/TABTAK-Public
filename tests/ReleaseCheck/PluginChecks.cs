@@ -106,6 +106,7 @@ static partial class Program
         Check("tablet", "with a plugin running the window still holds only the map (no child windows)", () => Form.Controls.Count == 1 && Map.Controls.Count == 0);
 
         PagePictureChecks(rr);
+        HarrisStandInChecks(rr);
 
         // Rings on me: a layer of circles around own position, drawn on the map.
         Pump(1300); // TABTAK sends the plugin your position at most once a second
@@ -280,6 +281,40 @@ static partial class Program
     }
 
     /// <summary>A plugin page's display can show a picture (display.image). A picture that breaks the rules shows the lines.</summary>
+    // A plugin's tile can take the place of Radios > Harris while the plugin runs ("replaces": "harris").
+    static void HarrisStandInChecks(Plugin p)
+    {
+        string was = Page;
+        bool Has(string start) => Map.Side.Items.OfType<ButtonItem>().Any(b => b.Text.StartsWith(start));
+        bool InMenu(string name) => Map.Side.Items.OfType<TilesItem>().First().Tiles.Any(t => t.Name == name);
+        void AddTile(string replaces)
+        {
+            Call(Form, "HandlePlugin", p, "tile.add", new Dictionary<string, object> { ["id"] = "rings", ["name"] = "Range rings", ["glyph"] = "rangebearing", ["replaces"] = replaces });
+            Pump(200); Repaint();
+        }
+        AddTile("menu");
+        OpenMenu();
+        Check("plugins", "a tile that asks to replace something unknown stays in the menu", () => InMenu("Range rings"));
+        Call(Form, "ShowPageNow", "harris"); Pump(100);
+        AddTile("harris");
+        Check("plugins", "a tile that replaces Harris takes its button under Radios, also when the Harris panel was open",
+            () => Page == "radios" && Has("Range rings") && !Has("Harris") && Has("WaveRelay"));
+        Shot("radios-plugin");
+        OpenMenu();
+        Check("plugins", "that tile is no longer in the menu as well", () => !InMenu("Range rings") && InMenu("Radios"));
+        OpenTile("Radios");
+        Tap(PanelButton("Range rings").Rect);
+        Check("plugins", "the button opens the plugin's page", () => WaitFor(() => Page == "pp:" + p.Id + ":main", 4000));
+        var radios = ((System.Collections.IEnumerable)Field(Form, "_tools")).Cast<object>().First(t => (string)Field(t, "Id") == "radios");
+        Check("plugins", "Radios counts as open on the plugin's page", () => ((Func<bool>)Field(radios, "IsActive"))());
+        Tap(PanelButton("< Radios").Rect); Pump(200);
+        Check("plugins", "the plugin's page leads back to Radios", () => Page == "radios");
+        Call(Form, "HandlePlugin", p, "tile.remove", new Dictionary<string, object> { ["id"] = "rings" }); Pump(200); Repaint();
+        Check("plugins", "Harris comes back when the plugin's tile goes", () => Page == "radios" && Has("Harris") && !Has("Range rings"));
+        AddTile(null);
+        Call(Form, "ShowPageNow", was); Pump(100); Repaint();
+    }
+
     static void PagePictureChecks(Plugin p)
     {
         byte[] Png(int w, int h, Color color)

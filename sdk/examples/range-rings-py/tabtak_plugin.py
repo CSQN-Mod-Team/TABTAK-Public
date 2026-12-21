@@ -69,7 +69,7 @@ class Page:
 
     def display(self, lines, transmitting=False, png=None):
         """A dark radio-style display with monospaced lines. png (bytes, at most 512 KB and 1024 px a side) shows a
-        picture in place of the lines; TABTAK 0.9.38 and earlier show the lines."""
+        picture in place of the lines; TABTAK 0.9.39 and earlier show the lines."""
         image = base64.b64encode(png).decode("ascii") if png else None
         return self._add(type="display", lines=list(lines), tx=transmitting, image=image)
 
@@ -135,9 +135,10 @@ class Plugin:
         with self._lock:
             self._sock.sendall(data)
 
-    def add_tile(self, id, name, glyph="puzzle", icon=None):
-        """A tile in TABTAK's menu (at most 4). A tap sends a "tile" event with this id."""
-        self.send({"type": "tile.add", "id": id, "name": name, "glyph": glyph, "icon": icon})
+    def add_tile(self, id, name, glyph="puzzle", icon=None, replaces=None):
+        """A tile in TABTAK's menu (at most 4). A tap sends a "tile" event with this id. replaces="harris" puts it
+        in the place of Radios > Harris; TABTAK 0.9.39 and earlier keep it in the menu."""
+        self.send({"type": "tile.add", "id": id, "name": name, "glyph": glyph, "icon": icon, "replaces": replaces})
 
     def remove_tile(self, id):
         self.send({"type": "tile.remove", "id": id})
