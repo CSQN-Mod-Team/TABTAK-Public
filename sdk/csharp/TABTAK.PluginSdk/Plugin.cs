@@ -63,6 +63,8 @@ namespace Tabtak.PluginSdk
             });
         /// <summary>A dark radio-style display with monospaced lines (like Radios > Harris).</summary>
         public Page Display(bool transmitting, params string[] lines) => Add(new Dictionary<string, object> { ["type"] = "display", ["tx"] = transmitting, ["lines"] = lines.Cast<object>().ToList() });
+        /// <summary>A display that shows a picture (a PNG, at most 512 KB and 1024 px a side). TABTAK 0.9.38 and earlier show the lines.</summary>
+        public Page Display(bool transmitting, byte[] png, params string[] lines) => Add(new Dictionary<string, object> { ["type"] = "display", ["tx"] = transmitting, ["lines"] = lines.Cast<object>().ToList(), ["image"] = png == null ? null : Convert.ToBase64String(png) });
     }
 
     /// <summary>Things drawn on a map layer. Colours are "#rrggbb" or "#aarrggbb".</summary>

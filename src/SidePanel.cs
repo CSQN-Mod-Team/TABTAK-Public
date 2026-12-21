@@ -353,9 +353,22 @@ namespace ArmaTakMap
     {
         public string[] Lines = new string[0];
         public bool Transmitting;
-        public override float Measure(Graphics g, SidePanel p, float width) => p.S(18) * Math.Max(4, Lines.Length) + p.S(16);
+        /// <summary>A picture of the radio's own screen, drawn across the panel in place of the lines (plugins). Owned by the page.</summary>
+        public Bitmap Picture;
+        public override float Measure(Graphics g, SidePanel p, float width) => Picture != null ? width * Picture.Height / Picture.Width
+            : p.S(18) * Math.Max(4, Lines.Length) + p.S(16);
         public override void Draw(Graphics g, SidePanel p)
         {
+            if (Picture != null)
+            {
+                var was = g.InterpolationMode; var offset = g.PixelOffsetMode;
+                g.InterpolationMode = InterpolationMode.HighQualityBicubic; g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+                g.DrawImage(Picture, Rect);
+                g.InterpolationMode = was; g.PixelOffsetMode = offset;
+                // The radio's screen shows its own transmit mark: a red frame says it too and covers nothing.
+                if (Transmitting) using (var pen = new Pen(Color.FromArgb(220, 50, 50), p.S(3))) g.DrawRectangle(pen, Rect.X, Rect.Y, Rect.Width, Rect.Height);
+                return;
+            }
             using (var path = SidePanel.RoundRect(Rect, p.S(5)))
             using (var b = new SolidBrush(Color.FromArgb(14, 30, 22)))
             using (var pen = new Pen(Color.FromArgb(70, 120, 90), p.S(1.5f)))
