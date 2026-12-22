@@ -20,7 +20,7 @@ A small Windows Cursor-on-Target (CoT) map client for Arma 3. It listens for the
 - Chat with other players through ArmaTAK's player chat relay (no cTab and nothing in Arma's chat).
 - TAK Server link with enrollment, streaming and Data Sync missions; ATAK data packages, KML/KMZ and `.cot` import
   and publishing.
-- CAS 9-line builder, MEDEVAC/CASEVAC 9-line, Emergency/TIC alert.
+- CAS 9-line builder (to everyone, or to one aircraft with its chat reply shown on the 9-line), MEDEVAC/CASEVAC 9-line, Emergency/TIC alert.
 - Video feeds on map items (a pilot's TGP), played in a pane beside the map: RTSP, RTMP, HTTP/HLS and UDP.
 - Radios: a Harris KDU-style panel for ACRE2 radios and an MPU-5 / Wave Relay remote (see THIRD-PARTY-NOTICES.md).
 - Every map on the map server, kept in step by itself (Maps → Map server), and a tool that keeps the same maps in

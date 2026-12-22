@@ -51,6 +51,32 @@ namespace ArmaTakMap
                 "</detail></event>";
         }
 
+        /// <summary>
+        /// &lt;marti&gt;&lt;dest uid=".." callsign=".."/&gt;&lt;/marti&gt; for an event sent to one contact, or "" for everyone
+        ///. A TAK Server delivers such an event to that contact only; ArmaTAK reads it to tell which contact
+        /// a 9-line is for.
+        /// </summary>
+        public static string Dest(string uid, string callsign)
+        {
+            uid = (uid ?? "").Trim(); callsign = (callsign ?? "").Trim();
+            if (uid.Length == 0 && callsign.Length == 0) return "";
+            return "<marti><dest" + (uid.Length > 0 ? $" uid=\"{X(uid)}\"" : "") + (callsign.Length > 0 ? $" callsign=\"{X(callsign)}\"" : "") + "/></marti>";
+        }
+
+        /// <summary>The contact a &lt;detail&gt; is addressed to: the first &lt;marti&gt;&lt;dest&gt; with a uid or callsign (a mission dest is skipped).</summary>
+        public static (string Uid, string Callsign) ReadDest(System.Xml.Linq.XElement detail)
+        {
+            if (detail == null) return ("", "");
+            foreach (var m in detail.Elements("marti"))
+                foreach (var d in m.Elements("dest"))
+                {
+                    string uid = ((string)d.Attribute("uid") ?? "").Trim(), cs = ((string)d.Attribute("callsign") ?? "").Trim();
+                    if (uid.Length > 128 || cs.Length > 128) continue;
+                    if (uid.Length > 0 || cs.Length > 0) return (uid, cs);
+                }
+            return ("", "");
+        }
+
         /// <summary>A shared spot marker (or a friendly/hostile point when type starts "a-").</summary>
         public static string Marker(CotEvent m)
         {
@@ -66,6 +92,7 @@ namespace ArmaTakMap
                 (string.IsNullOrEmpty(m.ArmaMarker) ? "" : $"<__armatak marker=\"{X(m.ArmaMarker)}\"/>") +
                 "<archive/><__tabtak/>" +
                 $"<remarks>{X(m.Remarks)}</remarks>" +
+                Dest(m.DestUid, m.DestCallsign) +
                 "</detail></event>";
         }
 
