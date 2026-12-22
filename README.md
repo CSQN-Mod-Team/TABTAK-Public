@@ -6,6 +6,7 @@ A small Windows Cursor-on-Target (CoT) map client for Arma 3. It listens for the
 - Windows 10/11, .NET Framework 4.8 (already part of Windows). One EXE, no installer.
 - Runs at normal user level, so Field Tablet can host it.
 - `TABTAK-<version>-Guide.pdf` explains every button, with screenshots.
+- The user manual (`docs/TABTAK-User-Manual.pdf`) explains how to do each job. It is built into TABTAK.exe: open it, and the button guide, from Settings > Help.
 - Download the latest release from the [Releases page](https://github.com/Roborob1234/TABTAK-Public/releases).
 
 ## Features

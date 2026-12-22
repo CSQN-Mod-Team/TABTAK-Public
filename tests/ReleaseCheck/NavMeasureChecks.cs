@@ -468,6 +468,40 @@ static partial class Program
         }
         Cfg.HoldToPoint = false; Cfg.Save(); Map.HoldToPoint = false;
 
+        // The user manual and the button guide open from Settings (v0.9.46).
+        {
+            var openWas = Docs.Open; var opened = new List<string>();
+            Docs.Open = f => opened.Add(f);
+            string exeDir = Path.GetDirectoryName(Application.ExecutablePath);
+            foreach (var f in Directory.GetFiles(exeDir, "TABTAK-*-Guide.pdf")) File.Delete(f);
+            Call(Form, "ShowPage", "settings"); Pump(200);
+            Check("help docs", "Settings has User manual and Button guide buttons", () => PanelButton("User manual") != null && PanelButton("Button guide") != null);
+            Shot("help-docs");
+            Tap(PanelButton("User manual").Rect); Pump(200);
+            string manual = Path.Combine(Settings.UserDir, Docs.ManualName(Settings.AppVersion));
+            Check("help docs", "User manual writes the manual out of the EXE as a PDF and opens it", () => opened.Count == 1 && opened[0] == manual && File.Exists(manual)
+                && new FileInfo(manual).Length > 100000 && System.Text.Encoding.ASCII.GetString(File.ReadAllBytes(manual), 0, 5) == "%PDF-");
+            Check("help docs", "the page says where the manual is", () => Map.Side.Items.OfType<TextItem>().Any(t => t.Text.Contains(manual) && t.Text.Contains("Alt+Tab")));
+            DateTime stamp = File.GetLastWriteTimeUtc(manual);
+            Tap(PanelButton("User manual").Rect); Pump(200);
+            Check("help docs", "opening it again reuses the same file", () => opened.Count == 2 && File.GetLastWriteTimeUtc(manual) == stamp);
+            Tap(PanelButton("Button guide").Rect); Pump(200);
+            Check("help docs", "with no guide beside the EXE, Button guide opens nothing and says where the guide belongs", () => opened.Count == 2
+                && Map.Side.Items.OfType<TextItem>().Any(t => t.Text.Contains("is not beside TABTAK.exe") && t.Text.Contains(exeDir)));
+            File.WriteAllText(Path.Combine(exeDir, "TABTAK-0.9.1-Guide.pdf"), "%PDF-old"); File.WriteAllText(Path.Combine(exeDir, "TABTAK-0.9.30-Guide.pdf"), "%PDF-newer");
+            Tap(PanelButton("Button guide").Rect); Pump(200);
+            Check("help docs", "with only older guides there, it opens the newest of them", () => opened.Count == 3 && Path.GetFileName(opened[2]) == "TABTAK-0.9.30-Guide.pdf");
+            string thisGuide = Path.Combine(exeDir, "TABTAK-" + Settings.AppVersion + "-Guide.pdf"); File.WriteAllText(thisGuide, "%PDF-mine");
+            Tap(PanelButton("Button guide").Rect); Pump(200);
+            Check("help docs", "Button guide opens this version's guide from beside the EXE", () => opened.Count == 4 && opened[3] == thisGuide);
+            Docs.Open = f => { throw new InvalidOperationException("no PDF reader"); };
+            Tap(PanelButton("Button guide").Rect); Pump(200);
+            Check("help docs", "when Windows can't open the PDF, the page gives the file's path instead", () => Map.Side.Items.OfType<TextItem>().Any(t => t.Text.Contains("Could not open the button guide") && t.Text.Contains(thisGuide)));
+            Docs.Open = openWas;
+            foreach (var f in Directory.GetFiles(exeDir, "TABTAK-*-Guide.pdf")) File.Delete(f);
+            Call(Form, "ClosePanel"); Pump(100);
+        }
+
         // Leave the map as the later checks expect it.
         foreach (var uid in new[] { "RB-IN-1", "RING-IN-1", "BULL-IN-1", "LW-THIN", "LW-THICK", "TELE-1", "OUTLINE-1", "NAV-F1" }) Store.Remove(uid);
         foreach (var t in Store.Snapshot().Where(t => t.Event.IsMeasure).ToList()) { Map.Select(t.Event.Uid); Pump(200); Tap(PanelButton("Delete from all maps").Rect); Pump(200); }

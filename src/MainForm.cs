@@ -883,12 +883,49 @@ namespace ArmaTakMap
             Side.Text("Log: " + (AppLog.FilePath ?? "(not started)"), Color.Gray, 12);
             Side.Text(UpdateStatus(), UpdateCheck.IsNewer(_update, Settings.AppVersion) ? Color.Orange : Color.Gray, 12);
             Side.Button("Check for updates…", () => ShowPage("update"));
+            Side.Heading("Help");
+            Side.Button("User manual", () => OpenDoc(true), half: true);
+            Side.Button("Button guide", () => OpenDoc(false), half: true);
+            Side.Text(_docNote ?? "Both are PDFs and open in your PDF reader, in a window of its own. Inside the Field Tablet that window opens behind Arma: press Alt+Tab to read it.", _docNoteBad ? Color.Orange : Color.Gray, 12);
             Side.Button("Open the log folder", () =>
             {
                 try { System.Diagnostics.Process.Start("explorer.exe", "\"" + AppLog.Dir + "\""); }
                 catch (Exception ex) { Toast("Could not open the folder: " + ex.Message); }
             }, half: true);
             Side.Button("Report a bug…", OpenBugReport, half: true);
+        }
+
+        // ---------- User manual and button guide (v0.9.46) ----------
+        string _docNote; bool _docNoteBad;
+
+        /// <summary>Opens the user manual (kept inside TABTAK.exe, written to TABTAK's data folder) or the PDF button
+        /// guide beside TABTAK.exe, and says under the buttons where the file is, or why it could not be opened.</summary>
+        void OpenDoc(bool manual)
+        {
+            string what = manual ? "user manual" : "button guide", path = null;
+            _docNoteBad = false;
+            try
+            {
+                path = manual ? Docs.ExtractManual(Settings.UserDir, Settings.AppVersion)
+                              : Docs.FindGuide(Path.GetDirectoryName(Application.ExecutablePath), Settings.AppVersion);
+                if (path == null)
+                {
+                    _docNoteBad = true;
+                    _docNote = "The button guide (TABTAK-" + Settings.AppVersion + "-Guide.pdf) is not beside TABTAK.exe. It is in the release zip: copy it into " + Path.GetDirectoryName(Application.ExecutablePath) + ".";
+                }
+                else
+                {
+                    Docs.Open(path);
+                    _docNote = "Opened the " + what + " in your PDF reader: " + path + ". Inside the Field Tablet it opens behind Arma: press Alt+Tab to read it.";
+                }
+            }
+            catch (Exception ex)
+            {
+                _docNoteBad = true;
+                _docNote = "Could not open the " + what + (path != null ? " (" + path + ")" : "") + ": " + ex.Message + (path != null ? " Open that file yourself in a PDF reader or a web browser." : "");
+            }
+            AppLog.Info("Help: " + _docNote);
+            ShowPage("settings");
         }
 
         // ---------- Report a bug (v0.9.24) ----------
