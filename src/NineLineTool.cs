@@ -20,6 +20,7 @@ namespace ArmaTakMap
         GeoPoint? _nlIp, _nlEgress;   // null = keyhole or not set
         double _nlKeyholeKm = 8;      // a keyhole IP's line 3: km for rotary wing, NM for fixed wing
         string _nlNote;               // what the last send did, or what is missing
+        string _nlReply;              // the last direct chat message from the contact it was sent to
 
         /// <summary>Main menu / top bar: opens the builder (a new 9-line if none is in progress).</summary>
         void OpenNineLineTool()
@@ -36,7 +37,7 @@ namespace ArmaTakMap
             var titles = new HashSet<string>(MyMarkers.Where(m => m.NineLine != null).Select(m => m.NineLine.Title));
             while (titles.Contains("9-Line " + n)) n++;
             _nl = new NineLine { Title = "9-Line " + n, CreatorUid = _store.SelfUid ?? MyUid, CreatorCallsign = MyName };
-            _nlUid = null; _nlName = null; _nlIp = null; _nlEgress = null; _nlNote = null; _nlType = "a-h-G";
+            _nlUid = null; _nlName = null; _nlIp = null; _nlEgress = null; _nlNote = null; _nlReply = null; _nlType = "a-h-G";
             _nlLat = _nlLon = _nlHae = double.NaN;
             if (on != null)
             {
@@ -50,7 +51,7 @@ namespace ArmaTakMap
         void EditNineLine(CotEvent t)
         {
             _nl = t.NineLine.Clone();
-            _nlUid = t.Uid; _nlName = t.Callsign; _nlType = t.Type; _nlNote = null;
+            _nlUid = t.Uid; _nlName = t.Callsign; _nlType = t.Type; _nlNote = null; _nlReply = null;
             _nlLat = t.Lat; _nlLon = t.Lon; _nlHae = t.Hae;
             var ip = Find(_nl.IpUid); _nlIp = ip == null ? (GeoPoint?)null : new GeoPoint(ip.Lat, ip.Lon);
             var eg = Find(_nl.EgressUid); _nlEgress = eg == null ? (GeoPoint?)null : new GeoPoint(eg.Lat, eg.Lon);
@@ -213,7 +214,9 @@ namespace ArmaTakMap
             dci.Changed = () => n.Dci = dci.Value.Trim().ToUpperInvariant();
 
             Side.Heading(_nlUid == null ? "Send" : "Send again");
+            Side.Button("Send to: " + (n.HasDest ? NineLineDestName(n) : "Everyone") + " …", () => ShowPage("nineline-dest"));
             if (_nlNote != null) Side.Text(_nlNote, _nlNote.StartsWith("Sent", StringComparison.Ordinal) ? SidePanel.Accent : Color.Orange, 13);
+            if (_nlReply != null) Side.Text(_nlReply, Color.Gainsboro, 13);
             Side.Button(_nlUid == null ? "Send 9-line" : "Send updated 9-line", SendNineLine, true);
             Side.Button("New 9-line", () => { NewNineLine(null); ShowPageNow("nineline"); }, half: true);
             Side.Button("Close", ClosePanel, half: true);
@@ -231,6 +234,53 @@ namespace ArmaTakMap
                 Side.Button(NineLine.MarkTypes[i], () => { _nl.Mark = m; ShowPage("nineline"); }, _nl.Mark == m, half: true);
             }
             Side.Button("Back to the 9-line", () => ShowPage("nineline"));
+        }
+
+        static string NineLineDestName(NineLine n) => string.IsNullOrEmpty(n.DestCallsign) ? n.DestUid : n.DestCallsign;
+
+        /// <summary>The friendly aircraft on the map a 9-line can be sent to (not yourself), by callsign.</summary>
+        List<CotEvent> NineLineRecipients() => _store.Snapshot().Select(t => t.Event)
+            .Where(e => e.Type.StartsWith("a-f-A", StringComparison.Ordinal) && !e.IsDrawing && e.NineLine == null && !string.IsNullOrEmpty(e.Uid) && e.Uid != _store.SelfUid && e.Uid != MyUid)
+            .GroupBy(e => e.Uid).Select(g => g.First())
+            .OrderBy(e => string.IsNullOrEmpty(e.Callsign) ? e.Uid : e.Callsign, StringComparer.OrdinalIgnoreCase).ToList();
+
+        /// <summary>Send to: everyone, or one friendly aircraft. The choice stays with the 9-line when it is edited and sent again.</summary>
+        void BuildNineLineDestPage()
+        {
+            Side.Title = "Send to";
+            void Pick(string uid, string callsign)
+            {
+                if (_nl.DestUid != uid || _nl.DestCallsign != callsign) _nlReply = null;
+                _nl.DestUid = uid; _nl.DestCallsign = callsign;
+                ShowPage("nineline");
+            }
+            Side.Button("Everyone", () => Pick("", ""), !_nl.HasDest);
+            var list = NineLineRecipients();
+            // A recipient that has left the map since it was picked stays on the list, so the choice can be seen.
+            if (_nl.HasDest && !list.Any(e => e.Uid == _nl.DestUid))
+                Side.Button(NineLineDestName(_nl) + "  (not on the map)", () => ShowPage("nineline"), true);
+            if (list.Count > 0) Side.Heading("Aircraft");
+            foreach (var e in list)
+            {
+                var ee = e;
+                string name = string.IsNullOrEmpty(ee.Callsign) ? ee.Uid : ee.Callsign;
+                Side.Button(name, () => Pick(ee.Uid, ee.Callsign ?? ""), _nl.DestUid == ee.Uid);
+            }
+            if (list.Count == 0) Side.Text("No friendly aircraft on the map.", Color.Gray, 12);
+            Side.Text("A 9-line sent to one aircraft carries its name, so software that passes 9-lines on can tell who it is for, and its chat reply shows on the 9-line page. On a TAK Server only that contact receives it.", Color.Gray, 12);
+            Side.Button("Back to the 9-line", () => ShowPage("nineline"));
+        }
+
+        /// <summary>A direct chat message from the contact the current 9-line was sent to is its answer: show it on the 9-line page too.</summary>
+        void NoteNineLineReply(ChatMessage m)
+        {
+            if (_nl == null || _nlUid == null || !_nl.HasDest || m == null || m.Outgoing || m.Conversation == CotWriter.AllChatRooms) return;
+            if (!_nl.IsReplyFrom(m.Conversation, m.From)) return;
+            string text = (m.Text ?? "").Trim();
+            string from = (m.From ?? "").Trim();
+            if (from.Length > 0 && !text.StartsWith(from + ":", StringComparison.OrdinalIgnoreCase)) text = from + ": " + text;
+            _nlReply = $"Reply at {DateTime.Now:HH:mm}: {text}";
+            if (_page == "nineline") ShowPageNow("nineline");
         }
 
         void BuildNineLineMunitionPage()
@@ -289,6 +339,7 @@ namespace ArmaTakMap
             {
                 Uid = id + suffix, Type = type, Lat = p.Lat, Lon = p.Lon, Callsign = callsign, StrokeArgb = argb,
                 Remarks = n.Title + " " + name, Time = DateTime.UtcNow, Stale = DateTime.UtcNow + CotWriter.MarkLife,
+                DestUid = n.DestUid, DestCallsign = n.DestCallsign,
             };
             if (!n.IsKeyholeIp && _nlIp is GeoPoint ip)
             {
@@ -310,6 +361,7 @@ namespace ArmaTakMap
             {
                 Uid = id, Type = _nlType.StartsWith("a-h", StringComparison.Ordinal) ? _nlType : "a-h-G", Lat = _nlLat, Lon = _nlLon, Hae = _nlHae, Callsign = name,
                 Remarks = "", NineLine = n.Clone(), Time = DateTime.UtcNow, Stale = DateTime.UtcNow + CotWriter.MarkLife,
+                DestUid = n.DestUid, DestCallsign = n.DestCallsign,
             };
             ok &= PublishMarker(target);
             // On a TAK Server the markers go through the server, but BCE is filled only from this player's own device:
@@ -321,7 +373,8 @@ namespace ArmaTakMap
                 CotWriter.Send(_settings.ChatHost, _settings.ChatPort, CotWriter.For(target));
             }
             _nlUid = id; _nlName = name;
-            _nlNote = ok ? $"Sent {name} at {DateTime.Now:HH:mm}." : "Kept here, but ArmaTAK could not be reached.";
+            _nlReply = null;
+            _nlNote = ok ? $"Sent {name}{(n.HasDest ? " to " + NineLineDestName(n) : "")} at {DateTime.Now:HH:mm}." : "Kept here, but ArmaTAK could not be reached.";
             _map.Select(id);
         }
 
