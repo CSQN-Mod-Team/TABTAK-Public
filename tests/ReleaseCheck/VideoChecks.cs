@@ -84,21 +84,27 @@ static partial class Program
             Send(TeamPort, Ev(uid, "a-f-A-M-F-A", lat0 + dy / 111320.0, lon0, "Hawg 1", Feed(path)));
             WaitFor(() => Get(uid)?.Event.Video != null);
         }
-        void Watch(string uid) { Map.Select(uid); Pump(300); Repaint(); Tap(PanelButton("▶ Watch video").Rect); Call(Form, "ClosePanel"); Pump(200); Repaint(); }
+        void Watch(string uid) { Map.Select(uid); Pump(300); Repaint(); Tap(PanelButton("▶ Watch video").Rect); Pump(200); Repaint(); }
         Point Mid(RectangleF r) => new Point((int)(r.X + r.Width / 2), (int)(r.Y + r.Height / 2));
-        Color At(Bitmap b, float fx, float fy) { var r = Map.VideoPictureRect; return b.GetPixel((int)(r.X + r.Width * fx), (int)(r.Y + r.Height * fy)); }
+        Color At(Bitmap b, float fx, float fy) { var r = Shown(); return b.GetPixel((int)(r.X + r.Width * fx), (int)(r.Y + r.Height * fy)); }
 
         Aircraft("TGP-LIVE", "corners", 620);
         Watch("TGP-LIVE");
         Check("video window", "Watch video opens the window on the map, saying it is connecting", () => Map.Video != null && Map.VideoRect.Width >= 250 && Map.Controls.Count == 0);
+        Check("video window", "and closes the aircraft's page, leaving the map on the left and the video on the right", () => Page == null && Map.SideWidth == 0);
+        Check("video window", "it opens docked: a pane down the right half, from under the tools to the bottom, the map beside it", () =>
+            Map.VideoShown == MapView.VideoMode.Docked && Map.VideoRect.Right == Map.Width && Math.Abs(Map.VideoRect.X - Map.Width / 2f) < 2 && Map.VideoRect.Y >= 50 && Map.VideoRect.Y < 60
+            && Map.VideoRect.Bottom == Map.Height && Map.View.Width == (int)Map.VideoRect.X);
         Check("video window", "the stream plays: pictures arrive and it shows as live", () => WaitFor(() => Map.Video.Live && Map.Video.Frames > 10, 15000));
         Repaint();
-        Check("video window", "the picture keeps the stream's shape (320x240)", () => Map.Video.FrameSize == new Size(320, 240) && Math.Abs(Map.VideoPictureRect.Width / Map.VideoPictureRect.Height - 4 / 3f) < 0.03);
+        Check("video window", "the stream is 320x240", () => Map.Video.FrameSize == new Size(320, 240));
+        // The stand-in's picture fitted (4:3) in the picture area.
+        RectangleF Shown() { var r = Map.VideoPictureRect; var f = Map.Video.FrameSize; float k = Math.Min(r.Width / f.Width, r.Height / f.Height), w = f.Width * k, h = f.Height * k; return new RectangleF(r.X + (r.Width - w) / 2, r.Y + (r.Height - h) / 2, w, h); }
         using (var b = Capture("video-window-corners"))
         {
             Check("video window", "the map is still drawn around the window, and its title bar has the name on it", () =>
                 Fraction(b, new Rectangle(0, 0, Map.Width, Map.Height), c => c.A < 255 || Same(c, Color.Magenta)) < 0.001
-                && Fraction(b, Rectangle.Round(Map.VideoTitleBar), c => Same(c, SidePanel.HeaderBg)) > 0.6
+                && Fraction(b, Rectangle.Round(Map.VideoTitleBar), c => Same(c, Color.Black)) > 0.6
                 && Fraction(b, new Rectangle((int)Map.VideoTitleBar.X + 26, (int)Map.VideoTitleBar.Y, 80, 32), c => c.R > 200 && c.G > 200 && c.B > 200) > 0.01);
             Check("video window", "the right way up and in the right colours, also through WM_PRINT (the tablet)", () =>
             {
@@ -106,6 +112,22 @@ static partial class Program
                 return tl.R > 180 && tl.G < 80 && tl.B < 80 && tr.G > 180 && tr.R < 80 && bl.B > 180 && bl.R < 80 && br.R > 200 && br.G > 200 && br.B > 200;
             });
         }
+        Map.Toast = null; Map.HidePointer(); Repaint();
+        using (var b = Capture("video-window-clean"))
+            Check("video window", "TABTAK draws nothing over a live picture: each quarter holds only its own colour and the stream's moving square", () =>
+            {
+                var r = Shown(); int bad = 0, n = 0;
+                for (float fy = .03f; fy < .97f; fy += .004f)
+                    for (float fx = .03f; fx < .97f; fx += .004f)
+                    {
+                        if (Math.Abs(fx - .5f) < .008f || Math.Abs(fy - .5f) < .008f) continue;
+                        var c = b.GetPixel((int)(r.X + r.Width * fx), (int)(r.Y + r.Height * fy)); n++;
+                        bool red = fx < .5f == fy < .5f && fy < .5f || fx > .5f && fy > .5f, green = fx > .5f, blue = fy > .5f;
+                        bool own = c.R > 180 == red && c.G > 180 == green && c.B > 180 == blue;
+                        if (!own && Math.Max(c.R, Math.Max(c.G, c.B)) > 60) bad++;
+                    }
+                return bad < n * 0.003; // the soft edge of the square
+            });
         Map.Toast = null; Repaint(); // a notice left by an earlier check lies over the window, and then the whole map is drawn
         int f0 = Map.Video.Frames, p0 = Map.VideoOnlyPaints; var clock = Stopwatch.StartNew(); Pump(2000);
         double fps = (Map.Video.Frames - f0) / clock.Elapsed.TotalSeconds;
@@ -117,23 +139,73 @@ static partial class Program
         Map.Select(null); Pump(100); Repaint();
         Tap(Mid(Map.VideoPictureRect));
         Check("video window", "a tap on the picture does nothing to the map under it", () => Map.SelectedUid == null && Map.Video != null && Map.View.CenterLat == lat && Map.View.CenterLon == lon && Map.View.Zoom == zoom);
-        var grab = new Point((int)Map.VideoTitleBar.X + 60, (int)Map.VideoTitleBar.Y + 12);
-        Mouse("OnMouseDown", grab);
-        for (int i = 1; i <= 8; i++) Mouse("OnMouseMove", new Point(grab.X + i * 25, grab.Y + i * 15));
-        Mouse("OnMouseUp", new Point(grab.X + 200, grab.Y + 120)); Repaint();
-        Check("video window", "dragging the title bar moves the window with the pointer and leaves the map alone", () =>
-            Math.Abs(Map.VideoRect.X - before.X - 200) < 6 && Math.Abs(Map.VideoRect.Y - before.Y - 120) < 6 && Map.View.CenterLat == lat && Map.View.CenterLon == lon);
-        float small = Map.VideoRect.Width;
-        Tap(Mid(Map.VideoSizeButton)); float large = Map.VideoRect.Width;
-        Tap(Mid(Map.VideoSizeButton)); var full = Map.VideoRect;
-        Check("video window", "the size button goes small, large, whole map", () => large > small * 1.3 && full.Width == Map.Width && full.Bottom == Map.Height);
+        void Drag(Point from, Point to)
+        {
+            Mouse("OnMouseDown", from);
+            for (int i = 1; i <= 8; i++) Mouse("OnMouseMove", new Point(from.X + (to.X - from.X) * i / 8, from.Y + (to.Y - from.Y) * i / 8));
+            Mouse("OnMouseUp", to); Pump(50); Repaint();
+        }
+        bool MapStill() => Map.View.CenterLat == lat && Map.View.CenterLon == lon && Map.View.Zoom == zoom;
+
+        // The handle on the edge between map and pane.
+        Drag(Mid(Map.VideoHandle), new Point(Mid(Map.VideoHandle).X + 120, Mid(Map.VideoHandle).Y));
+        Check("video window", "the handle on the edge makes the pane narrower, and the map gets the room", () => Math.Abs(Map.VideoRect.X - before.X - 120) < 4 && Map.VideoRect.Right == Map.Width && Map.View.Width == (int)Map.VideoRect.X && MapStill());
+        Drag(Mid(Map.VideoHandle), new Point(5, Mid(Map.VideoHandle).Y));
+        Check("video window", "and wider, but never over the whole map", () => Map.VideoRect.X >= 180 && Map.VideoRect.Width > Map.Width * 0.7);
+        Drag(Mid(Map.VideoHandle), new Point((int)before.X - (int)(Map.VideoHandle.Width / 2), Mid(Map.VideoHandle).Y));
+        int kept = Map.Video.ProcessId;
+        Tap(Mid(Map.VideoHandle)); Repaint();
+        Check("video window", "a tap on the handle puts the pane away: the map has the whole width, the handle stays, the stream goes on", () => Map.VideoFolded && Map.VideoRect.IsEmpty && Map.View.Width == Map.Width && Math.Abs(Map.VideoHandle.Right - Map.Width) < 1 && Running(kept));
+        Capture("video-window-folded").Dispose();
+        Tap(Mid(Map.VideoHandle)); Repaint();
+        Check("video window", "another tap brings it back where it was", () => !Map.VideoFolded && Math.Abs(Map.VideoRect.X - before.X) < 3 && Map.Video.ProcessId == kept);
+
+        // What the pod looks at.
+        Check("video window", "without an aim point from the aircraft there is no target line or button", () => Map.VideoTargetLine == null && Map.VideoTargetButton.IsEmpty);
+        void Spi(double dx) => Send(TeamPort, Ev("TGP-LIVE.SPI1", "b-m-p-s-p-i", lat0 + 900 / 111320.0, lon0 + dx / 85000.0, "Hawg 1 SPI", "<link uid=\"TGP-LIVE\" type=\"a-f-A-M-F-A\" relation=\"p-p\"/>"));
+        Spi(400); WaitFor(() => Get("TGP-LIVE.SPI1") != null); Repaint();
+        Check("video window", "the header gives the target's grid and elevation from the aircraft's SPI", () => { var e = Get("TGP-LIVE.SPI1").Event; return Map.VideoTargetLine.StartsWith("TGT " + Mgrs.FromLatLon(e.Lat, e.Lon), StringComparison.Ordinal) && Map.VideoTargetLine.EndsWith("ft MSL", StringComparison.Ordinal); });
+        Tap(Mid(Map.VideoTargetButton)); Repaint();
+        bool OnSpi() { var e = Get("TGP-LIVE.SPI1").Event; return Math.Abs(Map.View.CenterLat - e.Lat) < 1e-7 && Math.Abs(Map.View.CenterLon - e.Lon) < 1e-7; }
+        Check("video window", "the target button puts the map on it", () => Map.FollowTarget && !Map.FollowSelf && OnSpi());
+        double lon1 = Get("TGP-LIVE.SPI1").Event.Lon; Spi(700); WaitFor(() => Get("TGP-LIVE.SPI1").Event.Lon != lon1); Repaint();
+        Check("video window", "and keeps it there as the pod moves", OnSpi);
+        Capture("video-window-target").Dispose();
+        Drag(new Point(250, 420), new Point(300, 460));
+        Check("video window", "moving the map by hand lets go of the target", () => !Map.FollowTarget && !OnSpi());
+        Map.CenterOn(lat, lon); Repaint();
+
+        // Clock and picture.
+        string clock0 = Map.VideoClock; Pump(2200);
+        Check("video window", "a clock counts how long it has been playing (" + Map.VideoClock + ")", () => clock0.Length == 8 && string.CompareOrdinal(Map.VideoClock, clock0) > 0);
+        Tap(Mid(Map.VideoSnapshotButton));
+        string saved = Map.Toast != null && Map.Toast.StartsWith("Picture saved: ", StringComparison.Ordinal) ? Map.Toast.Substring(15) : null;
+        Check("video window", "the camera button saves the picture at the stream's size", () => { using (var pic = new Bitmap(saved)) return pic.Size == new Size(320, 240) && pic.GetPixel(64, 48).R > 180 && pic.GetPixel(256, 48).G > 180; });
+        if (saved != null) File.Delete(saved);
+        Map.Toast = null; Repaint();
+
+        // Out of the dock and back.
+        var grab = new Point((int)Map.VideoTitleBar.X + 60, (int)Map.VideoTitleBar.Y + 14);
+        Drag(grab, new Point(grab.X - 250, grab.Y + 150));
+        Check("video window", "dragging the header out of the dock makes it a window under the pointer, over a full-width map", () =>
+            Map.VideoShown == MapView.VideoMode.Window && Map.VideoTitleBar.Contains(grab.X - 250, grab.Y + 150) && Map.View.Width == Map.Width && MapStill() && Math.Abs(Map.VideoPictureRect.Width / Map.VideoPictureRect.Height - 4 / 3f) < 0.03);
+        Capture("video-window-floating").Dispose();
+        var win = Map.VideoRect; grab = new Point((int)Map.VideoTitleBar.X + 60, (int)Map.VideoTitleBar.Y + 12);
+        Drag(grab, new Point(grab.X - 80, grab.Y + 40));
+        Check("video window", "the window moves with the pointer and leaves the map alone", () => Math.Abs(Map.VideoRect.X - win.X + 80) < 4 && Math.Abs(Map.VideoRect.Y - win.Y - 40) < 4 && MapStill());
+        Tap(Mid(Map.VideoFullButton)); Repaint(); var full = Map.VideoRect;
+        Check("video window", "the full button gives it the whole map area", () => Map.VideoShown == MapView.VideoMode.Full && full.X == 0 && full.Width == Map.Width && full.Bottom == Map.Height);
         Capture("video-window-full").Dispose();
-        Tap(Mid(Map.VideoSizeButton));
-        Check("video window", "and back to small", () => Math.Abs(Map.VideoRect.Width - small) < 2);
+        Tap(Mid(Map.VideoFullButton)); Repaint();
+        Check("video window", "and back to the window", () => Map.VideoShown == MapView.VideoMode.Window && Math.Abs(Map.VideoRect.Width - win.Width) < 2);
+        grab = new Point((int)Map.VideoTitleBar.X + 60, (int)Map.VideoTitleBar.Y + 12);
+        Drag(grab, new Point(Map.Width - 4, 300));
+        Check("video window", "let go at the right edge it docks again", () => Map.VideoShown == MapView.VideoMode.Docked && Math.Abs(Map.VideoRect.X - before.X) < 3);
         foreach (var size in new[] { new Size(420, 320), new Size(1700, 960), new Size(1200, 760) })
         {
             Form.ClientSize = size; Pump(300); Repaint();
-            Check("video window", "at " + size.Width + "x" + size.Height + " the window stays on the map", () => Map.VideoRect.X >= 0 && Map.VideoRect.Right <= Map.Width && Map.VideoRect.Bottom <= Map.Height && Map.VideoCloseButton.Right <= Map.Width);
+            Check("video window", "at " + size.Width + "x" + size.Height + " the pane and its buttons stay on the map", () => Map.VideoRect.X >= 0 && Map.VideoRect.Right <= Map.Width && Map.VideoRect.Bottom <= Map.Height
+                && Map.VideoOpenButton.X > Map.VideoRect.X && Map.VideoPictureRect.Height > 50 && Map.View.Width >= 180);
         }
 
         // The stream freezes, the server goes away, and it comes back.
@@ -153,9 +225,17 @@ static partial class Program
         Aircraft("TGP-POD", "pod", 560);
         Watch("TGP-POD");
         Check("video window", "watching another stream takes over the window and stops the first decoder", () => WaitFor(() => Map.Video.Live && Map.Video.FrameSize.Width == 640 && !Running(pid), 15000));
-        Tap(Mid(Map.VideoSizeButton)); Map.Select("TGP-POD"); Pump(400);
+        Map.Select("TGP-POD"); Pump(400);
+        Repaint();
+        Check("video window", "docked, it stands beside the open page, not under it", () => Map.SideWidth > 0 && Map.View.Width >= 180 && Math.Abs(Map.VideoRect.Right - (Map.Width - Map.SideWidth)) < 2);
+        Form.ClientSize = new Size(640, 480); Pump(300); Repaint();
+        Check("video window", "with no room for page, map and pane, the video takes the map's place until the page closes", () => Map.VideoShown == MapView.VideoMode.Full && Map.VideoRect.Right == Map.Width - Map.SideWidth);
+        Call(Form, "ClosePanel"); Pump(100); Repaint();
+        Check("video window", "and is docked again after it", () => Map.VideoShown == MapView.VideoMode.Docked && Map.View.Width >= 180);
+        Form.ClientSize = new Size(1200, 760); Map.Select(null);
+        Send(TeamPort, Ev("TGP-POD.SPI1", "b-m-p-s-p-i", lat0 + 1100 / 111320.0, lon0 + 900 / 85000.0, "Hawg 1 SPI", "<link uid=\"TGP-POD\" type=\"a-f-A-M-F-A\" relation=\"p-p\"/>"));
+        WaitFor(() => Get("TGP-POD.SPI1") != null); Pump(1500); Repaint(); Tap(Mid(Map.VideoTargetButton)); Repaint();
         Shot("video-window");
-        Call(Form, "ClosePanel"); Tap(Mid(Map.VideoSizeButton)); Tap(Mid(Map.VideoSizeButton));
         pid = Map.Video.ProcessId;
         Tap(Mid(Map.VideoCloseButton));
         Check("video window", "× closes the window and ends the decoder", () => Map.Video == null && Map.VideoRect.IsEmpty && WaitFor(() => !Running(pid), 5000));

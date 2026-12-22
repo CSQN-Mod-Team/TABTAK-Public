@@ -17,7 +17,10 @@ namespace ArmaTakMap
         public readonly List<IMapLayer> Layers = new List<IMapLayer>();
         public TrackStore Store;
         public ElevationGrid Elevation;
-        public bool ShowLabels = true, ShowTrails = true, FollowSelf;
+        public bool ShowLabels = true, ShowTrails = true;
+        bool _followSelf;
+        /// <summary>The map stays on yourself. Setting it either way also ends following the video's target.</summary>
+        public bool FollowSelf { get => _followSelf; set { _followSelf = value; _followTarget = false; } }
         public string SelectedUid;
 
         public event Action<double, double> CursorMoved;
@@ -164,8 +167,10 @@ namespace ArmaTakMap
         /// <summary>The side panel, drawn on the right of this control. The map uses the rest.</summary>
         public readonly SidePanel Side = new SidePanel();
         public int SideWidth => Side.Open ? Math.Min(Math.Max((int)S(300), (int)(Width * 0.36)), Math.Max((int)S(240), Width - (int)S(160))) : 0;
-        /// <summary>Width of the map area, left of the side panel.</summary>
-        int VW => Math.Max(1, Width - SideWidth);
+        /// <summary>Width left of the side panel: the map and, when docked, the video beside it.</summary>
+        int UW => Math.Max(1, Width - SideWidth);
+        /// <summary>Width of the map area.</summary>
+        int VW => Math.Max(1, UW - VideoDockWidth);
         bool _sideDrag;
 
         // ---------- view control ----------
@@ -302,7 +307,7 @@ namespace ArmaTakMap
             new Rectangle(p.X - (int)S(12), p.Y - (int)S(12), (int)S(24) + 2, (int)S(24) + 2));
 
         /// <summary>The point is over the map itself, not the side panel or a button.</summary>
-        public bool OverMap(Point p) => !Side.Contains(p) && !VideoRect.Contains(p) && !_buttons.Any(b => b.rect.Contains(p));
+        public bool OverMap(Point p) => !Side.Contains(p) && p.X < VW && !VideoRect.Contains(p) && !(_video != null && _videoHandle.Contains(p)) && !_buttons.Any(b => b.rect.Contains(p));
 
         /// <summary>v0.8.8: over the map the pointer is a small black + crosshair.</summary>
         public static readonly Color CrosshairColor = Color.Black;
@@ -423,6 +428,11 @@ namespace ArmaTakMap
             }
             if (_mouseDown && _videoDown) { VideoMouseMove(e.Location); return; }
             if (Side.Contains(e.Location)) { base.OnMouseMove(e); return; }
+            if (!_mouseDown && OnVideo(e.Location))
+            {
+                if (!double.IsNaN(_cursorLat)) { _cursorLat = double.NaN; Invalidate(); }
+                base.OnMouseMove(e); return;
+            }
             View.FromScreen(e.X, e.Y, out double lat, out double lon);
             if (_mouseDown && (HeldButtons(e.Button, _moveKeys) & (MouseButtons.Left | MouseButtons.Right)) != 0)
             {
@@ -469,6 +479,7 @@ namespace ArmaTakMap
                 else if (_videoDown) VideoClick(e.Location);
                 else HandleClick(e.Location);
             }
+            if (_videoDown) VideoDragEnd(e.Location);
             _sideDrag = _videoDown = _videoDrag = false;
             base.OnMouseUp(e);
         }
@@ -548,6 +559,7 @@ namespace ArmaTakMap
             }
             if (!_imageryHintRect.IsEmpty && _imageryHintRect.Contains(p)) { ZoomToImagery(); return; }
             if (Toast != null && DateTime.UtcNow < ToastUntil && _toastRect.Contains(p)) { Toast = null; ToastClicked?.Invoke(); Invalidate(); return; }
+            if (p.X >= VW) return; // between the tools over the docked video
             if (Drawing != null)
             {
                 View.FromScreen(p.X, p.Y, out double dlat, out double dlon);
@@ -652,6 +664,11 @@ namespace ArmaTakMap
                 var self = tracks.FirstOrDefault(t => t.Event.Uid == Store.SelfUid);
                 if (self != null) { View.CenterLat = self.Event.Lat; View.CenterLon = self.Event.Lon; }
             }
+            else if (FollowTarget)
+            {
+                var target = VideoTarget();
+                if (target != null) { View.CenterLat = target.Lat; View.CenterLon = target.Lon; }
+            }
 
             DrawBase(g);
             if (Layers.Count == 0 && !ShowMgrsGrid) DrawGrid(g);
@@ -684,7 +701,10 @@ namespace ArmaTakMap
             FlushLabels(g);
             DrawRangeBearing(g, me);
             _buttons.Clear();
+            g.SetClip(new Rectangle(0, 0, UW, Height));
+            DrawVideoStrip(g);
             DrawTopBar(g);
+            g.SetClip(new Rectangle(0, 0, VW, Height));
             DrawLeftControls(g);
             if (ShowPanPad) DrawPanPad(g);
             DrawPositionReadout(g);
@@ -692,15 +712,17 @@ namespace ArmaTakMap
             if (me != null) DrawSelfBox(g, me);
             DrawFilterPill(g);
             if (all.Count == 0) DrawHint(g);
+            g.SetClip(new Rectangle(0, 0, UW, Height));
             DrawVideo(g);
+            g.SetClip(new Rectangle(0, 0, VW, Height));
             float alertsBottom = DrawAlertBanners(g);
             if (!string.IsNullOrEmpty(Warning))
                 using (var f = new Font("Segoe UI", S(13), FontStyle.Bold, GraphicsUnit.Pixel))
                 {
-                    var sz = g.MeasureString(Warning, f);
+                    var sz = g.MeasureString(Warning, f, (int)Math.Max(S(160), VW - S(24)));
                     var r = new RectangleF((VW - sz.Width) / 2 - S(8), S(62) + alertsBottom, sz.Width + S(16), sz.Height + S(6));
                     using (var path = RoundRect(r, S(6))) using (var b = new SolidBrush(Color.FromArgb(200, 60, 30, 0))) g.FillPath(b, path);
-                    using (var tb = new SolidBrush(Color.Orange)) g.DrawString(Warning, f, tb, r.X + S(8), r.Y + S(3));
+                    using (var tb = new SolidBrush(Color.Orange)) g.DrawString(Warning, f, tb, new RectangleF(r.X + S(8), r.Y + S(3), sz.Width + S(2), sz.Height));
                 }
             string banner = PlaceAt != null ? PlaceHint : Drawing != null ? Drawing.Hint : (Toast != null && DateTime.UtcNow < ToastUntil ? Toast : null);
             if (banner != null)
@@ -719,7 +741,7 @@ namespace ArmaTakMap
             if (Side.Open)
             {
                 Side.Dpi = _dpi;
-                Side.Paint(g, new Rectangle(VW, 0, Width - VW, Height));
+                Side.Paint(g, new Rectangle(UW, 0, Width - UW, Height));
             }
             if (_ptrShown) DrawPointer(g);   // last, over the map and the panel
         }
@@ -1435,7 +1457,7 @@ namespace ArmaTakMap
         void DrawTopBar(Graphics g)
         {
             float size = S(46), gap = S(10), y = S(8);
-            float x = VW - size - S(8);
+            float x = UW - size - S(8);
             // Menu button, far right.
             var menu = new RectangleF(x, y, size, size);
             Icons.Draw(g, "menu", RectangleF.Inflate(menu, -S(8), -S(8)), Chrome, S(3.2f));
