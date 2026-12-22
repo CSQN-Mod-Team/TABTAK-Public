@@ -67,6 +67,37 @@ namespace ArmaTakMap
         public static string Format(IEnumerable<Row> rows) =>
             string.Join(Environment.NewLine, rows.Select(r => $"{r.Size.Width}x{r.Size.Height}: {r.Direct:0.0} ms a frame drawing the basemap each time (before 0.9.6), {r.Cached:0.0} ms with the cache ({r.Direct / Math.Max(0.01, r.Cached):0.0}x)"));
 
+        public class ZoomRow
+        {
+            public Size Size; public string What; public List<double> Frames = new List<double>(), After = new List<double>();
+            public double Median(List<double> l) => l.Count == 0 ? 0 : l.OrderBy(v => v).ElementAt(l.Count / 2);
+            public override string ToString() => $"{Size.Width}x{Size.Height} {What}: {Median(Frames):0} ms a frame while zooming (worst {Frames.DefaultIfEmpty(0).Max():0}), then {After.Count} repaints, worst {After.DefaultIfEmpty(0).Max():0} ms, {After.Sum():0} ms in all";
+        }
+
+        /// <summary>Spins the wheel: notches in, then back out, one every 30 ms (a slow frame swallows the notches that arrive
+        /// during it, as Windows does), then two seconds of the repaints that follow, 250 ms apart like the window's own.</summary>
+        public static ZoomRow Zoom(MapView m, Size size, string what, int notches = 10)
+        {
+            m.Size = size;
+            var row = new ZoomRow { Size = size, What = what + (m.SmoothZoom ? ", now" : ", before 0.9.44") };
+            using (var bmp = new Bitmap(size.Width, size.Height, PixelFormat.Format32bppPArgb))
+            {
+                PaintInto(m, bmp);
+                var clock = Stopwatch.StartNew(); int done = 0;
+                var one = new Stopwatch();
+                while (done < notches * 2)
+                {
+                    int due = Math.Min(notches * 2, (int)(clock.ElapsedMilliseconds / 30) + 1);
+                    if (due == done) { System.Threading.Thread.Sleep(2); continue; }
+                    for (; done < due; done++) m.ZoomBy(done < notches ? 0.5 : -0.5, new Point(size.Width / 3, size.Height / 3));
+                    one.Restart(); PaintInto(m, bmp); row.Frames.Add(one.Elapsed.TotalMilliseconds);
+                }
+                for (clock.Restart(); clock.ElapsedMilliseconds < 2000; System.Threading.Thread.Sleep((int)Math.Max(1, 250 - one.ElapsedMilliseconds)))
+                { one.Restart(); PaintInto(m, bmp); row.After.Add(one.Elapsed.TotalMilliseconds); }
+            }
+            return row;
+        }
+
         /// <summary>TABTAK.exe --bench: the user's own imagery (MBTiles, tile folder or image) and the built-in
         /// Salkhad DTED, at 1024x640, 1920x1080 and 3840x2160. Writes bench.txt beside the EXE.</summary>
         public static int Cli(Settings settings)
@@ -85,8 +116,8 @@ namespace ArmaTakMap
             catch (Exception ex) { lines.Add("imagery not loaded: " + ex.Message); }
             if (img != null) m.Layers.Add(img);
             lines.Add("imagery: " + (img?.Name ?? "none (the world map and hillshade are timed)"));
-            var relief = new ReliefLayer(ElevationGrid.BuiltIn);
-            m.Layers.Add(relief);
+            ReliefLayer relief = null; // a public build carries no elevation of its own
+            try { m.Layers.Add(relief = new ReliefLayer(ElevationGrid.BuiltIn)); } catch (InvalidDataException) { lines.Add("no built-in elevation: hillshade not timed"); }
             var b = img?.Bounds;
             m.View.CenterLat = b != null ? (b[0] + b[1]) / 2 : 32.49; m.View.CenterLon = b != null ? (b[2] + b[3]) / 2 : 36.71;
             m.View.Zoom = img is TileLayerBase tl ? Math.Min(tl.MaxZoom, Math.Max(tl.MinZoom, 15)) + 0.4 : 14.4;
@@ -100,10 +131,15 @@ namespace ArmaTakMap
                 lines.Add($"online tiles: {ol.Downloaded} downloaded, {ol.Pending} still pending");
             }
             lines.Add(Format(Run(m, new[] { new Size(1024, 640), new Size(1920, 1080), new Size(3840, 2160) })));
+            foreach (var sz in new[] { new Size(1024, 640), new Size(1920, 1080), new Size(3840, 2160) }) foreach (bool smooth in new[] { false, true })
+            {
+                m.CacheBase = true; m.SmoothZoom = smooth;
+                lines.Add(Zoom(m, sz, "wheel").ToString());
+            }
             string outPath = Path.Combine(Settings.ExeDir, "bench.txt");
             try { File.WriteAllLines(outPath, lines); } catch { outPath = Path.Combine(Path.GetTempPath(), "tabtak-bench.txt"); File.WriteAllLines(outPath, lines); }
             Console.WriteLine(string.Join(Environment.NewLine, lines));
-            m.Dispose(); img?.Dispose(); relief.Dispose();
+            m.Dispose(); img?.Dispose(); relief?.Dispose();
             return 0;
         }
     }

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
@@ -180,6 +181,7 @@ namespace ArmaTakMap
             var p = about ?? new Point(VW / 2, Height / 2);
             View.FromScreen(p.X, p.Y, out double lat, out double lon);
             View.Zoom = Math.Max(1, Math.Min(22, View.Zoom + delta));
+            _zoomClock.Restart();
             // keep the point under the cursor fixed
             var after = View.ToScreen(lat, lon);
             Pan(after.X - p.X, after.Y - p.Y);
@@ -752,6 +754,8 @@ namespace ArmaTakMap
         // Drawing them is the part that costs more the bigger the window, so they are drawn once into a
         // bitmap a little larger than the view and copied 1:1 on each paint. Panning or following yourself
         // only shifts the copy until the view leaves the margin; zooming or a new tile draws it again.
+        // While the user is zooming, the last drawing is stretched to the new zoom instead, and the sharp one is
+        // drawn when the wheel stops: drawing it at every notch made a fast zoom stutter.
 
         /// <summary>Bumped whenever a tile layer gets a new tile in the background (online sources).</summary>
         public static int TileGeneration;
@@ -767,6 +771,64 @@ namespace ArmaTakMap
         bool _baseWorld, _baseOutline;
         DateTime _baseAt;
 
+        /// <summary>Off draws the basemap sharp at every zoom step, as before 0.9.44 (for comparison).</summary>
+        public bool SmoothZoom = true;
+        /// <summary>Paints that stretched the last basemap instead of drawing it again (for the release check).</summary>
+        public int BasePreviews { get; private set; }
+        /// <summary>The zoom counts as finished this long after the last step.</summary>
+        const int ZoomSettleMs = 150;
+        readonly Stopwatch _zoomClock = new Stopwatch();   // since the last zoom step
+        readonly Stopwatch _baseClock = new Stopwatch();   // since the basemap was last drawn
+        double _baseCost;                                  // how long that took, ms
+        System.Windows.Forms.Timer _baseTimer;
+
+        /// <summary>Whether the last basemap will do for this paint although it is out of date: the user is still zooming,
+        /// or it was drawn only a moment ago and all that is new is a tile. Asks for another paint when it won't any more.</summary>
+        bool BaseCanWait(double left, double top, bool onlyTiles)
+        {
+            if (!SmoothZoom || _base == null) return false;
+            // Whatever makes drawing slow (big window, slow PC), it never takes more than about a quarter of the time.
+            double rest = Math.Max(200, _baseCost * 3) - _baseClock.Elapsed.TotalMilliseconds;
+            double wait;
+            if (_zoomClock.IsRunning && _zoomClock.ElapsedMilliseconds < ZoomSettleMs)
+            {
+                double k = Math.Pow(2, View.Zoom - _baseZoom);
+                bool covers = _baseLeft * k <= left + 1 && _baseTop * k <= top + 1
+                              && (_baseLeft + _base.Width) * k >= left + VW - 1 && (_baseTop + _base.Height) * k >= top + Height - 1;
+                wait = ZoomSettleMs - _zoomClock.ElapsedMilliseconds;
+                if (!covers || k > 4.01) wait = Math.Min(wait, rest);   // edges missing, or very coarse: refresh it on the way
+            }
+            else if (onlyTiles) wait = rest;
+            else return false;
+            if (wait <= 0) return false;
+            if (_baseTimer == null)
+            {
+                _baseTimer = new System.Windows.Forms.Timer();
+                _baseTimer.Tick += (o, e) => { _baseTimer.Stop(); Invalidate(); };
+            }
+            _baseTimer.Stop(); _baseTimer.Interval = Math.Max(1, (int)Math.Ceiling(wait)); _baseTimer.Start();
+            return true;
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) { _baseTimer?.Dispose(); _baseTimer = null; SmoothZoom = false; }
+            base.Dispose(disposing);
+        }
+
+        /// <summary>The last basemap stretched to the view as it is now.</summary>
+        void DrawBasePreview(Graphics g, double left, double top)
+        {
+            double k = Math.Pow(2, View.Zoom - _baseZoom);
+            // The part of the view the bitmap covers, and only that part of the bitmap.
+            double x0 = Math.Max(0, _baseLeft * k - left), y0 = Math.Max(0, _baseTop * k - top);
+            double x1 = Math.Min(VW, (_baseLeft + _base.Width) * k - left), y1 = Math.Min(Height, (_baseTop + _base.Height) * k - top);
+            var to = Rectangle.FromLTRB((int)Math.Round(x0), (int)Math.Round(y0), (int)Math.Round(x1), (int)Math.Round(y1));
+            if (to.Width < VW || to.Height < Height) g.Clear(Bg);
+            if (to.Width > 0 && to.Height > 0)
+                g.DrawImage(_base, to, (float)((left + to.X) / k - _baseLeft), (float)((top + to.Y) / k - _baseTop), (float)(to.Width / k), (float)(to.Height / k), GraphicsUnit.Pixel);
+            BasePreviews++;
+        }
 
         void DrawBase(Graphics g)
         {
@@ -775,9 +837,10 @@ namespace ArmaTakMap
             WebMercator.ToPixel(View.CenterLat, View.CenterLon, View.Zoom, out double cx, out double cy);
             double left = cx - w / 2.0, top = cy - h / 2.0;
             int gen = Volatile.Read(ref TileGeneration);
-            bool same = _base != null && _baseZoom == View.Zoom && _baseGen == gen && _baseWorld == ShowWorld && _baseOutline == ShowImageryOutline
-                        && _baseLayers.Length == Layers.Count;
+            bool same = _base != null && _baseWorld == ShowWorld && _baseOutline == ShowImageryOutline && _baseLayers.Length == Layers.Count;
             for (int i = 0; same && i < Layers.Count; i++) same = ReferenceEquals(_baseLayers[i], Layers[i]) && _baseVisible[i] == Layers[i].Visible;
+            bool sameContent = same;
+            same = same && _baseZoom == View.Zoom && _baseGen == gen;
             int dx = 0, dy = 0;
             // An online source still waiting for tiles (queued or to be retried): look again every 2 s.
             if (same && DateTime.UtcNow - _baseAt > TimeSpan.FromSeconds(2) && Layers.Any(l => l.Visible && l is OnlineTileLayer o && o.Incomplete)) same = false;
@@ -787,8 +850,19 @@ namespace ArmaTakMap
                 same = dx <= 0 && dy <= 0 && dx + _base.Width >= w && dy + _base.Height >= h
                        && (long)_base.Width * _base.Height <= 3L * (w + 64) * (h + 64); // don't keep a far bigger bitmap after shrinking
             }
-            if (!same)
+            bool preview = false;
+            if (!same && sameContent)
             {
+                bool inside = _baseZoom == View.Zoom && _baseLeft <= left && _baseTop <= top && _baseLeft + _base.Width >= left + w && _baseTop + _base.Height >= top + h;
+                if (BaseCanWait(left, top, inside && _baseGen != gen))
+                {
+                    if (inside) { same = true; dx = (int)Math.Round(_baseLeft - left); dy = (int)Math.Round(_baseTop - top); }
+                    else preview = true;
+                }
+            }
+            if (!same && !preview)
+            {
+                var took = Stopwatch.StartNew();
                 int m = (int)Math.Max(S(96), Math.Max(w, h) * 0.12);
                 int bw = w + 2 * m, bh = h + 2 * m;
                 if (_base == null || _base.Width != bw || _base.Height != bh)
@@ -802,7 +876,7 @@ namespace ArmaTakMap
                     bg.Clear(Bg);
                     RenderBase(bg, vp);
                 }
-                BaseRenders++; _baseAt = DateTime.UtcNow;
+                BaseRenders++; _baseAt = DateTime.UtcNow; _baseCost = took.Elapsed.TotalMilliseconds; _baseClock.Restart();
                 _baseLeft = cx - bw / 2.0; _baseTop = cy - bh / 2.0; _baseZoom = View.Zoom; _baseGen = gen;
                 _baseWorld = ShowWorld; _baseOutline = ShowImageryOutline;
                 _baseLayers = Layers.ToArray(); _baseVisible = Layers.Select(l => l.Visible).ToArray();
@@ -813,7 +887,8 @@ namespace ArmaTakMap
             g.CompositingMode = CompositingMode.SourceCopy;
             g.InterpolationMode = InterpolationMode.NearestNeighbor;
             g.PixelOffsetMode = PixelOffsetMode.None;
-            g.DrawImage(_base, new Rectangle(dx, dy, _base.Width, _base.Height), 0, 0, _base.Width, _base.Height, GraphicsUnit.Pixel);
+            if (preview) DrawBasePreview(g, left, top);
+            else g.DrawImage(_base, new Rectangle(dx, dy, _base.Width, _base.Height), 0, 0, _base.Width, _base.Height, GraphicsUnit.Pixel);
             g.CompositingMode = CompositingMode.SourceOver;
             g.InterpolationMode = im; g.PixelOffsetMode = po;
         }

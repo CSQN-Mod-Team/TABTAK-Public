@@ -1,4 +1,4 @@
-# TABTAK (v0.9.43)
+# TABTAK (v0.9.44)
 
 A small Windows Cursor-on-Target (CoT) map client for Arma 3. It listens for the CoT that the
 **ArmaTAK** mod sends and draws it on a map, and it runs as an app inside **Rabbit Field Tablet**.
@@ -245,8 +245,8 @@ streams. Releases carry it, its licence and the matching source. Any other `ffmp
 
 ### Release check (run before every release)
 
-    tools/release-check.sh 0.9.43 out/       # Linux: needs mono, xvfb and the .NET 8 SDK
-    powershell -ExecutionPolicy Bypass -File tools\release-check.ps1 0.9.43 out -ArmaTak C:\path\to\armatak   # Windows
+    tools/release-check.sh 0.9.44 out/       # Linux: needs mono, xvfb and the .NET 8 SDK
+    powershell -ExecutionPolicy Bypass -File tools\release-check.ps1 0.9.44 out -ArmaTak C:\path\to\armatak   # Windows
 
 On Windows the same script runs in Git Bash: the feature checks run natively on .NET Framework 4.8 in a real
 window, with `TABTAK_LOCALAPPDATA` pointing the app at a scratch folder so a run never touches your settings,

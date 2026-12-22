@@ -2961,6 +2961,8 @@ static partial class Program
             m.View.Zoom += 0.25; PaintInto(m, a);
             Check("performance", "zooming draws it again", () => m.BaseRenders == r1 + 2);
             System.Threading.Interlocked.Increment(ref MapView.TileGeneration); PaintInto(m, a);
+            Check("performance", "a tile that arrives right after a drawing waits a moment, so a stream of tiles does not hold up the map", () => m.BaseRenders == r1 + 2);
+            for (var t = Stopwatch.StartNew(); m.BaseRenders == r1 + 2 && t.ElapsedMilliseconds < 3000; Thread.Sleep(20)) PaintInto(m, a);
             Check("performance", "a newly arrived online tile draws it again", () => m.BaseRenders == r1 + 3);
             relief.Visible = false; PaintInto(m, a);
             Check("performance", "hiding a layer draws it again", () => m.BaseRenders == r1 + 4);
@@ -2974,6 +2976,64 @@ static partial class Program
             Check("performance", "a bigger window draws it again at the new size", () => m.BaseRenders == r1 + 7);
         }
         m.Dispose(); mb.Dispose(); relief.Dispose();
+        ZoomChecks();
+    }
+
+    /// <summary>Fast zooming (0.9.44): the last basemap is stretched while the wheel turns, and drawn sharp when it stops.</summary>
+    static void ZoomChecks()
+    {
+        var mb = new MbTilesLayer(Path.Combine(Repo, "tests", "data", "plain.mbtiles"));
+        var m = new MapView { Size = new Size(1100, 700), ShowWorld = true };
+        m.Layers.Add(mb); m.View.CenterLat = 39.8533; m.View.CenterLon = 25.21; m.View.Zoom = 12.6;
+        using (var a = new Bitmap(1100, 700)) using (var b = new Bitmap(1100, 700))
+        {
+            var mapArea = new Rectangle(0, 60, 1100, 560);
+            PaintInto(m, a);
+            int r0 = m.BaseRenders, p0 = m.BasePreviews;
+            var at = new Point(300, 420); m.View.FromScreen(at.X, at.Y, out double lat, out double lon);
+            for (int i = 0; i < 3; i++) { m.ZoomBy(0.25, at); PaintInto(m, a); }   // 12.6 to 13.35: the same tiles, so the two can be compared
+            Check("zoom", $"three quick notches in draw the basemap {m.BaseRenders - r0} times and stretch it {m.BasePreviews - p0} times", () => m.BaseRenders == r0 && m.BasePreviews == p0 + 3);
+            var under = m.View.ToScreen(lat, lon);
+            Check("zoom", "the place under the pointer stays there", () => Math.Abs(under.X - at.X) < 1 && Math.Abs(under.Y - at.Y) < 1);
+            m.CacheBase = false; PaintInto(m, b); m.CacheBase = true; r0 = m.BaseRenders;
+            var d = Diff(a, b, mapArea);
+            Check("zoom", $"the stretched map lines up with the sharp one (mean diff {d.mean:0.0}, {d.share:P1} pixels differ)", () => d.mean < 4 && d.share < 0.03);
+            Thread.Sleep(200); PaintInto(m, a); d = Diff(a, b, mapArea);
+            Check("zoom", $"when the wheel stops it is drawn sharp (mean diff {d.mean:0.0})", () => m.BaseRenders == r0 + 1 && d.mean < 1.5);
+            r0 = m.BaseRenders; var clock = Stopwatch.StartNew(); int paints = 0;
+            for (int i = 0; i < 40; i++) { m.ZoomBy(i < 20 ? -0.25 : 0.25, at); PaintInto(m, a); paints++; Thread.Sleep(10); }
+            Check("zoom", $"zooming out past its edges draws it again now and then, not at every notch ({m.BaseRenders - r0} times in {paints} notches, {clock.ElapsedMilliseconds} ms)", () => m.BaseRenders > r0 && m.BaseRenders - r0 <= clock.ElapsedMilliseconds / 200 + 1);
+        }
+        m.Dispose(); mb.Dispose();
+
+        // The scaler: flat colour stays exactly that colour, with no seams or gaps where tiles meet, at any scale.
+        using (var tile = new Bitmap(256, 256, PixelFormat.Format32bppPArgb))
+        {
+            using (var g = Graphics.FromImage(tile)) g.Clear(Color.FromArgb(255, 90, 160, 30));
+            foreach (double k in new[] { 0.3, 0.71, 1.0, 1.37, 5.3 })
+                using (var outp = new Bitmap(400, 300, PixelFormat.Format32bppPArgb))
+                {
+                    using (var g = Graphics.FromImage(outp)) using (var c = new ScaleCanvas(400, 300))
+                    {
+                        g.Clear(Color.Magenta); double t = 256 * k;
+                        for (double y = -10.3; y < 300; y += t) for (double x = -17.7; x < 400; x += t) c.Draw(tile, 0, 0, 256, 256, x, y, x + t, y + t);
+                        c.PaintTo(g);
+                    }
+                    int bad = 0;
+                    for (int y = 0; y < 300; y++) for (int x = 0; x < 400; x++) if (!Near(outp.GetPixel(x, y), Color.FromArgb(90, 160, 30), 0)) bad++;
+                    Check("zoom", $"tiles scaled {k:0.##}x meet without seams ({bad} wrong pixels)", () => bad == 0);
+                }
+        }
+
+        if (Map == null) return;   // TABTAK_GATE_ONLY=performance opens no window
+        // In the real window nothing else has to happen for the sharp drawing to come.
+        Call(Form, "ClosePanel"); Map.FollowSelf = false; Repaint(); Pump(500);
+        double z = Map.View.Zoom; int s0 = Map.BasePreviews;
+        for (int i = 0; i < 3; i++) { Map.ZoomBy(0.25); Repaint(); }
+        Check("zoom", "the window stretches the map while zooming", () => Map.BasePreviews > s0);
+        int n0 = Map.BaseRenders;
+        Check("zoom", "and draws it sharp by itself afterwards", () => WaitFor(() => Map.BaseRenders > n0, 2000));
+        Map.View.Zoom = z; Repaint();
     }
 
     static void LiveMapCheck(string[] at)

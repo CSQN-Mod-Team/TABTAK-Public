@@ -133,6 +133,15 @@ static partial class Program
         double fps = (Map.Video.Frames - f0) / clock.Elapsed.TotalSeconds;
         Check("video window", "about 25 pictures a second (" + fps.ToString("0") + ")", () => fps > 15 && fps < 35);
         Check("video window", "new pictures repaint only the video, not the map (" + (Map.VideoOnlyPaints - p0) + " of them)", () => Map.VideoOnlyPaints - p0 > 10);
+        {
+            // Zooming with the pane open, captured the way the tablet captures the window.
+            int r = Map.BaseRenders, pv = Map.BasePreviews; bool fol = Map.FollowSelf; Map.FollowSelf = false; double zoomWas = Map.View.Zoom;
+            for (int i = 0; i < 4; i++) { Map.ZoomBy(0.25); Capture("video-zoom").Dispose(); }
+            Check("video window", "zooming beside the video stretches the map instead of drawing it at every step (" + (Map.BasePreviews - pv) + " stretched, " + (Map.BaseRenders - r) + " drawn)", () => Map.BasePreviews - pv >= 4 && Map.BaseRenders - r <= 3);
+            int n = Map.BaseRenders;
+            Check("video window", "and the sharp map follows while the video plays", () => WaitFor(() => Map.BaseRenders > n, 2000));
+            Map.View.Zoom = zoomWas; Map.FollowSelf = fol; Repaint();
+        }
 
         // Taps, drags and the wheel on the video stay on the video.
         var before = Map.VideoRect; double lat = Map.View.CenterLat, lon = Map.View.CenterLon, zoom = Map.View.Zoom;

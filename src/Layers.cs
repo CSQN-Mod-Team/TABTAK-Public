@@ -77,7 +77,7 @@ namespace ArmaTakMap
             }
         }
 
-        public void Draw(Graphics g, Viewport vp, float opacity = 1f)
+        public void Draw(Graphics g, Viewport vp)
         {
             // How many screen pixels one source pixel covers, to choose a pyramid level.
             _geo.PixelToLatLon(_w / 2.0, _h / 2.0, out double la, out double lo);
@@ -89,31 +89,22 @@ namespace ArmaTakMap
             var bmp = _levels[level];
             double k = (double)bmp.Width / _w;
 
-            var screen = new RectangleF(0, 0, vp.Width, vp.Height);
+            // Web Mercator stretches with latitude: a lat/lon picture is drawn in strips.
             int strips = _geo.Crs == Crs.Wgs84 ? Math.Min(64, Math.Max(1, bmp.Height / 8)) : 1;
-            ImageAttributes ia = null;
-            if (opacity < 0.999f)
+            bool nearest = scrPerSrc * (1 << level) > 1.5;
+            using (var canvas = new ScaleCanvas(vp.Width, vp.Height))
             {
-                ia = new ImageAttributes();
-                ia.SetColorMatrix(new ColorMatrix { Matrix33 = opacity });
+                for (int s = 0; s < strips; s++)
+                {
+                    int r0 = bmp.Height * s / strips, r1 = bmp.Height * (s + 1) / strips;
+                    if (r1 <= r0) continue;
+                    _geo.PixelToLatLon(0, r0 / k, out double n, out double w);
+                    _geo.PixelToLatLon(_w, r1 / k, out double so, out double e);
+                    var a = vp.ToScreen(n, w); var b = vp.ToScreen(so, e);
+                    canvas.Draw(bmp, 0, r0, bmp.Width, r1, a.X, a.Y, b.X, b.Y, nearest);
+                }
+                canvas.PaintTo(g);
             }
-            g.InterpolationMode = scrPerSrc * (1 << level) > 1.5 ? InterpolationMode.NearestNeighbor : InterpolationMode.Bilinear;
-            g.PixelOffsetMode = PixelOffsetMode.Half;
-            for (int s = 0; s < strips; s++)
-            {
-                int r0 = bmp.Height * s / strips, r1 = bmp.Height * (s + 1) / strips;
-                if (r1 <= r0) continue;
-                _geo.PixelToLatLon(0, r0 / k, out double n, out double w);
-                _geo.PixelToLatLon(_w, r1 / k, out double so, out double e);
-                var a = vp.ToScreen(n, w); var b = vp.ToScreen(so, e);
-                var dest = RectangleF.FromLTRB(a.X, a.Y, b.X, b.Y);
-                if (!dest.IntersectsWith(screen)) continue;
-                // Overlap strips by half a pixel so no seams show between them.
-                var d = Rectangle.FromLTRB((int)Math.Floor(dest.Left), (int)Math.Floor(dest.Top), (int)Math.Ceiling(dest.Right), (int)Math.Ceiling(dest.Bottom) + 1);
-                if (ia == null) g.DrawImage(bmp, d, 0, r0, bmp.Width, r1 - r0, GraphicsUnit.Pixel);
-                else g.DrawImage(bmp, d, 0, r0, bmp.Width, r1 - r0, GraphicsUnit.Pixel, ia);
-            }
-            ia?.Dispose();
         }
 
         public void Dispose() { foreach (var b in _levels) b.Dispose(); _levels.Clear(); }
@@ -198,9 +189,6 @@ namespace ArmaTakMap
             int x1 = (int)Math.Floor((left + vp.Width / scale) / 256), y1 = (int)Math.Floor((top + vp.Height / scale) / 256);
             if ((long)(x1 - x0 + 1) * (y1 - y0 + 1) > 600) return;
             if (Background.HasValue && FillBackground) using (var b = new SolidBrush(Background.Value)) g.FillRectangle(b, 0, 0, vp.Width, vp.Height);
-            g.InterpolationMode = scale > 1.01 ? InterpolationMode.Bilinear : InterpolationMode.HighQualityBilinear;
-            g.PixelOffsetMode = PixelOffsetMode.Half;
-            float ts = (float)(256 * scale);
             int n = 1 << tz;
             // Centre tiles first, so downloads start where the user is looking.
             double mx = (x0 + x1) / 2.0, my = (y0 + y1) / 2.0;
@@ -208,23 +196,26 @@ namespace ArmaTakMap
             for (int ty = y0; ty <= y1; ty++) for (int tx = x0; tx <= x1; tx++) order.Add((tx, ty));
             order.Sort((a, b) => ((a.x - mx) * (a.x - mx) + (a.y - my) * (a.y - my)).CompareTo((b.x - mx) * (b.x - mx) + (b.y - my) * (b.y - my)));
             BeginFrame();
+            using (var canvas = new ScaleCanvas(vp.Width, vp.Height))
+            {
             foreach (var (tx, ty) in order)
             {
                 if (ty < 0 || ty >= n) continue;
                 int wx = ((tx % n) + n) % n; // wrap the antimeridian
-                var dest = new RectangleF((float)((tx * 256 - left) * scale), (float)((ty * 256 - top) * scale), ts + 0.5f, ts + 0.5f);
+                double dx0 = (tx * 256 - left) * scale, dy0 = (ty * 256 - top) * scale, dx1 = ((tx + 1) * 256 - left) * scale, dy1 = ((ty + 1) * 256 - top) * scale;
                 var bmp = GetTile(tz, wx, ty);
-                if (bmp != null) { g.DrawImage(bmp, dest); continue; }
+                if (bmp != null) { canvas.Draw(bmp, 0, 0, bmp.Width, bmp.Height, dx0, dy0, dx1, dy1); continue; }
                 for (int up = 1; up <= 6 && tz - up >= MinZoom; up++)
                 {
                     var parent = GetTile(tz - up, wx >> up, ty >> up);
                     if (parent == null) continue;
                     int span = 1 << up;
-                    float sub = parent.Width / (float)span;
-                    var src = new RectangleF((wx % span) * sub, (ty % span) * sub, sub, sub);
-                    g.DrawImage(parent, dest, src, GraphicsUnit.Pixel);
+                    double sub = parent.Width / (double)span, sx = (wx % span) * sub, sy = (ty % span) * sub;
+                    canvas.Draw(parent, sx, sy, sx + sub, sy + sub, dx0, dy0, dx1, dy1);
                     break;
                 }
+            }
+            canvas.PaintTo(g);
             }
             EndFrame();
         }
@@ -400,8 +391,14 @@ namespace ArmaTakMap
         GeoBitmapPainter Make(bool tint)
         {
             var px = Grid.RenderRelief(4096, tint, out int w, out int h, out int step);
-            var bmp = new Bitmap(w, h, PixelFormat.Format32bppArgb);
-            var data = bmp.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.WriteOnly, PixelFormat.Format32bppArgb);
+            for (int i = 0; i < px.Length; i++)
+            {
+                // Premultiplied, as everything that is drawn from.
+                uint p = (uint)px[i], al = p >> 24;
+                if (al < 255) px[i] = (int)(al << 24 | ((p >> 16 & 255) * al + 127) / 255 << 16 | ((p >> 8 & 255) * al + 127) / 255 << 8 | ((p & 255) * al + 127) / 255);
+            }
+            var bmp = new Bitmap(w, h, PixelFormat.Format32bppPArgb);
+            var data = bmp.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.WriteOnly, PixelFormat.Format32bppPArgb);
             for (int y = 0; y < h; y++) Marshal.Copy(px, y * w, data.Scan0 + y * data.Stride, w);
             bmp.UnlockBits(data);
             var geo = new GeoRef
