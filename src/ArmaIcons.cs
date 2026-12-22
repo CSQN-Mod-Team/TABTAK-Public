@@ -106,6 +106,7 @@ namespace ArmaTakMap
                     ia.SetColorMatrix(m);
                     g.DrawImage(plain, new Rectangle(0, 0, plain.Width, plain.Height), 0, 0, plain.Width, plain.Height, GraphicsUnit.Pixel, ia);
                 }
+                if (_tinted.Count >= 512) _tinted.Clear();   // the colour is the sender's: keep the cache bounded
                 _tinted[key] = bmp;
                 return bmp;
             }

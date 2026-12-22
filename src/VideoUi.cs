@@ -35,7 +35,7 @@ namespace ArmaTakMap
             var v = ev.Video;
             string uid = ev.Uid, name = ev.DisplayName;
             yield return ("▶ Watch video", () => Toast(VideoFeed.Open(v, _settings.VideoPlayer, name)));
-            if (ev.NineLine == null && !ev.Type.StartsWith("a-h")) yield return ("Details", () => _map.Select(uid));
+            if (ev.NineLine == null && !ev.Type.StartsWith("a-h", StringComparison.Ordinal)) yield return ("Details", () => _map.Select(uid));
         }
     }
 }

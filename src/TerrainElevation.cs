@@ -99,8 +99,8 @@ namespace ArmaTakMap
         static bool IsDted(string p)
         {
             string n = p.ToLowerInvariant();
-            if (n.EndsWith(".gz")) n = n.Substring(0, n.Length - 3);
-            return n.EndsWith(".dt0") || n.EndsWith(".dt1") || n.EndsWith(".dt2");
+            if (n.EndsWith(".gz", StringComparison.Ordinal)) n = n.Substring(0, n.Length - 3);
+            return n.EndsWith(".dt0", StringComparison.Ordinal) || n.EndsWith(".dt1", StringComparison.Ordinal) || n.EndsWith(".dt2", StringComparison.Ordinal);
         }
 
         const int MaxCell = 200 << 20;

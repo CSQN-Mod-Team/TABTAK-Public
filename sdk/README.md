@@ -1,4 +1,4 @@
-# TABTAK Plugin SDK 1.0
+# TABTAK Plugin SDK 1.1
 
 Build your own additions to TABTAK's screen, the way ATAK plugins add to ATAK: menu tiles, side-panel pages, map layers, right-click entries and buttons on a marker's details page. You don't need TABTAK's source. The SDK is free under the MIT licence (see `LICENSE`); TABTAK itself stays closed.
 
@@ -60,5 +60,5 @@ From TABTAK 0.9.39 a plugin can also bring map sources, map lists, elevation, a 
 
 * Players turn each plugin on themselves, after seeing what it asks to do. A changed file turns it off again (set `PluginDevMode=true` in `settings.ini` while you develop).
 * Ask only for the permissions you need: `position`, `contacts`, `chat.read`, `chat.send`, `cot.send`, `map`.
-* A plugin never gets TABTAK's TAK Server login, certificates or settings, can't send as the player, and can't change or delete markers it didn't send.
+* A plugin never gets TABTAK's TAK Server login, certificates or settings, can't send as the player without `chat.send` or `cot.send`, and can't change or delete markers it didn't send.
 * Keep the data you need in `TABTAK_PLUGIN_DATA`.
