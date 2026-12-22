@@ -1,4 +1,4 @@
-# TABTAK (v0.9.44)
+# TABTAK (v0.9.45)
 
 A small Windows Cursor-on-Target (CoT) map client for Arma 3. It listens for the CoT that the
 **ArmaTAK** mod sends and draws it on a map, and it runs as an app inside **Rabbit Field Tablet**.
@@ -25,17 +25,30 @@ A small Windows Cursor-on-Target (CoT) map client for Arma 3. It listens for the
 - Radios: a Harris KDU-style panel for ACRE2 radios and an MPU-5 / Wave Relay remote (see THIRD-PARTY-NOTICES.md).
 - Every map on the map server, kept in step by itself (Maps → Map server), and a tool that keeps the same maps in
   one data package on a TAK Server for ATAK and WinTAK users.
-- Layer filter, plugins for other modders (see `sdk/`; a plugin can also bring maps, elevation and a TAK Server account), ATAK-format icon packs, Report a bug, and an update checker.
+- Layer filter, plugins for other modders (see `sdk/`; a plugin can also bring maps, elevation and a TAK Server account), ATAK-format icon packs, Report a bug, and updates from inside the app.
 
-## Update checker
+## Updates
 
 TABTAK reads `latest.json` from this repository (`UpdateUrl=`, default
 `https://raw.githubusercontent.com/Roborob1234/TABTAK-Public/main/latest.json`; a GitHub `releases/latest`
 answer works too) 5 s after it starts and once a day (`UpdateCheck=`, on by default). When a newer version is
-out, a banner says so and opens Settings > **Check for updates…**, which shows the new version, its notes and
-**Open the download page**. Nothing is downloaded or installed. The check is https only, the answer is capped at
-64 KB and only https pages are opened. Every release bumps `latest.json`; the release check fails when its
-version is not the release's.
+out, a banner says so and opens Settings > **Check for updates…**, which shows the new version and its notes.
+Nothing is downloaded until you press **Update now** (since 0.9.45). Then TABTAK:
+
+1. downloads the release zip, only from this repository's GitHub releases over https, and refuses it unless its size
+   and SHA-256 are the ones in `latest.json`;
+2. unpacks it to `TABTAK-update` beside `TABTAK.exe` and starts the new `TABTAK.exe` once (`--version-check`) to see that
+   it runs on this PC and is the version announced;
+3. moves its own old files to `TABTAK-previous` and puts the new ones in place. If any step fails, all are undone;
+4. starts the new version when you press **Restart TABTAK now**, and puts the old one back if the new one crashes at start.
+   In the Field Tablet, close TABTAK and open it again from the tablet instead.
+
+It only ever replaces `TABTAK.exe`, `TABTAK.exe.config`, `README.md`, `THIRD-PARTY-NOTICES.md`, the guide, `*.dll` beside
+the EXE and the files of the `video` folder. Settings, markers, `Plugins`, `Elevation`, `Iconsets`, map sources and
+certificates are never written, whatever a download contains. A copy of the settings and markers is made in
+`%LOCALAPPDATA%\TABTAK\before-update` first. **Go back to …** on the same page restores the version before.
+
+TABTAK must be in a folder you may write to; otherwise it says so and offers the download page.
 
 ## Quick start
 
@@ -245,8 +258,8 @@ streams. Releases carry it, its licence and the matching source. Any other `ffmp
 
 ### Release check (run before every release)
 
-    tools/release-check.sh 0.9.44 out/       # Linux: needs mono, xvfb and the .NET 8 SDK
-    powershell -ExecutionPolicy Bypass -File tools\release-check.ps1 0.9.44 out -ArmaTak C:\path\to\armatak   # Windows
+    tools/release-check.sh 0.9.45 out/       # Linux: needs mono, xvfb and the .NET 8 SDK
+    powershell -ExecutionPolicy Bypass -File tools\release-check.ps1 0.9.45 out -ArmaTak C:\path\to\armatak   # Windows
 
 On Windows the same script runs in Git Bash: the feature checks run natively on .NET Framework 4.8 in a real
 window, with `TABTAK_LOCALAPPDATA` pointing the app at a scratch folder so a run never touches your settings,
@@ -265,11 +278,21 @@ Set `ARMATAK_REPO` to the ArmaTAK source (default `../armatak`) and install `rus
 the gate also compiles ArmaTAK's own `parse_geochat` and `parse_tak_marker` and runs them on every
 marker and chat message the app sent, so a format ArmaTAK would ignore fails the release.
 
+### Publishing a release
+
+TABTAK installs what `latest.json` on `main` names, so the release and `latest.json` go out together:
+
+1. Run the release check, build with `tools/public-build.sh`, and zip the files (`TABTAK.exe` and the rest at the top level).
+2. `tools/release-json.py <version> <zip>` writes the zip's address, size and SHA-256 into `latest.json`. Don't build the
+   zip again after this.
+3. Upload that zip to a draft release `v<version>`, push `main`, and publish the release straight after.
+4. `tools/release-json.py --check` downloads the published zip and compares it.
+
 ### User guide
 
 The release check saves the guide's screenshots in `<out>/feature-check/guide/`:
 
-    node tools/guide/build.js out/feature-check/guide 0.9.39 TABTAK-0.9.39-Guide.pdf tools/guide/changes-0.9.39.html
+    node tools/guide/build.js out/feature-check/guide 0.9.45 TABTAK-0.9.45-Guide.pdf tools/guide/changes-0.9.45.html
 
 
 ## Licence and third-party code

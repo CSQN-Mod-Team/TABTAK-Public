@@ -125,7 +125,8 @@ namespace ArmaTakMap
 
         public string Path { get; private set; }
 
-        public static string ExeDir => System.IO.Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
+        public static string ExePath => Assembly.GetExecutingAssembly().Location;
+        public static string ExeDir => System.IO.Path.GetDirectoryName(ExePath);
         public const string AppName = "TABTAK";
         /// <summary>The release number (from the project's Version), e.g. "0.8.3": shown in the title, menu, Settings and hint.</summary>
         public static string AppVersion
@@ -455,7 +456,7 @@ namespace ArmaTakMap
                     "BugReportRepo=" + BugReportRepo,
                     "# Markers and shapes made here go into the TAK Server's Data Sync mission at once (true), or only with Publish (false)",
                     "AutoPublish=" + (AutoPublish ? "true" : "false"),
-                    "# Look for a newer TABTAK at start and once a day (only tells you; nothing is downloaded)",
+                    "# Look for a newer TABTAK at start and once a day (installs one only when you press Update now)",
                     "UpdateCheck=" + (UpdateCheck ? "true" : "false"),
                     "UpdateUrl=" + UpdateUrl,
                 }));

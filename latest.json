@@ -1,5 +1,8 @@
 {
-  "version": "0.9.44",
+  "version": "0.9.45",
   "url": "https://github.com/Roborob1234/TABTAK-Public/releases",
-  "notes": "Watch a pilot's video inside TABTAK, beside the map. Adds the Golan Heights map. Keep the new video folder beside TABTAK.exe. Numbers are shown with a decimal point on every PC. Zooming is smooth on big windows."
+  "notes": "TABTAK can now update itself. Put this version in by hand one last time: close TABTAK and copy the files from the zip over the old ones. After that, newer versions install with Update now on this page. Settings, markers, maps and plugins stay as they are.",
+  "download": "https://github.com/Roborob1234/TABTAK-Public/releases/download/v0.9.45/TABTAK-0.9.45-public.zip",
+  "size": 9568811,
+  "sha256": "b92319e233d330a3327e91ce8959ec7a4ea09b1db2e92b0b97a3e9de660144a2"
 }

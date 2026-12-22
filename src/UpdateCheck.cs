@@ -11,13 +11,18 @@ namespace ArmaTakMap
     /// latest.json in the root of the TABTAK repository, and says when a newer release is out:
     ///   {"version": "0.9.37", "url": "https://github.com/.../releases", "notes": "What changed"}
     /// A GitHub "latest release" answer (tag_name, html_url, body) is read the same way, so UpdateUrl= can point at
-    /// .../releases/latest too. Nothing is downloaded or installed: TABTAK only tells you and opens the page.
+    /// .../releases/latest too. The check itself downloads nothing else and installs nothing.
+    /// v0.9.45: "download" (the release zip), "size" (bytes) and "sha256" let TABTAK install the release when you press
+    /// Update now (Updater.cs). Without all three, or with an address that isn't this project's release, only the page is offered.
     /// The check is https only (http only for this PC, for testing), the answer is capped at 64 KB, and the page it
     /// opens must be https.
     /// </summary>
     public sealed class UpdateInfo
     {
         public string Version = "", Url = "", Notes = "";
+        public string Download = "", Sha256 = ""; public long Size;
+        /// <summary>TABTAK can fetch and check this release itself.</summary>
+        public bool CanInstall => Download.Length > 0 && Sha256.Length == 64 && Size > 0 && Size <= Updater.MaxBytes;
     }
 
     public static class UpdateCheck
@@ -25,8 +30,9 @@ namespace ArmaTakMap
         public const string DefaultUrl = "https://raw.githubusercontent.com/Roborob1234/TABTAK-Public/main/latest.json";
         public const string DefaultPage = "https://github.com/Roborob1234/TABTAK-Public/releases";
 
-        /// <summary>Reads a latest.json or a GitHub release answer. Null when it has no usable version.</summary>
-        public static UpdateInfo Parse(string json)
+        /// <summary>Reads a latest.json or a GitHub release answer. Null when it has no usable version.
+        /// source is where it came from.</summary>
+        public static UpdateInfo Parse(string json, string source = null)
         {
             if (string.IsNullOrWhiteSpace(json)) return null;
             string ver = Field(json, "version") ?? Field(json, "tag_name");
@@ -35,6 +41,13 @@ namespace ArmaTakMap
             if (ParseVersion(ver) == null) return null;
             var u = new UpdateInfo { Version = ver, Url = Field(json, "url") ?? Field(json, "html_url") ?? "", Notes = Field(json, "notes") ?? Field(json, "body") ?? "" };
             if (!SafePage(u.Url)) u.Url = "";
+            string down = Field(json, "download") ?? "", sha = Field(json, "sha256") ?? "";
+            var size = Regex.Match(json, "\"size\"\\s*:\\s*([0-9]{1,12})\\b");
+            if (size.Success && Regex.IsMatch(sha, @"^[0-9a-fA-F]{64}\z") && Updater.SafeDownload(down, ver, source))
+            {
+                u.Download = down; u.Sha256 = sha.ToLowerInvariant();
+                u.Size = long.Parse(size.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
+            }
             if (u.Notes.Length > 500) u.Notes = u.Notes.Substring(0, 500) + "…";
             return u;
         }
@@ -96,7 +109,7 @@ namespace ArmaTakMap
                     ms.Write(buf, 0, n);
                     if (ms.Length > 64 * 1024) throw new InvalidDataException("the version file is too big");
                 }
-                var u = Parse(Encoding.UTF8.GetString(ms.ToArray()));
+                var u = Parse(Encoding.UTF8.GetString(ms.ToArray()), url);
                 if (u == null) throw new InvalidDataException("no version in the answer");
                 return u;
             }

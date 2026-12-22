@@ -510,15 +510,18 @@ code { font: 9.5pt "DejaVu Sans Mono", monospace; background: #f1f1f1; padding: 
 <div><p><b>A plugin that brings maps and an account (v0.9.39).</b> Its page lists what it provides before you turn it on: a TAK Server account (used like the built-in one, see TAK Server), a certificate and the map servers that get it, maps, and elevation. The maps join the Maps list, and the elevation is used when you follow the terrain. <b>Turn off</b> takes all of it away again. The folder holds the keys themselves, so don't pass such a plugin on to people it isn't meant for.</p></div></div>
 <h2>Updates</h2>
 <div class="two">
-<div class="fig"><img src="{{SHOTS}}/update-crop.png"></div>
-<div><p>TABTAK checks for a newer version 5 seconds after it starts and once a day after that. When a newer one is out, an orange banner says <i>TABTAK x is out (you have y)</i>; tap it to open the <b>Updates</b> page. You can also open it from Settings &gt; About &gt; <b>Check for updates…</b>, where the line above the button says whether you have the latest version.</p>
+<div class="fig"><img src="{{SHOTS}}/update-now-crop.png"><img src="{{SHOTS}}/update-installed-crop.png"></div>
+<div><p>TABTAK checks for a newer version 5 seconds after it starts and once a day after that. When a newer one is out, a banner says <i>TABTAK x is out (you have y)</i>; tap it to open the <b>Updates</b> page. You can also open it from Settings &gt; About &gt; <b>Check for updates…</b>, where the line above the button says whether you have the latest version.</p>
 <table>
 <tr><th>Button</th><th>What it does</th></tr>
-<tr><td class="b">Open the download page</td><td>Opens the release page in your browser (shown only when a newer version is out). To update, close TABTAK, replace TABTAK.exe with the new one and start it again. Settings, markers and maps are kept.</td></tr>
+<tr><td class="b">Update now</td><td>Downloads the new version, checks it and puts it in place while you keep using TABTAK. Your settings, markers, maps, elevation, icon packs and plugins are not touched, and plugins that are on stay on.</td></tr>
+<tr><td class="b">Restart TABTAK now</td><td>Closes TABTAK and starts the new version. <b>In the Rabbit Field Tablet</b>, close TABTAK and open it again from the tablet instead. If the new version crashes at its first start after this button, TABTAK puts the old one back and says so.</td></tr>
+<tr><td class="b">Go back to …</td><td>Shown after an update: puts back the version you had before it (tap twice). Settings and plugins stay.</td></tr>
+<tr><td class="b">Open the download page</td><td>Opens the release page in your browser, to update by hand: close TABTAK, copy the files from the zip over the old ones and start it again.</td></tr>
 <tr><td class="b">Check now</td><td>Checks again straight away and says whether you have the latest version.</td></tr>
 <tr><td class="b">Check automatically</td><td>On (default): check at start and once a day. Off: only when you press Check now (setting <code>UpdateCheck=</code>).</td></tr>
 </table>
-<p>TABTAK only reads a small version file (<code>UpdateUrl=</code>, from the public TABTAK repository). It never downloads or installs anything, and it opens only https pages.</p></div></div>
+<p>Nothing is downloaded until you press Update now. TABTAK takes the release only from the public TABTAK repository and refuses a file that isn't exactly the released one. If an update can't be installed, the page says why and your TABTAK is left as it was. The version before is kept in the folder <b>TABTAK-previous</b> beside TABTAK.exe, and a copy of your settings and markers in <code>%LOCALAPPDATA%\TABTAK\before-update</code>.</p></div></div>
 <h2>Reporting a bug</h2>
 <div class="two">
 <div class="fig"><img src="{{SHOTS}}/bugreport-crop.png"><img src="{{SHOTS}}/bugreport-done-crop.png"></div>
