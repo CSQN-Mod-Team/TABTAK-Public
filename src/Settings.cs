@@ -118,6 +118,8 @@ namespace ArmaTakMap
         /// <summary>v0.9.24: true = every marker or shape made here also goes into the side's TAK Data Sync
         /// mission at once; false = it goes out live only, and into the mission when Publish is pressed.</summary>
         public bool AutoPublish = true;
+        /// <summary>v0.9.46: pressing and holding on an empty spot of the map points there for everyone until released.</summary>
+        public bool HoldToPoint = false;
         /// <summary>v0.9.37: look for a newer TABTAK at start and once a day (UpdateCheck=), from UpdateUrl=
         /// (a latest.json, or a GitHub releases/latest answer).</summary>
         public bool UpdateCheck = true;
@@ -295,6 +297,7 @@ namespace ArmaTakMap
             if (!new[] { "outside", "always", "off" }.Contains(s.TakBuiltIn)) s.TakBuiltIn = "outside";
             s.BugReportRepo = Str("BugReportRepo", s.BugReportRepo).Trim();
             s.AutoPublish = B("AutoPublish", s.AutoPublish);
+            s.HoldToPoint = B("HoldToPoint", s.HoldToPoint);
             s.UpdateCheck = B("UpdateCheck", s.UpdateCheck);
             s.MapSync = B("MapSync", s.MapSync);
             if (d.TryGetValue("MapSyncHours", out var msh) && int.TryParse(msh, out var mshv)) s.MapSyncHours = Math.Max(1, Math.Min(168, mshv));
@@ -456,6 +459,8 @@ namespace ArmaTakMap
                     "BugReportRepo=" + BugReportRepo,
                     "# Markers and shapes made here go into the TAK Server's Data Sync mission at once (true), or only with Publish (false)",
                     "AutoPublish=" + (AutoPublish ? "true" : "false"),
+                    "# Press and hold on an empty spot of the map to point there for everyone (digital pointer) until you let go",
+                    "HoldToPoint=" + (HoldToPoint ? "true" : "false"),
                     "# Look for a newer TABTAK at start and once a day (installs one only when you press Update now)",
                     "UpdateCheck=" + (UpdateCheck ? "true" : "false"),
                     "UpdateUrl=" + UpdateUrl,

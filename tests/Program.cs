@@ -592,6 +592,8 @@ static class T
         File.Delete(bset);
 
         // --- v0.9.46: range and bearing objects, line weight, telestration, marker outlines, digital pointer ---
+        { var hf = Path.Combine(Path.GetTempPath(), "tabtak-hold-" + Guid.NewGuid().ToString("N") + ".ini"); var hs = Settings.LoadFrom(hf); bool hWas = hs.HoldToPoint; hs.HoldToPoint = true; hs.Save();
+          Check(!hWas && Settings.LoadFrom(hf).HoldToPoint && File.ReadAllText(hf).Contains("HoldToPoint=true"), "hold to point: off by default, HoldToPoint=true saved and read"); File.Delete(hf); }
         GeoMath.Destination(32.45, 36.6, 73, 1850, out double dla, out double dlo);
         Check(Near(GeoMath.Distance(32.45, 36.6, dla, dlo), 1850, 0.01) && Near(GeoMath.Bearing(32.45, 36.6, dla, dlo), 73, 0.001), "Destination: 1850 m at 073 reads back as that range and bearing");
         string Wrap(string uid, string type, string lat, string lon, string detail) =>

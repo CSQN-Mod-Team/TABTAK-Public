@@ -137,6 +137,36 @@ namespace ArmaTakMap
         /// <summary>The open context menu's items (label and where it is drawn), for the release check.</summary>
         public List<(string Label, RectangleF Rect)> ContextMenu => _ctxItems == null ? null : _ctxItems.Select((x, i) => (x.Label, i < _ctxRects.Count ? _ctxRects[i] : RectangleF.Empty)).ToList();
         public static double LongPressSeconds = 0.6;
+        /// <summary>v0.9.46 hold to point: with this on, pressing and holding on an empty spot of the map calls
+        /// HoldPoint with where the pointer is (again as it moves), and HoldPointEnd on release. The map does not
+        /// pan meanwhile, and no menu opens afterwards. Holding on an item still opens its menu.</summary>
+        public bool HoldToPoint;
+        public Action<double, double> HoldPoint;
+        public Action HoldPointEnd;
+        /// <summary>True while a hold is pointing.</summary>
+        public bool HoldPointing { get; private set; }
+        System.Windows.Forms.Timer _holdTimer;
+
+        void HoldWatch(bool on)
+        {
+            if (!on) { _holdTimer?.Stop(); return; }
+            if (_holdTimer == null) { _holdTimer = new System.Windows.Forms.Timer { Interval = 50 }; _holdTimer.Tick += (s, a) => HoldCheck(); }
+            _holdTimer.Start();
+        }
+
+        /// <summary>Starts pointing once the press has lasted as long as a long press, still where it began.</summary>
+        public void HoldCheck()
+        {
+            if (!_mouseDown || _dragging || HoldPointing || !HoldToPoint) { if (!_mouseDown) HoldWatch(false); return; }
+            if ((DateTime.UtcNow - _downUtc).TotalSeconds < LongPressSeconds) return;
+            HoldWatch(false);
+            if (_holdButton != MouseButtons.Left || _sideDrag || _videoDown || Drawing != null || PlaceAt != null || _ctxItems != null || !OverMap(_down) || NearestAt(_down) != null) return;
+            HoldPointing = true;
+            View.FromScreen(_last.X, _last.Y, out double lat, out double lon);
+            HoldPoint?.Invoke(lat, lon);
+            Invalidate();
+        }
+        MouseButtons _holdButton;
         readonly List<(Rectangle rect, string id)> _buttons = new List<(Rectangle, string)>();
         float _dpi = 1f;
 
@@ -283,6 +313,7 @@ namespace ArmaTakMap
             _sideDrag = Side.Contains(e.Location);
             _videoDown = !_sideDrag && OnVideo(e.Location); _videoDrag = false;
             _down = _last = e.Location; _dragging = false; _mouseDown = true; _downUtc = DateTime.UtcNow;
+            _holdButton = e.Button; if (HoldToPoint) HoldWatch(true);
             base.OnMouseDown(e);
         }
 
@@ -436,6 +467,13 @@ namespace ArmaTakMap
                 base.OnMouseMove(e); return;
             }
             View.FromScreen(e.X, e.Y, out double lat, out double lon);
+            if (HoldPointing)
+            {
+                // The pointer follows the finger; the map stays put.
+                _last = e.Location; _cursorLat = lat; _cursorLon = lon;
+                if (OverMap(e.Location)) HoldPoint?.Invoke(lat, lon);
+                Invalidate(); base.OnMouseMove(e); return;
+            }
             if (_mouseDown && (HeldButtons(e.Button, _moveKeys) & (MouseButtons.Left | MouseButtons.Right)) != 0)
             {
                 if (!_dragging && (Math.Abs(e.X - _down.X) > 4 || Math.Abs(e.Y - _down.Y) > 4))
@@ -462,6 +500,12 @@ namespace ArmaTakMap
 
         protected override void OnMouseUp(MouseEventArgs e)
         {
+            HoldWatch(false);
+            if (HoldPointing)
+            {
+                HoldPointing = false; _mouseDown = false; _dragging = false; _sideDrag = _videoDown = _videoDrag = false;
+                HoldPointEnd?.Invoke(); Invalidate(); base.OnMouseUp(e); return;
+            }
             bool click = _mouseDown && !_dragging && !_videoDrag;
             if (_freeDrag && Drawing != null) { View.FromScreen(e.X, e.Y, out double ulat, out double ulon); Drawing.DragEnd(ulat, ulon); Invalidate(); }
             _freeDrag = false;
@@ -817,7 +861,7 @@ namespace ArmaTakMap
 
         protected override void Dispose(bool disposing)
         {
-            if (disposing) { _baseTimer?.Dispose(); _baseTimer = null; SmoothZoom = false; }
+            if (disposing) { _baseTimer?.Dispose(); _baseTimer = null; _holdTimer?.Dispose(); _holdTimer = null; SmoothZoom = false; }
             base.Dispose(disposing);
         }
 

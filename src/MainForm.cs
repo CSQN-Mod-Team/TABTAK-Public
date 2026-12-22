@@ -853,6 +853,17 @@ namespace ArmaTakMap
                 _dirty = true; ShowPage("settings");
             });
             Side.Text("TABTAK draws the pointer itself, because the tablet's own pointer is hidden behind Windows apps. Auto shows it while Arma has focus.", Color.Gray, 12);
+            Side.Heading("Digital pointer");
+            Side.Button("Hold to point: " + (_settings.HoldToPoint ? "on" : "off"), () =>
+            {
+                _settings.HoldToPoint = !_settings.HoldToPoint; _settings.Save();
+                _map.HoldToPoint = _settings.HoldToPoint;
+                AppLog.Info("HoldToPoint " + (_settings.HoldToPoint ? "on" : "off"));
+                ShowPage("settings");
+            }, _settings.HoldToPoint);
+            Side.Text(_settings.HoldToPoint
+                ? "Press and hold on an empty spot of the map: a digital pointer shows there on everyone's map, follows your finger, and goes when you let go. The long-press menu for an empty spot is off meanwhile (right-click still opens it); holding on a contact or marker still opens its menu."
+                : "Off: holding on the map opens the long-press menu. On: holding on an empty spot points there for everyone (digital pointer) until you let go.", Color.Gray, 12);
             Side.Heading("TAK Server mission");
             Side.Button("Auto-publish markers: " + (_settings.AutoPublish ? "on" : "off"), () =>
             {

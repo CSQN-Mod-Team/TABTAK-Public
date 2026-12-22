@@ -415,6 +415,59 @@ static partial class Program
         Check("digital ptr", "a pointer nobody takes down is taken down after 10 minutes (shortened here)", () => !(bool)Field(Form, "_dpOn") && Get(ptrUid) == null && was == 10);
         Map.Toast = null;
 
+        // ---------- hold to point (Settings) ----------
+        Check("hold point", "off by default; holding on an empty spot then opens the long-press menu as before", () =>
+        {
+            if (new Settings().HoldToPoint || Map.HoldToPoint) return false;
+            var p = Scr(lat0 + 350 * mLat, lon0 - 700 * mLon);
+            double lp = MapView.LongPressSeconds; MapView.LongPressSeconds = 0.2;
+            MouseEv("OnMouseDown", MouseButtons.Left, p); Pump(400); Map.HoldCheck(); bool pointing = Map.HoldPointing; MouseEv("OnMouseUp", MouseButtons.Left, p); Pump(100);
+            MapView.LongPressSeconds = lp;
+            bool menu = Map.ContextMenu != null && Map.ContextMenu.Any(m => m.Label == "Point here");
+            Map.CloseContextMenu();
+            return !pointing && menu && !(bool)Field(Form, "_dpOn");
+        });
+        Call(Form, "ShowPage", "settings"); Pump(200);
+        Check("hold point", "Settings has Hold to point; tapping it turns it on and saves it", () =>
+        {
+            var b = PanelButton("Hold to point: off"); if (b == null) return false;
+            Tap(PanelButton("Hold to point: off").Rect); Pump(200);
+            return PanelButton("Hold to point: on") != null && Cfg.HoldToPoint && Map.HoldToPoint && File.ReadAllText(Cfg.Path).Contains("HoldToPoint=true");
+        });
+        Shot("hold-to-point");
+        Call(Form, "ClosePanel"); Pump(100);
+        {
+            double lp = MapView.LongPressSeconds; MapView.LongPressSeconds = 0.2;
+            var p1 = Scr(lat0 + 350 * mLat, lon0 - 700 * mLon); var p2 = Scr(lat0 + 250 * mLat, lon0 - 500 * mLon);
+            double cLat = Map.View.CenterLat, cLon = Map.View.CenterLon;
+            lock (Sent) Sent.Clear();
+            MouseEv("OnMouseDown", MouseButtons.Left, p1);
+            Check("hold point", "a short press does nothing yet", () => { Pump(60); Map.HoldCheck(); return !Map.HoldPointing && !(bool)Field(Form, "_dpOn"); });
+            Pump(400); Map.HoldCheck();
+            Check("hold point", "holding on an empty spot puts the digital pointer up there, on this map and sent out", () => Map.HoldPointing && (bool)Field(Form, "_dpOn") && LastSent("b-m-p-s-p-i") != null
+                && Get(ptrUid) != null && Math.Abs(Get(ptrUid).Event.Lat - (lat0 + 350 * mLat)) < 3 * mLat && Math.Abs(Get(ptrUid).Event.Lon - (lon0 - 700 * mLon)) < 3 * mLon);
+            Repaint(); Shot("hold-to-point-map");
+            Pump(300); MouseEv("OnMouseMove", MouseButtons.Left, p2); Pump(100);
+            Check("hold point", "moving while holding moves the pointer and sends it again; the map does not pan", () => Math.Abs(Get(ptrUid).Event.Lat - (lat0 + 250 * mLat)) < 3 * mLat
+                && Math.Abs(Dv(Attr(LastSent("b-m-p-s-p-i"), "point", "lon")) - (lon0 - 500 * mLon)) < 3 * mLon && Map.View.CenterLat == cLat && Map.View.CenterLon == cLon);
+            lock (Sent) Sent.Clear();
+            MouseEv("OnMouseUp", MouseButtons.Left, p2); Pump(200);
+            Check("hold point", "letting go takes it down for everyone at once (a delete goes out), and no menu opens", () => !Map.HoldPointing && !(bool)Field(Form, "_dpOn") && Get(ptrUid) == null
+                && SentCount("t-x-d-d") >= 1 && Map.ContextMenu == null && Map.SelectedUid != ptrUid);
+            // A drag still pans, and holding on a contact still opens its menu.
+            MouseEv("OnMouseDown", MouseButtons.Left, p1); MouseEv("OnMouseMove", MouseButtons.Left, new Point(p1.X + 40, p1.Y)); Pump(400); Map.HoldCheck();
+            bool panned = !Map.HoldPointing && Map.View.CenterLon != cLon;
+            MouseEv("OnMouseUp", MouseButtons.Left, new Point(p1.X + 40, p1.Y)); Pump(100);
+            Map.CenterOn(cLat, cLon); Repaint();
+            Check("hold point", "dragging the map still pans it", () => panned && !(bool)Field(Form, "_dpOn"));
+            var onItem = Scr(Get("NAV-F1").Event.Lat, Get("NAV-F1").Event.Lon);
+            MouseEv("OnMouseDown", MouseButtons.Left, onItem); Pump(400); Map.HoldCheck(); bool heldOnItem = Map.HoldPointing; MouseEv("OnMouseUp", MouseButtons.Left, onItem); Pump(100);
+            Check("hold point", "holding on a contact still opens its long-press menu", () => !heldOnItem && Map.ContextMenu != null && Map.ContextMenu.Any(m => m.Label == "Navigate to") && !(bool)Field(Form, "_dpOn"));
+            Map.CloseContextMenu();
+            MapView.LongPressSeconds = lp;
+        }
+        Cfg.HoldToPoint = false; Cfg.Save(); Map.HoldToPoint = false;
+
         // Leave the map as the later checks expect it.
         foreach (var uid in new[] { "RB-IN-1", "RING-IN-1", "BULL-IN-1", "LW-THIN", "LW-THICK", "TELE-1", "OUTLINE-1", "NAV-F1" }) Store.Remove(uid);
         foreach (var t in Store.Snapshot().Where(t => t.Event.IsMeasure).ToList()) { Map.Select(t.Event.Uid); Pump(200); Tap(PanelButton("Delete from all maps").Rect); Pump(200); }

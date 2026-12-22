@@ -122,6 +122,9 @@ namespace ArmaTakMap
                 if (_page == "navigate" || _page == "details") ShowPage(_page);
             };
             _map.MapContextItems = (lat, lon) => NavMapContextItems(lat, lon).Concat(PluginMapContextItems(lat, lon)).ToList();
+            _map.HoldToPoint = _settings.HoldToPoint;
+            _map.HoldPoint = HoldPoint;
+            _map.HoldPointEnd = () => { if (_dpHeld) { _dpHeld = false; StopPointer(); } };
         }
 
         int _navPoint;
@@ -234,6 +237,28 @@ namespace ArmaTakMap
                 if (!double.IsNaN(msl)) hae = msl + Geoid.Undulation(_dpLat, _dpLon);
             }
             return CotWriter.Pointer(SosSelfUid, self?.Type, MyName, _dpLat, _dpLon, hae);
+        }
+
+        /// <summary>True while the pointer is up only because a finger is held on the map (Settings > Hold to point).</summary>
+        bool _dpHeld;
+        /// <summary>How often a held pointer that is being moved is sent, at most.</summary>
+        public static double HeldPointerSendSeconds = 0.25;
+
+        /// <summary>Hold to point: the pointer goes up where the finger is, follows it, and comes down on release.
+        /// A pointer put up with the tool is moved the same way and then also comes down on release.</summary>
+        void HoldPoint(double lat, double lon)
+        {
+            bool first = !_dpHeld;
+            _dpHeld = true;
+            if (!_dpOn) { _dpSince = DateTime.UtcNow; AppLog.Info($"Digital pointer held at {Mgrs.FromLatLon(lat, lon)} (uid {PointerUid})"); }
+            _dpOn = true; _dpLat = lat; _dpLon = lon;
+            if (first || (DateTime.UtcNow - _dpSentAt).TotalSeconds >= HeldPointerSendSeconds) SendPointer(first);
+            else
+            {
+                // Between sends it still moves on this map.
+                foreach (var ev in CotParser.Parse(PointerCot())) _store.Apply(ev, FeedRole.Team);
+                _dirty = true;
+            }
         }
 
         /// <summary>Puts the pointer up (or moves it): on this map at once, and out to everyone.</summary>
