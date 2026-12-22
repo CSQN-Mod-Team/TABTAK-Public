@@ -243,7 +243,34 @@ static class TakStandIn
             check(link.Status.Contains("BLUFOR") || clientCn != null, "TAK Server: built-in account is BLUFOR");
             check(!File.Exists(Path.Combine(dir, "localhost_builtin-blufor.p12")), "TAK Server: built-in account needs no enrollment");
             link.Use(new TakServerProfile());
+
+            // v0.9.47: the certificate's key is gone (Windows drops it): the next try opens the .p12 again and connects.
+            clientCn = null;
+            var t3 = new Thread(() =>
+            {
+                while (clientCn == null)
+                    try
+                    {
+                        using var c = stream2.AcceptTcpClient();
+                        using var ssl = new SslStream(c.GetStream(), false, (s, cert, chain, errors) => cert != null);
+                        ssl.AuthenticateAsServer(srvCert, true, SslProtocols.Tls12, false);
+                        clientCn = new X509Certificate2(ssl.RemoteCertificate).GetNameInfo(X509NameType.SimpleName, false);
+                        Thread.Sleep(1000);
+                    }
+                    catch (SocketException) { return; }
+                    catch { }
+            }) { IsBackground = true };
+            t3.Start();
+            var lost = BuiltInTak.Load(p12, info);
+            lost.Cert = new X509Certificate2(lost.Cert.RawData);   // the certificate without its key
+            link.Use(lost);
+            deadline = DateTime.UtcNow.AddSeconds(15);
+            while (DateTime.UtcNow < deadline && clientCn == null) Thread.Sleep(50);
+            check(clientCn == "builtin-blufor", "TAK Server: connects again after the certificate's key was lost (" + link.Status + ")");
+            link.Use(new TakServerProfile());
             stream2.Stop();
+            check(TakServerLink.Explain(new AuthenticationException("A call to SSPI failed, see inner exception.", new Exception("the real reason."))) == "the secure connection failed (the real reason)"
+                && TakServerLink.Explain(new IOException("timed out connecting")) == "timed out connecting", "TAK Server: a failed secure connection says why");
         }
         enroll.Stop(); stream.Stop();
         try { Directory.Delete(dir, true); } catch { }

@@ -3,6 +3,12 @@
 What changed in each TABTAK version, newest first. Downloads are on the
 [Releases page](https://github.com/Roborob1234/TABTAK-Public/releases). Add a section here with every version bump.
 
+## 0.9.47 (2026-12-23)
+
+- TAK Server: TABTAK connects again after the link drops. With a built-in or plugin account, every retry failed
+  with "A call to SSPI failed" until TABTAK was restarted.
+- When a secure connection fails, the TAK Server page now says why.
+
 ## 0.9.46 (2026-12-22)
 
 - Navigate to, with an off-screen arrow.

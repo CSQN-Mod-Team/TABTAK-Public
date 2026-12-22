@@ -1,4 +1,4 @@
-# TABTAK (v0.9.46)
+# TABTAK (v0.9.47)
 
 A small Windows Cursor-on-Target (CoT) map client for Arma 3. It listens for the CoT that the
 **ArmaTAK** mod sends and draws it on a map, and it runs as an app inside **Rabbit Field Tablet**.
