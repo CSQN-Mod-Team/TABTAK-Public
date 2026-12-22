@@ -2216,6 +2216,7 @@ namespace ArmaTakMap
             AppLog.Info("Window closing (" + e.CloseReason + ").");
             _timer.Stop();
             StopPlugins();
+            _map.CloseVideo();
             foreach (var f in _feeds) f.Dispose();
             _tak.Dispose();
             _settings.Lat = _map.View.CenterLat; _settings.Lon = _map.View.CenterLon; _settings.Zoom = _map.View.Zoom;

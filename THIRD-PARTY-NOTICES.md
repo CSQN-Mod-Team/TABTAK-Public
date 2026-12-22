@@ -39,6 +39,14 @@ It is distributed under the GNU General Public License version 3, with the licen
 source commit, and its source (the PNGs and the build script) inside the pack's zip. Icons for the pack come only
 from that public GPL-3 GitHub source.
 
+## FFmpeg (a separate program)
+
+From v0.9.40 TABTAK releases come with `video\ffmpeg.exe`, which the video window runs as a separate program. This
+software uses code of FFmpeg (https://ffmpeg.org) licensed under the GNU Lesser General Public License version 2.1 or
+later. It is an unmodified FFmpeg 9.1, built with `tools/video/build-ffmpeg.sh` without any GPL or non-free parts; the
+licence is beside it (`video\ffmpeg-LICENSE.txt`) and its complete source is offered with each release
+(`ffmpeg_9.1.orig.tar.xz`). You can replace it with your own build. TABTAK.exe contains no FFmpeg code.
+
 ## Natural Earth
 
 TABTAK's built-in world map (land, lakes, country borders, country and town names) is packed from

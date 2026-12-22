@@ -75,9 +75,17 @@ code { font: 9.5pt "DejaVu Sans Mono", monospace; background: #f1f1f1; padding: 
 <tr><td class="b">Contacts</td><td>Opens the list of the people you can message.</td></tr>
 <h2 class="page">Pilot video (TGP)</h2>
 <div class="two">
-<div class="fig"><img src="{{SHOTS}}/video-details-crop.png"></div>
+<div class="fig"><img src="{{SHOTS}}/video-window.png"></div>
 <div><p>A pilot's targeting pod (TGP) or pilot camera stream can ride on their aircraft's icon, the same way ATAK and WinTAK attach a video feed to an item. ArmaTAK adds it while the pilot sits in a pilot or gunner seat of an aircraft with a pod or pilot camera, using the pilot's <b>My TGP video URL</b>, the aircraft's Eden <b>Video URL</b>, or the server's <b>TGP video URL template</b> (ArmaTAK settings &gt; TGP video).</p>
-<p>Tap the aircraft: its page starts with <b>▶ Watch video</b>, then the stream address and <b>Copy video address</b>. Right-click or long-press the aircraft for <b>▶ Watch video</b> too. TABTAK has no video window yet, so Watch video opens the stream in <b>VLC</b> if it is installed, else <b>ffplay.exe</b> (beside TABTAK.exe or on the PATH), else Windows' own player for the address. Set <code>VideoPlayer=</code> in settings.ini to pick another player. Only network stream addresses (rtsp, rtmp, srt, udp, rtp, http/https) are ever opened.</p>
+<p>Tap the aircraft: its page starts with <b>▶ Watch video</b>, then the stream address and <b>Copy video address</b>. Right-click or long-press the aircraft for <b>▶ Watch video</b> too. The video plays in a window on the map.</p>
+<table>
+<tr><th>Video window</th><th>What it does</th></tr>
+<tr><td class="b">Title bar</td><td>Drag it to move the window. The dot is red while the picture is live and grey while TABTAK waits for it.</td></tr>
+<tr><td class="b">Arrow out of a box</td><td>Opens the same stream in another player: <b>VLC</b> if it is installed, else <b>ffplay.exe</b>, else Windows' own. Set <code>VideoPlayer=</code> in settings.ini to pick one. <b>Open in another player</b> on the aircraft's page does the same.</td></tr>
+<tr><td class="b">Square</td><td>Changes the size: small, large, the whole map, and back.</td></tr>
+<tr><td class="b">×</td><td>Closes the video.</td></tr>
+</table>
+<p>If nobody is sending yet, or the stream drops, the window says so and starts again by itself. One video plays at a time, without sound. Keep the <b>video</b> folder that comes with TABTAK beside TABTAK.exe: without it the stream opens in another player. SRT addresses need another player too. Only network stream addresses (rtsp, rtmp, srt, udp, rtp, http/https) are ever opened.</p>
 <p>When you fly with a stream and TABTAK is linked to a TAK Server, your own position report carries it too, so ATAK and WinTAK users can open it from your icon.</p></div></div>
 
 <!--chat:start--><tr><td class="b">Chat</td><td>Opens chat. A red number on the icon counts unread messages.</td></tr><!--chat:end-->

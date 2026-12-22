@@ -13,7 +13,7 @@ namespace ArmaTakMap
     /// A video feed riding on a CoT item (v0.9.35):
     /// ATAK's &lt;__video&gt;&lt;ConnectionEntry protocol address port path alias/&gt;&lt;/__video&gt; or the older
     /// &lt;__video url="..."/&gt;. ArmaTAK puts a pilot's TGP stream on their aircraft this way (and UAV feeds).
-    /// TABTAK has no video panel yet: the item's page shows the address and opens it in an external player.
+    /// TABTAK plays it in its own window on the map (v0.9.40, VideoStream and VideoWindow), or opens an external player.
     /// </summary>
     public class VideoFeed
     {
@@ -106,6 +106,61 @@ namespace ArmaTakMap
         {
             string X(string s) => SecurityElement.Escape(s ?? "");
             return $"<__video><ConnectionEntry protocol=\"{X(Protocol)}\" path=\"{X(Path)}\" address=\"{X(Address)}\" port=\"{X(string.IsNullOrEmpty(Port) ? "-1" : Port)}\" uid=\"{X(uid)}\" alias=\"{X(alias)}\" roverPort=\"-1\" rtspReliable=\"0\" ignoreEmbeddedKLV=\"False\" networkTimeout=\"0\" bufferTime=\"-1\"/></__video>";
+        }
+
+        // ---------- the built-in window's decoder (v0.9.40) ----------
+
+        /// <summary>Largest picture the window takes; bigger streams are scaled down by the decoder.</summary>
+        public const int MaxWidth = 1280, MaxHeight = 1280, Fps = 25;
+
+        /// <summary>
+        /// The ffmpeg the video window runs: the VideoDecoder setting, the one that comes with TABTAK (video\ffmpeg.exe),
+        /// then one beside TABTAK.exe or on PATH. Null when there is none. TABTAK's own small build has no SRT.
+        /// </summary>
+        public static string FindDecoder(string setting, string protocol, string exeDir = null)
+        {
+            exeDir = exeDir ?? AppDomain.CurrentDomain.BaseDirectory;
+            string exe = System.IO.Path.DirectorySeparatorChar == '\\' ? "ffmpeg.exe" : "ffmpeg";
+            var candidates = new List<string>();
+            if (!string.IsNullOrWhiteSpace(setting)) candidates.Add(Environment.ExpandEnvironmentVariables(setting.Trim().Trim('"')));
+            if (protocol != "srt") candidates.Add(System.IO.Path.Combine(exeDir, "video", exe));
+            candidates.Add(System.IO.Path.Combine(exeDir, exe));
+            foreach (var dir in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(System.IO.Path.PathSeparator))
+                // Full paths only: "." or a relative entry would run whatever is in the current folder.
+                try { if (dir.Trim().Length > 0 && System.IO.Path.IsPathRooted(dir.Trim())) candidates.Add(System.IO.Path.Combine(dir.Trim(), exe)); } catch { }
+            return candidates.FirstOrDefault(c => { try { return File.Exists(c); } catch { return false; } });
+        }
+
+        /// <summary>
+        /// ffmpeg's arguments: receive with little buffering, scale down to fit, and write each picture to the pipe as a
+        /// 32-bit BMP. The whitelist keeps a stream or playlist from making ffmpeg open files on this PC.
+        /// </summary>
+        public static string DecoderArgs(VideoFeed f)
+        {
+            if (!IsSafe(f)) throw new ArgumentException("That video address can't be opened.");
+            return "-hide_banner -nostdin -nostats -loglevel error -protocol_whitelist rtp,srtp,udp,tcp,tls,http,https,httpproxy,crypto,rtmp,rtmps,srt"
+                + " -fflags nobuffer -flags low_delay -probesize 1000000 -analyzeduration 1000000"
+                + (f.Protocol == "rtsp" ? " -rtsp_transport tcp" : "")
+                + " -i \"" + f.Url + "\" -an -sn -dn"
+                + " -vf \"scale=w='min(iw," + MaxWidth + ")':h='min(ih," + MaxHeight + ")':force_original_aspect_ratio=decrease:force_divisible_by=2,fps=" + Fps + "\""
+                + " -c:v bmp -pix_fmt bgra -f image2pipe pipe:1";
+        }
+
+        /// <summary>What Explain says for a stream that isn't there (404). Normal, not a fault: a pilot's stream exists only while the pod is in use.</summary>
+        public const string NobodySending = "Nobody is sending this stream right now.";
+
+        /// <summary>Why a stream ended or didn't start, in the user's words, from what ffmpeg wrote.</summary>
+        public static string Explain(string log, VideoFeed f, bool hadPicture)
+        {
+            bool Has(string s) => (log ?? "").IndexOf(s, StringComparison.OrdinalIgnoreCase) >= 0;
+            if (Has("401 Unauthorized") || Has("403 Forbidden")) return "The video server wants a login for this stream.";
+            if (Has("404 Not Found") || Has("404 (Not Found)")) return NobodySending;
+            if (Has("Connection refused")) return "The video server at " + f.Address + " isn't answering.";
+            if (Has("Failed to resolve") || Has("Name or service not known") || Has("No such host")) return "Can't find the video server " + f.Address + ".";
+            if (Has("timed out")) return "No answer from the video server at " + f.Address + ".";
+            if (Has("Protocol not found")) return "TABTAK's decoder can't open " + f.Protocol + " streams.";
+            if (Has("Invalid data found") || Has("Decoder not found") || Has("could not find codec")) return "This stream isn't a video TABTAK can show.";
+            return hadPicture ? "The stream stopped." : "No picture from " + f.Address + ".";
         }
 
         /// <summary>

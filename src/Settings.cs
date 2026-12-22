@@ -79,6 +79,8 @@ namespace ArmaTakMap
         public bool StartOnSatellite = true;
         /// <summary>v0.9.35: video player for streams on map items (a pilot's TGP); empty = VLC, else ffplay, else Windows.</summary>
         public string VideoPlayer = "";
+        /// <summary>v0.9.40: the ffmpeg that TABTAK's own video window runs; empty = the one that comes with TABTAK, else one on PATH.</summary>
+        public string VideoDecoder = "";
         /// <summary>v0.9.25: folder of icon packs (ATAK iconset zips/folders); empty = Iconsets beside TABTAK.exe.</summary>
         public string IconsetFolder = "";
         /// <summary>v0.9.25: draw 2525C symbols from an installed icon pack (when it has them) instead of the built-in ones.</summary>
@@ -266,6 +268,7 @@ namespace ArmaTakMap
             s.MapPin = Str("MapPin", s.MapPin); s.MapPinTerrain = Str("MapPinTerrain", s.MapPinTerrain);
             s.StartOnSatellite = B("StartOnSatellite", s.StartOnSatellite);
             s.VideoPlayer = Str("VideoPlayer", s.VideoPlayer).Trim();
+            s.VideoDecoder = Str("VideoDecoder", s.VideoDecoder).Trim();
             s.IconsetFolder = Environment.ExpandEnvironmentVariables(Str("IconsetFolder", s.IconsetFolder)).Trim();
             s.IconPackSymbols = B("IconPackSymbols", s.IconPackSymbols);
             s.PluginFolder = Environment.ExpandEnvironmentVariables(Str("PluginFolder", s.PluginFolder)).Trim();
@@ -412,8 +415,10 @@ namespace ArmaTakMap
                     "MapPinTerrain=" + MapPinTerrain,
                     "# Open on the terrain's satellite imagery every time (false = open on the map that was up last)",
                     "StartOnSatellite=" + (StartOnSatellite ? "true" : "false"),
-                    "# Video player for streams on map items, e.g. a pilot's TGP (full path to vlc.exe or ffplay.exe); empty = VLC if installed, else ffplay, else Windows' own",
+                    "# External video player for streams on map items, e.g. a pilot's TGP (full path to vlc.exe or ffplay.exe); empty = VLC if installed, else ffplay, else Windows' own",
                     "VideoPlayer=" + VideoPlayer,
+                    "# The ffmpeg.exe TABTAK's own video window uses; empty = video\\ffmpeg.exe beside TABTAK.exe, else ffmpeg.exe beside it or on PATH",
+                    "VideoDecoder=" + VideoDecoder,
                     "# Icon packs (ATAK iconset .zip files or folders, e.g. the GPL-3 icon pack from ATAK-CIV); empty = Iconsets beside TABTAK.exe",
                     "IconsetFolder=" + IconsetFolder,
                     "# Draw 2525C symbols from an installed icon pack instead of the built-in ones",
