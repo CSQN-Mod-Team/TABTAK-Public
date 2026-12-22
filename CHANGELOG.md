@@ -3,10 +3,15 @@
 What changed in each TABTAK version, newest first. Downloads are on the
 [Releases page](https://github.com/Roborob1234/TABTAK-Public/releases). Add a section here with every version bump.
 
-## Unreleased
+## 0.9.46 (2026-12-22)
 
+- Navigate to, with an off-screen arrow.
+- Measure: pinned range and bearing line, range rings and bullseye, shared with ATAK and WinTAK.
+- Digital pointer, and Settings > Hold to point.
+- 9-line: Send to one aircraft.
+- Line weight and telestration sketches are shown.
+- The user manual and the button guide open from Settings.
 - Plugin SDK 1.2: an example plugin that brings certificates for a TAK Server and for map imagery.
-- Release check: the certificate example runs last and its folder stays out of the plugins' environment.
 
 ## 0.9.45 (2026-12-22)
 

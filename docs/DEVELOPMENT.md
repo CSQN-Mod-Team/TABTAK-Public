@@ -9,6 +9,7 @@ The README is the user-facing description. This page is for whoever changes the 
 | `src/` | The app. One project, `ArmaTakMap.csproj`, which builds `TABTAK.exe`. |
 | `tests/` | Unit tests (`Program.cs`), the feature checks that drive the real window (`ReleaseCheck/`), and test data. |
 | `tools/` | Build, release and data scripts: the release check, the public build, the update file, the user guide, symbols, the base map. |
+| `docs/` | These notes, and the user manual PDF that is built into the app. |
 | `sdk/` | The plugin SDK (MIT): protocol, Python helper, examples. |
 | `iconpacks/` | The optional icon pack (GPL-3.0), kept separate from the app. |
 | `tabtest/` | TABTEST, a small sender of test Cursor-on-Target for trying TABTAK without Arma. |
