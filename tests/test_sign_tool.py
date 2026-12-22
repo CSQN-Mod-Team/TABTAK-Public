@@ -89,6 +89,8 @@ def main(exe):
         shutil.rmtree(home); e = dict(env); del e["TABTAK_SIGN_ROUNDS"]
         code, out = tool([P1, P1, P2, P2], e=e)
         check("keys are locked with 600,000 passphrase rounds", code == 0 and open(f).read().split("\n")[1] == "600000")
+        release(); code, out = tool([P1], rel, e=e)
+        check("a key that TABTAK does not know signs nothing", code != 0 and "does not know this key" in out and "signature" not in info())
     finally:
         shutil.rmtree(root, ignore_errors=True)
     return 1 if fails else 0

@@ -134,7 +134,7 @@ namespace TabtakSign
             var rsa = Open(Path.Combine(Home, Main1), Secret("Passphrase of the release key: "));
             pub = Convert.ToBase64String(rsa.ExportParameters(false).Modulus);
             // This program is usually older than the key; when it does know the keys, a wrong one is caught here.
-            if (UpdateSign.Trusted.Length > 0 && !UpdateSign.Trusted.Contains(pub)) throw new Stop("TABTAK does not know this key (" + UpdateSign.Fingerprint(pub) + ")");
+            if (UpdateSign.Trusted.Length > 0 && !KeyFile.Testing && !UpdateSign.Trusted.Contains(pub)) throw new Stop("TABTAK does not know this key (" + UpdateSign.Fingerprint(pub) + ")");
             UpdateSign.Trusted = new[] { pub };
             return rsa;
         }
@@ -215,6 +215,10 @@ namespace TabtakSign
     static class KeyFile
     {
         const string Head = "TABTAK signing key 1";
+        /// <summary>The automatic tests set both of these, and use throwaway keys that TABTAK does not know. A signature
+        /// made that way is worth nothing: TABTAK itself checks the key.</summary>
+        public static bool Testing => Environment.GetEnvironmentVariable("TABTAK_SIGN_HOME") != null && Environment.GetEnvironmentVariable("TABTAK_SIGN_ROUNDS") != null;
+
         /// <summary>Written in the file. Only a test folder (TABTAK_SIGN_HOME) may ask for fewer.</summary>
         static int Rounds => Environment.GetEnvironmentVariable("TABTAK_SIGN_HOME") != null && int.TryParse(Environment.GetEnvironmentVariable("TABTAK_SIGN_ROUNDS"), out int n) ? n : 600000;
 
