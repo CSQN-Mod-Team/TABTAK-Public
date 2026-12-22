@@ -187,6 +187,21 @@ namespace ArmaTakMap
                     g.DrawLine(p, P(r, 0.37f, 0.1f), P(r, 0.37f, 0.9f)); g.DrawLine(p, P(r, 0.63f, 0.1f), P(r, 0.63f, 0.9f));
                     g.DrawLine(p, P(r, 0.1f, 0.37f), P(r, 0.9f, 0.37f)); g.DrawLine(p, P(r, 0.1f, 0.63f), P(r, 0.9f, 0.63f));
                     break;
+                case "measure": // v0.9.46 Measure: a ring with a spoke from its centre to an arrowhead on the edge
+                    g.DrawEllipse(p, r.X + r.Width * 0.1f, r.Y + r.Height * 0.1f, r.Width * 0.8f, r.Height * 0.8f);
+                    g.DrawLine(p, P(r, 0.5f, 0.5f), P(r, 0.78f, 0.22f));
+                    g.DrawLines(p, new[] { P(r, 0.56f, 0.2f), P(r, 0.8f, 0.2f), P(r, 0.8f, 0.44f) });
+                    g.FillEllipse(p.Brush, RectangleF.FromLTRB(r.X + r.Width * 0.42f, r.Y + r.Height * 0.42f, r.X + r.Width * 0.58f, r.Y + r.Height * 0.58f));
+                    break;
+                case "navigate": // v0.9.46 Navigate to: a navigation arrowhead pointing up and right
+                    g.DrawPolygon(p, new[] { P(r, 0.9f, 0.1f), P(r, 0.62f, 0.9f), P(r, 0.5f, 0.5f), P(r, 0.1f, 0.38f) });
+                    break;
+                case "pointer": // v0.9.46 Digital pointer: a finger-post arrow down onto a spot, with rings going out from it
+                    g.DrawLine(p, P(r, 0.5f, 0.04f), P(r, 0.5f, 0.56f));
+                    g.DrawLines(p, new[] { P(r, 0.3f, 0.36f), P(r, 0.5f, 0.58f), P(r, 0.7f, 0.36f) });
+                    g.DrawArc(p, RectangleF.FromLTRB(r.X + r.Width * 0.24f, r.Y + r.Height * 0.62f, r.X + r.Width * 0.76f, r.Y + r.Height * 0.86f), 0, 180);
+                    g.DrawArc(p, RectangleF.FromLTRB(r.X + r.Width * 0.06f, r.Y + r.Height * 0.52f, r.X + r.Width * 0.94f, r.Y + r.Height * 0.98f), 15, 150);
+                    break;
                 case "goto": // v0.9.33 Go to: a magnifier over a grid corner
                     g.DrawLine(p, P(r, 0.08f, 0.3f), P(r, 0.92f, 0.3f)); g.DrawLine(p, P(r, 0.3f, 0.08f), P(r, 0.3f, 0.92f));
                     g.DrawEllipse(p, r.X + r.Width * 0.4f, r.Y + r.Height * 0.4f, r.Width * 0.38f, r.Height * 0.38f);

@@ -67,6 +67,16 @@ namespace ArmaTakMap
             return (Math.Atan2(y, x) * 180 / Math.PI + 360) % 360;
         }
 
+        /// <summary>The point a distance (metres) away along a bearing (degrees true), on a sphere.</summary>
+        public static void Destination(double lat, double lon, double bearing, double metres, out double lat2, out double lon2)
+        {
+            double r = 6371008.8, d = metres / r, b = bearing * Math.PI / 180, p1 = lat * Math.PI / 180, l1 = lon * Math.PI / 180;
+            double p2 = Math.Asin(Math.Sin(p1) * Math.Cos(d) + Math.Cos(p1) * Math.Sin(d) * Math.Cos(b));
+            double l2 = l1 + Math.Atan2(Math.Sin(b) * Math.Sin(d) * Math.Cos(p1), Math.Cos(d) - Math.Sin(p1) * Math.Sin(p2));
+            lat2 = p2 * 180 / Math.PI;
+            lon2 = ((l2 * 180 / Math.PI + 540) % 360) - 180;
+        }
+
         public static string FormatDistance(double m)
             => m < 1000 ? $"{m:0} m" : $"{m / 1000:0.00} km";
     }

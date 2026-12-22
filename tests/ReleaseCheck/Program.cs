@@ -1235,8 +1235,8 @@ static partial class Program
         Call(Form, "ClosePanel"); Pump(100); Repaint();
         var hp = Scr(lat0, lon0);
         MouseEv("OnMouseDown", MouseButtons.Right, hp); MouseEv("OnMouseUp", MouseButtons.Right, hp); Pump(200); Repaint();
-        Check("9-line", "right-click on a hostile opens a menu with 9-line on this… and Details", () => Map.ContextUid == "HOS-9" && Map.ContextMenu != null
-              && Map.ContextMenu.Select(x => x.Label).SequenceEqual(new[] { "9-line on this…", "Details" }) && Map.ContextMenu.All(x => x.Rect.Width > 0));
+        Check("9-line", "right-click on a hostile opens a menu with 9-line on this…, Details and Navigate to", () => Map.ContextUid == "HOS-9" && Map.ContextMenu != null
+              && Map.ContextMenu.Select(x => x.Label).SequenceEqual(new[] { "9-line on this…", "Details", "Navigate to" }) && Map.ContextMenu.All(x => x.Rect.Width > 0));
         Shot("nineline-context");
         Tap(Map.ContextMenu[0].Rect); Pump(300);
         Check("9-line", "9-line on this… from the right-click menu starts a 9-line on that hostile", () => Map.ContextMenu == null && Page == "nineline"
@@ -1244,9 +1244,11 @@ static partial class Program
         Call(Form, "ClosePanel"); Pump(100); Repaint();
         var fp = Scr(lat0 - 600 * mLat, lon0);
         MouseEv("OnMouseDown", MouseButtons.Right, fp); MouseEv("OnMouseUp", MouseButtons.Right, fp); Pump(200);
-        Check("9-line", "right-click on a friendly opens no menu", () => Map.ContextMenu == null);
+        Check("9-line", "right-click on a friendly offers no 9-line (only Navigate to and Details, v0.9.46)", () => Map.ContextMenu != null
+              && Map.ContextMenu.Select(x => x.Label).SequenceEqual(new[] { "Navigate to", "Details" }));
+        Map.CloseContextMenu(); Pump(100);
         MouseEv("OnMouseDown", MouseButtons.Left, hp); Thread.Sleep(700); MouseEv("OnMouseUp", MouseButtons.Left, hp); Pump(200); Repaint();
-        Check("9-line", "a long press on a hostile opens the same menu (the tablet may not pass right-clicks)", () => Map.ContextUid == "HOS-9" && Map.ContextMenu?.Count == 2);
+        Check("9-line", "a long press on a hostile opens the same menu (the tablet may not pass right-clicks)", () => Map.ContextUid == "HOS-9" && Map.ContextMenu?.Count == 3);
         typeof(Control).GetMethod("OnKeyDown", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(Map, new object[] { new KeyEventArgs(Keys.Escape) }); Pump(100);
         Check("9-line", "Escape closes it", () => Map.ContextMenu == null);
         MouseEv("OnMouseDown", MouseButtons.Right, hp); MouseEv("OnMouseUp", MouseButtons.Right, hp); Pump(200); Repaint();
@@ -1552,7 +1554,7 @@ static partial class Program
         Check("video", "right-click / long press on the aircraft offers Watch video and Details", () => items.Count >= 2 && items[0].Label == "▶ Watch video" && items.Any(i => i.Label == "Details"));
         Send(TeamPort, Ev("NO-VIDEO", "a-f-A-M-F-A", lat0 + 650 * mLat, lon0, "Hawg 2"));
         WaitFor(() => Get("NO-VIDEO") != null);
-        Check("video", "no stream: no Watch video and no menu", () => Map.ContextItems(Get("NO-VIDEO").Event).Count == 0);
+        Check("video", "no stream: no Watch video in its menu", () => Map.ContextItems(Get("NO-VIDEO").Event).All(i => !i.Label.Contains("Watch")));
         Send(TeamPort, Ev("BAD-VIDEO", "a-f-A-M-F-A", lat0 + 700 * mLat, lon0, "Hawg 3", "<__video url=\"file:///C:/Windows/System32/calc.exe\"/>"));
         WaitFor(() => Get("BAD-VIDEO") != null);
         Check("video", "a non-stream address (file:, a program) is never offered", () => Get("BAD-VIDEO").Event.Video == null);
@@ -3090,6 +3092,9 @@ static partial class Program
         // TABTAK_GATE_ONLY=video runs just the video checks.
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "video") { Directory.CreateDirectory(Path.Combine(Out, "guide")); VideoChecks(); VideoWindowChecks(); return; }
 
+        // TABTAK_GATE_ONLY=navmeasure runs just the Navigate and measure checks.
+        if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "navmeasure") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); NavMeasureChecks(); return; }
+
         Check("self lock", "TABTAK opens locked to self (locate button on) before any position arrives", () => Map.FollowSelf);
         // v0.9.20: with no Arma feed, TABTAK goes on the TAK Server by itself with the built-in BLUFOR account.
         {
@@ -3192,7 +3197,7 @@ static partial class Program
 
         // --- Every tile in the menu.
         var tiles = Map.Side.Items.OfType<TilesItem>().First().Tiles.Select(t => t.Name).ToList();
-        Check("menu", "menu lists all 25 tools", () => tiles.Count == 25);
+        Check("menu", "menu lists all 28 tools", () => tiles.Count == 28);
         var pages = new Dictionary<string, string> { { "Maps", "basemap" }, { "Contacts", "contacts" }, { "Data packages", "packages" }, { "Network", "network" }, { "TAK Server", "takserver" }, { "Settings", "settings" }, { "Report a bug", "bugreport" } };
         foreach (var kv in pages)
         {
@@ -3496,6 +3501,7 @@ static partial class Program
         PointerChecks();
         RangeBearingChecks();
         MgrsChecks();
+        NavMeasureChecks();
         VersionChecks();
         RenameChecks();
         PerformanceChecks();

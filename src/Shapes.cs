@@ -20,6 +20,14 @@ namespace ArmaTakMap
             ["circle"] = "Circle", ["rectangle"] = "Rectangle", ["ellipse"] = "Ellipse", ["polyline"] = "Polyline", ["free"] = "Free draw",
         };
 
+        /// <summary>v0.9.46, the Measure tool's kinds: TAK's pinned range and bearing line (u-rb-a), range rings
+        /// (u-r-b-c-c) and bullseye (u-r-b-bullseye). Two taps each: where it starts, then how far it reaches.</summary>
+        public static readonly string[] MeasureKinds = { "rbline", "rings", "bullseye" };
+        static ShapeTool() { Names["rbline"] = "R&B line"; Names["rings"] = "Range rings"; Names["bullseye"] = "Bullseye"; }
+        /// <summary>How many rings a "rings" shape gets (1 to 5): the second tap sets the outer one.</summary>
+        public int RingCount = 3;
+        public static readonly int MeasureArgb = unchecked((int)0xFFE6B414);
+
         public string Kind = "circle";
         public readonly List<GeoPoint> Pts = new List<GeoPoint>();
         /// <summary>Free draw: following the pointer (between the first and second tap, or during a drag).</summary>
@@ -31,7 +39,7 @@ namespace ArmaTakMap
         public Action Changed;
 
         public void Reset() { Pts.Clear(); Following = false; Changed?.Invoke(); }
-        public void SetKind(string kind) { if (Kinds.Contains(kind)) Kind = kind; Reset(); }
+        public void SetKind(string kind) { if (Kinds.Contains(kind) || MeasureKinds.Contains(kind)) Kind = kind; Reset(); }
 
         public string Hint
         {
@@ -40,6 +48,9 @@ namespace ArmaTakMap
                 int n = Pts.Count;
                 switch (Kind)
                 {
+                    case "rbline": return n == 0 ? "R&B line: tap where it starts." : "R&B line: tap where it ends.";
+                    case "rings": return n == 0 ? "Range rings: tap the centre." : "Range rings: tap where the outer ring should reach.";
+                    case "bullseye": return n == 0 ? "Bullseye: tap the centre." : "Bullseye: tap where its edge should reach.";
                     case "circle": return n == 0 ? "Circle: tap the centre." : "Circle: tap the edge.";
                     case "rectangle": return n == 0 ? "Rectangle: tap one corner." : "Rectangle: tap the opposite corner.";
                     case "ellipse": return n == 0 ? "Ellipse: tap the centre." : n == 1 ? "Ellipse: tap the end of the long axis." : "Ellipse: tap to set the width.";
@@ -63,6 +74,9 @@ namespace ArmaTakMap
             {
                 case "circle":
                 case "rectangle":
+                case "rbline":
+                case "rings":
+                case "bullseye":
                     Pts.Add(p);
                     if (Pts.Count == 2) Finish(); else Changed?.Invoke();
                     break;
@@ -129,6 +143,29 @@ namespace ArmaTakMap
                     ev.HasEllipse = true; ev.EllipseMajor = ev.EllipseMinor = r; ev.EllipseAngle = 360;
                     break;
                 }
+                case "rbline":
+                {
+                    if (Metres(c, pts[1]) < 0.5) return null;
+                    ev.Type = CotEvent.RbLineType; ev.Lat = c.Lat; ev.Lon = c.Lon; ev.FillArgb = null;
+                    ev.Points.Add(c); ev.Points.Add(pts[1]);
+                    break;
+                }
+                case "rings":
+                {
+                    double outer = Math.Max(1, GeoMath.Distance(c.Lat, c.Lon, pts[1].Lat, pts[1].Lon));
+                    int n = Math.Max(1, Math.Min(5, RingCount));
+                    ev.Type = CotEvent.RangeCircleType; ev.Lat = c.Lat; ev.Lon = c.Lon; ev.FillArgb = 0;
+                    ev.Rings = Enumerable.Range(1, n).Select(i => NiceStep(outer / n) * i).ToList();
+                    ev.HasEllipse = true; ev.EllipseMajor = ev.EllipseMinor = ev.Rings[n - 1]; ev.EllipseAngle = 360;
+                    break;
+                }
+                case "bullseye":
+                {
+                    double r = Math.Max(1, GeoMath.Distance(c.Lat, c.Lon, pts[1].Lat, pts[1].Lon));
+                    ev.Type = CotEvent.BullseyeType; ev.Lat = c.Lat; ev.Lon = c.Lon; ev.FillArgb = null;
+                    ev.Bullseye = new Bullseye { Distance = Math.Round(r), BearingRef = Bearings.UseMagnetic ? "M" : "T" };
+                    break;
+                }
                 case "ellipse":
                 {
                     double major = Math.Max(1, Metres(c, pts[1]));
@@ -158,6 +195,21 @@ namespace ArmaTakMap
                 }
             }
             return ev;
+        }
+
+        /// <summary>A ring spacing a person would pick: the distance rounded to a round figure
+        /// (146 m becomes 150 m), so the rings read as round numbers.</summary>
+        public static double NiceStep(double metres)
+        {
+            if (!(metres > 0)) return 1;
+            double pow = Math.Pow(10, Math.Floor(Math.Log10(metres)));
+            double best = pow, bestErr = double.MaxValue;
+            foreach (double k in new[] { 1, 1.5, 2, 2.5, 3, 4, 5, 6, 7.5, 8, 10 })
+            {
+                double err = Math.Abs(k * pow - metres);
+                if (err < bestErr) { bestErr = err; best = k * pow; }
+            }
+            return Math.Max(1, best);
         }
 
         static List<GeoPoint> Thin(List<GeoPoint> pts, int max)

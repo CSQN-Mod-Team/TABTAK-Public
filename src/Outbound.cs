@@ -69,6 +69,29 @@ namespace ArmaTakMap
                 "</detail></event>";
         }
 
+        /// <summary>The uid and callsign endings TAK gives a user's first digital pointer.</summary>
+        public const string PointerUidSuffix = ".SPI1", PointerNameSuffix = ".DP1";
+        /// <summary>How long a digital pointer lives without being sent again, and how often TABTAK sends it.</summary>
+        public const int PointerStaleSeconds = 20, PointerRepeatSeconds = 5;
+
+        /// <summary>
+        /// A digital pointer (v0.9.46): "look here" as TAK sends it, a sensor point of interest (b-m-p-s-p-i) tied to
+        /// its owner by a p-p link. It lives a few seconds, so it is sent again while it is up.
+        /// </summary>
+        public static string Pointer(string selfUid, string selfType, string callsign, double lat, double lon, double hae)
+        {
+            var now = DateTime.UtcNow;
+            string h = double.IsNaN(hae) ? "9999999.0" : hae.ToString("0.0", CultureInfo.InvariantCulture);
+            return "<?xml version=\"1.0\" encoding=\"UTF-8\"?>" +
+                $"<event version=\"2.0\" uid=\"{X(selfUid + PointerUidSuffix)}\" type=\"b-m-p-s-p-i\" time=\"{T(now)}\" start=\"{T(now)}\" stale=\"{T(now.AddSeconds(PointerStaleSeconds))}\" how=\"h-e\">" +
+                $"<point lat=\"{N(lat)}\" lon=\"{N(lon)}\" hae=\"{h}\" ce=\"9999999.0\" le=\"9999999.0\"/>" +
+                "<detail>" +
+                $"<contact callsign=\"{X(callsign + PointerNameSuffix)}\"/>" +
+                $"<link uid=\"{X(selfUid)}\" type=\"{X(string.IsNullOrEmpty(selfType) ? "a-f-G-U-C" : selfType)}\" relation=\"p-p\"/>" +
+                "<__tabtak/>" +
+                "</detail></event>";
+        }
+
         /// <summary>A marker, or a drawing (circle, ellipse, rectangle, polyline) in ATAK's form.</summary>
         public static string For(CotEvent e) => e.IsDrawing ? CotShapes.Shape(e) : e.NineLine != null ? NineLine.TargetCot(e) : e.Medevac != null ? Medevac.Cot(e) : Marker(e);
 
@@ -140,16 +163,42 @@ namespace ArmaTakMap
             int stroke = ev.StrokeArgb ?? unchecked((int)0xFFFF0000);
             int fill = ev.FillArgb ?? (stroke & 0x00FFFFFF);
             var sb = new StringBuilder();
+            string weight = (double.IsNaN(ev.StrokeWeight) ? 3.0 : ev.StrokeWeight).ToString("0.0#", CultureInfo.InvariantCulture);
+            bool line = ev.IsRbLine, bull = ev.Bullseye != null;
+            // A range and bearing line starts at its point; the others sit on theirs.
+            double lat = line ? ev.Points[0].Lat : ev.Lat, lon = line ? ev.Points[0].Lon : ev.Lon;
             sb.Append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>");
-            sb.Append($"<event version=\"2.0\" uid=\"{X(ev.Uid)}\" type=\"{X(ev.Type)}\" time=\"{T(now)}\" start=\"{T(now)}\" stale=\"{T(now + CotWriter.MarkLife)}\" how=\"h-e\">");
-            sb.Append($"<point lat=\"{N(ev.Lat)}\" lon=\"{N(ev.Lon)}\" hae=\"9999999.0\" ce=\"9999999.0\" le=\"9999999.0\"/>");
+            sb.Append($"<event version=\"2.0\" uid=\"{X(ev.Uid)}\" type=\"{X(ev.Type)}\" time=\"{T(now)}\" start=\"{T(now)}\" stale=\"{T(now + CotWriter.MarkLife)}\" how=\"{(bull ? "h-g-i-g-o" : "h-e")}\">");
+            sb.Append($"<point lat=\"{N(lat)}\" lon=\"{N(lon)}\" hae=\"9999999.0\" ce=\"9999999.0\" le=\"9999999.0\"/>");
             sb.Append("<detail>");
-            if (ev.HasEllipse)
+            if (line)
+            {
+                // TAK's pinned range and bearing line (v0.9.46): metres and degrees true from the point.
+                var a = ev.Points[0]; var z = ev.Points[1];
+                sb.Append($"<range value=\"{M(GeoMath.Distance(a.Lat, a.Lon, z.Lat, z.Lon))}\"/>");
+                sb.Append($"<bearing value=\"{GeoMath.Bearing(a.Lat, a.Lon, z.Lat, z.Lon).ToString("0.0#####", CultureInfo.InvariantCulture)}\"/>");
+                sb.Append("<inclination value=\"0.0\"/><rangeUnits value=\"1\"/><bearingUnits value=\"0\"/><northRef value=\"1\"/>");
+            }
+            else if (bull)
+            {
+                var be = ev.Bullseye;
+                sb.Append($"<bullseye mils=\"{(be.Mils ? "true" : "false")}\" distance=\"{M(be.Distance)}\" bearingRef=\"{X(be.BearingRef)}\" bullseyeUID=\"{X(ev.Uid)}\" distanceUnits=\"m\"");
+                sb.Append($" edgeToCenter=\"{(be.EdgeToCenter ? "true" : "false")}\" rangeRingVisible=\"false\" title=\"{X(string.IsNullOrEmpty(be.Title) ? ev.Callsign : be.Title)}\" hasRangeRings=\"false\"/>");
+            }
+            else if (ev.Rings != null && ev.Rings.Count > 0)
+            {
+                // A range circle: one <ellipse> per ring.
+                sb.Append("<shape>");
+                foreach (double r in ev.Rings) sb.Append($"<ellipse major=\"{M(r)}\" minor=\"{M(r)}\" angle=\"360\"/>");
+                sb.Append("</shape>");
+            }
+            else if (ev.HasEllipse)
                 sb.Append($"<shape><ellipse major=\"{M(ev.EllipseMajor)}\" minor=\"{M(ev.EllipseMinor)}\" angle=\"{M(ev.EllipseAngle)}\"/></shape>");
             else
                 foreach (var p in ev.Points) sb.Append($"<link point=\"{N(p.Lat)},{N(p.Lon)}\"/>");
-            sb.Append($"<strokeColor value=\"{stroke.ToString(CultureInfo.InvariantCulture)}\"/><strokeWeight value=\"3.0\"/>");
-            sb.Append($"<fillColor value=\"{fill.ToString(CultureInfo.InvariantCulture)}\"/>");
+            sb.Append($"<strokeColor value=\"{stroke.ToString(CultureInfo.InvariantCulture)}\"/><strokeWeight value=\"{weight}\"/>");
+            if (!line && !bull) sb.Append($"<fillColor value=\"{fill.ToString(CultureInfo.InvariantCulture)}\"/>");
+            if (line || bull) sb.Append($"<color argb=\"{stroke.ToString(CultureInfo.InvariantCulture)}\"/>");
             sb.Append($"<contact callsign=\"{X(ev.Callsign)}\"/>");
             sb.Append($"<remarks>{X(ev.Remarks)}</remarks><archive/><labels_on value=\"true\"/><__tabtak/>");
             sb.Append("</detail></event>");

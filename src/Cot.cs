@@ -34,6 +34,25 @@ namespace ArmaTakMap
         public double EllipseMajor, EllipseMinor, EllipseAngle;
         public bool HasEllipse;
         public int? StrokeArgb, FillArgb;
+        /// <summary>&lt;strokeWeight value&gt; (v0.9.46): ATAK's line weight, 3 being its usual line. NaN when not given.</summary>
+        public double StrokeWeight = double.NaN;
+        /// <summary>The radii, in metres, of a range circle's rings (u-r-b-c-c, or any circle sent with several
+        /// &lt;ellipse&gt;s), smallest first. Null for everything else.</summary>
+        public List<double> Rings;
+        /// <summary>A bullseye (u-r-b-bullseye): a circle of bearings around its point. Null for everything else.</summary>
+        public Bullseye Bullseye;
+        /// <summary>The strokes of a telestration (u-d-f-m): several freehand lines sent as one item. Null otherwise.</summary>
+        public List<List<GeoPoint>> Strokes;
+        /// <summary>An outline that rides on a marker (&lt;shape&gt;&lt;polyline&gt;), drawn under it. Null when none.</summary>
+        public List<GeoPoint> Outline;
+        public bool OutlineClosed;
+        public int? OutlineArgb, OutlineFillArgb;
+        /// <summary>A pinned range and bearing line (u-rb-a): Points holds its start and its end.</summary>
+        public bool IsRbLine => Type == RbLineType && Points.Count == 2;
+        public bool IsRangeCircle => Type == RangeCircleType && Rings != null;
+        public const string RbLineType = "u-rb-a", RangeCircleType = "u-r-b-c-c", BullseyeType = "u-r-b-bullseye", TelestrationType = "u-d-f-m";
+        /// <summary>Range and bearing objects (line, rings, bullseye): measuring aids, not drawings to fill.</summary>
+        public bool IsMeasure => IsRbLine || IsRangeCircle || Bullseye != null;
         public string DeleteTarget;
         public bool FromNmea;
         /// <summary>Sent by ArmaTAK (&lt;takv platform="ARMATAK"/&gt;): its course is the unit's facing, valid when standing still.</summary>
@@ -86,7 +105,7 @@ namespace ArmaTakMap
         public bool IsChat => Type.StartsWith("b-t-f", StringComparison.Ordinal);
 
         public bool IsDelete => Type == "t-x-d-d" || DeleteTarget != null;
-        public bool IsDrawing => Type.StartsWith("u-d-", StringComparison.Ordinal) || Type == "b-m-r" || HasEllipse || Points.Count > 1;
+        public bool IsDrawing => Type.StartsWith("u-d-", StringComparison.Ordinal) || Type == "b-m-r" || HasEllipse || Points.Count > 1 || Bullseye != null;
         /// <summary>The event had a &lt;track&gt; (course/speed): sent by something that moves.</summary>
         public bool HasTrack;
 
@@ -104,6 +123,34 @@ namespace ArmaTakMap
         public char Affiliation => Type.Length >= 3 && Type[0] == 'a' && Type[1] == '-' ? Type[2] : '\0';
 
         public string DisplayName => Medevac != null && !string.IsNullOrEmpty(Medevac.Title) ? Medevac.Title : !string.IsNullOrEmpty(Callsign) ? Callsign : Uid;
+    }
+
+    /// <summary>A bullseye (TAK's u-r-b-bullseye): a circle around a point, marked with bearings from it.</summary>
+    public class Bullseye
+    {
+        /// <summary>The circle's radius in metres.</summary>
+        public double Distance = 1000;
+        /// <summary>What the bearings are from: "M" magnetic, "T" true or "G" grid north.</summary>
+        public string BearingRef = "M";
+        public bool Mils;
+        /// <summary>Bearings read from the edge towards the centre instead of outwards from it.</summary>
+        public bool EdgeToCenter;
+        public string Title = "";
+
+        public static Bullseye FromDetail(XElement det)
+        {
+            var b = det?.Element("bullseye");
+            if (b == null) return null;
+            var o = new Bullseye();
+            if (double.TryParse(((string)b.Attribute("distance") ?? "").Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out double d) && d > 0 && d < 2e7) o.Distance = d;
+            string r = ((string)b.Attribute("bearingRef") ?? "").Trim().ToUpperInvariant();
+            if (r == "M" || r == "T" || r == "G") o.BearingRef = r;
+            o.Mils = string.Equals(((string)b.Attribute("mils") ?? "").Trim(), "true", StringComparison.OrdinalIgnoreCase);
+            o.EdgeToCenter = string.Equals(((string)b.Attribute("edgeToCenter") ?? "").Trim(), "true", StringComparison.OrdinalIgnoreCase);
+            string t = ((string)b.Attribute("title") ?? "").Trim();
+            o.Title = t.Length > 80 ? t.Substring(0, 80) : t;
+            return o;
+        }
     }
 
     public static class CotParser
@@ -223,6 +270,8 @@ namespace ArmaTakMap
                 if (col != null && int.TryParse((string)col.Attribute("argb"), NumberStyles.Integer, CultureInfo.InvariantCulture, out int ca)) ev.StrokeArgb = ca;
                 var sc = det.Element("strokeColor");
                 if (sc != null && int.TryParse((string)sc.Attribute("value"), NumberStyles.Integer, CultureInfo.InvariantCulture, out int s)) ev.StrokeArgb = s;
+                var sw = det.Element("strokeWeight");
+                if (sw != null) { double w = D(sw, "value"); if (w > 0 && w < 1000) ev.StrokeWeight = w; }
                 var ss = det.Element("strokeStyle");
                 if (ss != null) ev.Dashed = string.Equals(((string)ss.Attribute("value") ?? "").Trim(), "dashed", StringComparison.OrdinalIgnoreCase);
                 var ms = det.Element("__milsym") ?? det.Element("__milicon");
@@ -284,7 +333,12 @@ namespace ArmaTakMap
                     ev.EllipseAngle = D(ell, "angle");
                     if (double.IsNaN(ev.EllipseAngle)) ev.EllipseAngle = 0;
                     ev.HasEllipse = ev.EllipseMajor > 0 && ev.EllipseMinor > 0 && ev.EllipseMajor < 2e7 && ev.EllipseMinor < 2e7;
+                    ReadRings(ev, det.Element("shape"));
                 }
+                ReadOutline(ev, det.Element("shape")?.Element("polyline"));
+                if (ev.Type == CotEvent.TelestrationType) ReadStrokes(ev, det);
+                if (ev.Type == CotEvent.RbLineType) ReadRbLine(ev, det);
+                if (ev.Type == CotEvent.BullseyeType) ev.Bullseye = Bullseye.FromDetail(det);
             }
             if (ev.Type == "u-d-r") ev.Closed = true;
             else if (ev.Points.Count > 2)
@@ -294,6 +348,113 @@ namespace ArmaTakMap
             }
             if (string.IsNullOrEmpty(ev.Uid)) return null;
             return ev;
+        }
+
+        /// <summary>Most rings kept for one range circle, and most strokes for one telestration.</summary>
+        public const int MaxRings = 20, MaxStrokes = 200;
+
+        /// <summary>A range circle's rings: one &lt;ellipse&gt; each. Kept for u-r-b-c-c, and for any circle sent with more than one.</summary>
+        static void ReadRings(CotEvent ev, XElement shape)
+        {
+            if (!ev.HasEllipse || shape == null) return;
+            var radii = new List<double>();
+            foreach (var el in shape.Elements("ellipse"))
+            {
+                if (radii.Count >= MaxRings) break;
+                double major = D(el, "major"), minor = D(el, "minor");
+                if (!(major > 0 && major < 2e7)) continue;
+                if (!double.IsNaN(minor) && Math.Abs(minor - major) > Math.Max(0.5, major * 0.001)) continue;   // a ring is a circle
+                radii.Add(major);
+            }
+            if (radii.Count == 0 || (radii.Count == 1 && ev.Type != CotEvent.RangeCircleType)) return;
+            radii.Sort();
+            ev.Rings = radii;
+            // The outer ring is the shape itself (what a tap, the fill and "show all" go by).
+            ev.EllipseMajor = ev.EllipseMinor = radii[radii.Count - 1];
+        }
+
+        /// <summary>An outline riding on a marker: &lt;polyline closed color fillColor&gt; with a &lt;vertex lat lon/&gt; per corner.</summary>
+        static void ReadOutline(CotEvent ev, XElement poly)
+        {
+            if (poly == null) return;
+            var pts = new List<GeoPoint>();
+            foreach (var v in poly.Elements("vertex"))
+            {
+                if (pts.Count >= MaxPoints) break;
+                double la = D(v, "lat"), lo = D(v, "lon");
+                if (OnEarth(la, lo)) pts.Add(new GeoPoint(la, lo));
+            }
+            if (pts.Count < 2) return;
+            ev.Outline = pts;
+            ev.OutlineClosed = string.Equals(((string)poly.Attribute("closed") ?? "").Trim(), "true", StringComparison.OrdinalIgnoreCase);
+            ev.OutlineArgb = Colour((string)poly.Attribute("color"));
+            ev.OutlineFillArgb = Colour((string)poly.Attribute("fillColor"));
+        }
+
+        /// <summary>A colour as TAK writes it in a shape: a signed ARGB number, #AARRGGBB or #RRGGBB. Null when it is none of those.</summary>
+        public static int? Colour(string s)
+        {
+            s = (s ?? "").Trim();
+            if (s.Length == 0) return null;
+            if (s[0] == '#')
+            {
+                string hex = s.Substring(1);
+                if ((hex.Length == 6 || hex.Length == 8) && uint.TryParse(hex, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out uint u))
+                    return unchecked((int)(hex.Length == 6 ? u | 0xFF000000u : u));
+                return null;
+            }
+            return int.TryParse(s, NumberStyles.Integer, CultureInfo.InvariantCulture, out int n) ? n : (int?)null;
+        }
+
+        /// <summary>
+        /// A telestration: each &lt;link line="..."&gt; holds one stroke as a freehand drawing's own event, escaped, with
+        /// a &lt;link point&gt; per vertex. The outer event's point is 0,0, so the item sits at its first vertex.
+        /// </summary>
+        static void ReadStrokes(CotEvent ev, XElement det)
+        {
+            var strokes = new List<List<GeoPoint>>();
+            int total = 0;
+            foreach (var link in det.Elements("link"))
+            {
+                string line = (string)link.Attribute("line");
+                if (line == null || line.Length > 400000 || strokes.Count >= MaxStrokes || total >= MaxPoints) continue;
+                try
+                {
+                    XElement inner;
+                    using (var sr = new StringReader(XmlDecl.Replace(line, "")))
+                    using (var xr = XmlReader.Create(sr, ReaderSettings)) { xr.MoveToContent(); inner = (XElement)XNode.ReadFrom(xr); }
+                    var pts = new List<GeoPoint>();
+                    foreach (var pl in inner.Descendants("link"))
+                    {
+                        if (total + pts.Count >= MaxPoints) break;
+                        var parts = ((string)pl.Attribute("point") ?? "").Split(',');
+                        if (parts.Length >= 2 && TryD(parts[0], out double la) && TryD(parts[1], out double lo) && OnEarth(la, lo) && !(la == 0 && lo == 0))
+                            pts.Add(new GeoPoint(la, lo));
+                    }
+                    if (pts.Count >= 2) { strokes.Add(pts); total += pts.Count; }
+                }
+                catch (Exception ex) when (ex is XmlException || ex is InvalidCastException || ex is InvalidOperationException) { /* one bad stroke: keep the rest */ }
+            }
+            if (strokes.Count == 0) return;
+            ev.Strokes = strokes;
+            ev.Points.Clear();
+            ev.Points.AddRange(strokes[0]);
+            if (ev.Lat == 0 && ev.Lon == 0) { ev.Lat = strokes[0][0].Lat; ev.Lon = strokes[0][0].Lon; }
+        }
+
+        /// <summary>A pinned range and bearing line: the point is its start, &lt;range value&gt; metres and &lt;bearing value&gt;
+        /// degrees true give its end.</summary>
+        static void ReadRbLine(CotEvent ev, XElement det)
+        {
+            var re = det.Element("range"); var be = det.Element("bearing");
+            if (re == null || be == null || ev.Points.Count > 0) return;
+            double range = D(re, "value"), bearing = D(be, "value");
+            if (!(range > 0 && range < 2.1e7) || double.IsNaN(bearing) || double.IsInfinity(bearing)) return;
+            if (ev.Lat == 0 && ev.Lon == 0) return;
+            GeoMath.Destination(ev.Lat, ev.Lon, bearing, range, out double la, out double lo);
+            if (!OnEarth(la, lo)) return;
+            ev.Points.Add(new GeoPoint(ev.Lat, ev.Lon));
+            ev.Points.Add(new GeoPoint(la, lo));
         }
 
         static double D(XElement e, string attr)

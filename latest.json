@@ -1,8 +1,8 @@
 {
-  "version": "0.9.45",
+  "version": "0.9.46",
   "url": "https://github.com/Roborob1234/TABTAK-Public/releases",
-  "notes": "TABTAK can now update itself. Put this version in by hand one last time: close TABTAK and copy the files from the zip over the old ones. After that, newer versions install with Update now on this page. Settings, markers, maps and plugins stay as they are.",
-  "download": "https://github.com/Roborob1234/TABTAK-Public/releases/download/v0.9.45/TABTAK-0.9.45-public.zip",
-  "size": 9568811,
-  "sha256": "b92319e233d330a3327e91ce8959ec7a4ea09b1db2e92b0b97a3e9de660144a2"
+  "notes": "Navigate to: a line, bearing, range and time to any contact, marker or point, with an arrow at the map's edge. Measure: pin a range and bearing line, range rings or a bullseye and share it, as ATAK and WinTAK do. Digital pointer: show everyone a spot. Lines keep their weight, and TAK sketches and marker outlines now show.",
+  "download": "https://github.com/Roborob1234/TABTAK-Public/releases/download/v0.9.46/TABTAK-0.9.46-public.zip",
+  "size": 9995045,
+  "sha256": "862fd5ce05b97a0b9b4c19c2a157d06a602a56dd5e7a32fcb54c8007332b47f1"
 }

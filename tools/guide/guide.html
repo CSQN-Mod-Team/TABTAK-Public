@@ -76,6 +76,9 @@ code { font: 9.5pt "DejaVu Sans Mono", monospace; background: #f1f1f1; padding: 
 <!--chat:start--><tr><td class="b">Chat</td><td>Opens chat. A red number on the icon counts unread messages.</td></tr><!--chat:end-->
 <tr><td class="b">Drop marker</td><td>Next tap on the map places a marker, which also appears on the Arma map.</td></tr>
 <tr><td class="b">Shapes</td><td>Draws a circle, rectangle, ellipse, polyline or free drawing with taps, and sends it to the Arma map. Starts with the last shape you drew. See <i>Shapes</i>.</td></tr>
+<tr><td class="b">Measure</td><td>Pins a range and bearing line, range rings or a bullseye to the map and sends it to everyone, as ATAK and WinTAK do. See <i>Measure</i>.</td></tr>
+<tr><td class="b">Navigate to</td><td>Leads you to a contact, a marker or a point: a dashed line, bearing, range and time, and an arrow at the edge of the map while it is out of view. See <i>Navigate to</i>.</td></tr>
+<tr><td class="b">Digital pointer</td><td>"Look here": the next tap puts a pointer on everyone's map. Tap the tool again to take it down. See <i>Digital pointer</i>.</td></tr>
 <tr><td class="b">9-line</td><td>Builds a CAS 9-line on the map and sends it the way TAK does, so ArmaTAK fills your BCE 9-line page and TAK users can open it. See <i>CAS 9-line</i>.</td></tr>
 <tr><td class="b">Range &amp; bearing</td><td>While on, draws a thin amber line from your own position to the cursor (or the tablet pointer), with bearing and range, e.g. "R&amp;B 090°T  1.00 km" (degrees true, or magnetic like "085°M" when Settings &gt; Bearings is set to magnetic), shown bottom left above the grid readout (or beside the cursor: Settings &gt; Range &amp; bearing readout). On or off is remembered between sessions.</td></tr>
 <tr><td class="b">MGRS grid</td><td>Turns MGRS grid lines on or off: every 100 km, 10 km, 1 km or 100 m as you zoom, labelled at the edges. See <i>MGRS grid and Go to</i>. On or off is remembered.</td></tr>
@@ -239,7 +242,39 @@ code { font: 9.5pt "DejaVu Sans Mono", monospace; background: #f1f1f1; padding: 
 </table></div></div>
 <div class="two">
 <div class="fig"><img src="{{SHOTS}}/shape-details-crop.png"></div>
-<div><p>A finished shape goes to ArmaTAK, which draws it on the Arma map (circles and ellipses as ellipse markers, the rest as lines, in the nearest Arma colour), and its page opens: <b>Move…</b> and <b>Publish</b> at the top, then name, colour and <b>Delete from all maps</b>. Shapes are sent in ATAK's own form (circle u-d-c-c, ellipse u-d-c-e, rectangle u-d-r, lines and free drawings u-d-f) and are kept with your markers between sessions.</p></div></div>
+<div><p>A finished shape goes to ArmaTAK, which draws it on the Arma map (circles and ellipses as ellipse markers, the rest as lines, in the nearest Arma colour), and its page opens: <b>Move…</b> and <b>Publish</b> at the top, then name, colour and <b>Delete from all maps</b>. Shapes are sent in ATAK's own form (circle u-d-c-c, ellipse u-d-c-e, rectangle u-d-r, lines and free drawings u-d-f) and are kept with your markers between sessions.</p>
+<p>A line is drawn as thick as its sender set it (TAK's line weight), and a shape you receive and send on keeps its weight. Sketches drawn on a TAK map with the telestration tool show too, as do the outlines some TAK markers carry.</p></div></div>
+
+<h2 class="page">Measure</h2>
+<div class="two">
+<div class="fig"><img src="{{SHOTS}}/measure-crop.png"></div>
+<div><p><b>Measure</b> (≡ menu) pins a measurement to the map. Unlike <b>Range &amp; bearing</b>, which follows the pointer and is yours alone, these stay where you put them and go to everyone, in the form ATAK and WinTAK use, so they show on their maps and theirs show on yours. Each takes two taps: where it starts, then how far it reaches.</p>
+<table>
+<tr><td class="b">R&amp;B line</td><td>An arrow from the first tap to the second, labelled with its bearing and length, e.g. "090°T  400 m". The label shows even with Labels off.</td></tr>
+<tr><td class="b">Range rings</td><td>Rings around the first tap, out to about the second, each labelled with its distance. The steps are rounded to even figures (150 m, 300 m, 450 m). <b>Rings: 3</b> changes how many (1 to 5).</td></tr>
+<tr><td class="b">Bullseye</td><td>A ring marked with bearings every 30° around a centre you name, for calls like "ROCK 240 for 3". Its bearings are true or magnetic as set under Settings &gt; Bearings when you make it.</td></tr>
+<tr><td class="b">Start at my position</td><td>Makes the first tap for you, so one tap pins a line, rings or a bullseye from where you are.</td></tr>
+<tr><td class="b">Undo first tap</td><td>Takes the first tap back. <b>Stop</b> (or tapping Measure again) ends measuring.</td></tr>
+</table>
+<p>A finished one opens on its own page like a shape: rename it, recolour it, <b>Move…</b> it or <b>Delete from all maps</b>. A line keeps its length and bearing when moved. They are kept with your markers between sessions and are shown or hidden with drawings in the Layer filter.</p></div></div>
+
+<h2>Navigate to</h2>
+<div class="fig"><img src="{{SHOTS}}/navigate.png"></div>
+<div class="two">
+<div class="fig"><img src="{{SHOTS}}/navigate-details-crop.png"></div>
+<div><p><b>Navigate to</b> leads you to something. Start it in any of these ways:</p>
+<ul>
+<li>Tap a contact, marker, shape or alert and press <b>Navigate to</b> on its page.</li>
+<li>Hold a finger on it (right-click with a mouse) and pick <b>Navigate to</b>. Holding on an empty spot offers <b>Navigate to here</b>.</li>
+<li>≡ menu &gt; <b>Navigate to</b> &gt; <b>Pick a point on the map…</b>, or <b>The Go to mark</b> after a Go to.</li>
+<li><b>Navigate to</b> on an emergency alert in the alert list.</li>
+</ul>
+<p>A dashed cyan line runs from you to the target, which gets a cyan ring. A pill at the bottom of the map reads its name, bearing and range from you, and the time to get there at the speed you are closing on it (no time while you stand still or head away). Tap the pill to centre on the target, or its <b>✕</b> to stop. While the target is off the map, an arrow at the edge points the way with the same reading.</p>
+<p>A contact is followed as it moves; if it drops off the map the last place it was seen is kept and marked "(last seen)". A range and bearing line leads to its far end. Up to 4 targets at once. Navigation is on your map only: nothing is sent, and it ends when TABTAK closes.</p></div></div>
+
+<h2>Digital pointer</h2>
+<div class="fig"><img src="{{SHOTS}}/digital-pointer-crop.png"></div>
+<p>The <b>Digital pointer</b> (≡ menu; pin it to the top bar with <b>Edit top bar…</b>) says "look here" to everyone. Tap it, then tap the map: a pointer appears there on every map, named after you (for example "Alpha 1-1.DP1"), with a line back to your position. To move it, or to point without opening the menu, hold a finger on the map (right-click with a mouse) and pick <b>Point here</b>. Tap the tool again to take it down everywhere. The tool stays green while your pointer is up, and a pointer nobody takes down goes by itself after 10 minutes. It is sent as TAK's sensor point of interest, so ATAK and WinTAK draw it too, and other people's pointers show on your map the same way (see <i>SPIs</i>).</p>
 
 <h2>SPIs (laser spots)</h2>
 <div class="two">

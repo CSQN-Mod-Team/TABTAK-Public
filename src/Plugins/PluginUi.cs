@@ -48,7 +48,7 @@ namespace ArmaTakMap
             _map.HiddenElsewhere = () => _plugins == null || LayerFilter.Hidden.Count == 0 ? 0
                 : _plugins.Plugins.Where(p => p.Connected).Sum(p => p.Layers.Values.Where(l => l.Visible && LayerFilter.IsHidden(PluginLayerKey(p.Manifest.Id, l.Id))).Sum(l => l.Items.Count));
             _map.PluginTap = PluginTapAt;
-            _map.MapContextItems = PluginMapContextItems;
+            // (v0.9.46: the empty-map menu is put together by InitNavigate, plugins' entries after TABTAK's own.)
             _store.Chat.Received += m =>
             {
                 if (m.Outgoing) return;

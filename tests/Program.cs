@@ -591,6 +591,70 @@ static class T
         File.WriteAllText(bset, "BugReportRepo=https://evil/x\n"); Check(Settings.LoadFrom(bset).BugReportRepo == "Roborob1234/TABTAK-Public", "bug report: bad BugReportRepo= ignored");
         File.Delete(bset);
 
+        // --- v0.9.46: range and bearing objects, line weight, telestration, marker outlines, digital pointer ---
+        GeoMath.Destination(32.45, 36.6, 73, 1850, out double dla, out double dlo);
+        Check(Near(GeoMath.Distance(32.45, 36.6, dla, dlo), 1850, 0.01) && Near(GeoMath.Bearing(32.45, 36.6, dla, dlo), 73, 0.001), "Destination: 1850 m at 073 reads back as that range and bearing");
+        string Wrap(string uid, string type, string lat, string lon, string detail) =>
+            $"<event version=\"2.0\" uid=\"{uid}\" type=\"{type}\" how=\"h-e\" time=\"2026-02-01T10:00:00Z\" start=\"2026-02-01T10:00:00Z\" stale=\"2027-02-01T10:00:00Z\"><point lat=\"{lat}\" lon=\"{lon}\" hae=\"9999999.0\" ce=\"9999999.0\" le=\"9999999.0\"/><detail>{detail}</detail></event>";
+        var rbl = CotParser.Parse(Wrap("rb-1", "u-rb-a", "32.4500", "36.6000", "<range value=\"1200.5\"/><bearing value=\"135\"/><strokeColor value=\"-256\"/><strokeWeight value=\"4.0\"/><contact callsign=\"Leg 1\"/>"))[0];
+        Check(rbl.IsRbLine && rbl.IsDrawing && rbl.IsMeasure && !rbl.IsLive && rbl.StrokeWeight == 4 && Near(GeoMath.Distance(32.45, 36.6, rbl.Points[1].Lat, rbl.Points[1].Lon), 1200.5, 0.05)
+              && Near(GeoMath.Bearing(32.45, 36.6, rbl.Points[1].Lat, rbl.Points[1].Lon), 135, 0.01), "R&B line: range and bearing become its end point");
+        string rblOut = CotWriter.For(rbl); var rbl2 = CotParser.Parse(rblOut)[0];
+        Check(rblOut.Contains("type=\"u-rb-a\"") && rblOut.Contains("<range value=\"1200.5\"/>") && rblOut.Contains("<strokeWeight value=\"4.0\"/>") && !rblOut.Contains("<link point") && !rblOut.Contains("fillColor")
+              && rbl2.IsRbLine && GeoMath.Distance(rbl.Points[1].Lat, rbl.Points[1].Lon, rbl2.Points[1].Lat, rbl2.Points[1].Lon) < 0.05 && rbl2.Callsign == "Leg 1" && rbl2.StrokeArgb == -256, "R&B line: written as range and bearing, and reads back the same");
+        foreach (string badRb in new[] { "<range value=\"0\"/><bearing value=\"10\"/>", "<range value=\"NaN\"/><bearing value=\"10\"/>", "<range value=\"500\"/>", "<range value=\"1e30\"/><bearing value=\"10\"/>", "<range value=\"500\"/><bearing value=\"Infinity\"/>" })
+        {
+            var b = CotParser.Parse(Wrap("rb-bad", "u-rb-a", "32.45", "36.6", badRb));
+            Check(b.Count == 1 && !b[0].IsRbLine && !b[0].IsDrawing, "R&B line: a bad range or bearing leaves a plain point: " + badRb);
+        }
+
+        var rc = CotParser.Parse(Wrap("rc-1", "u-r-b-c-c", "32.45", "36.6", "<shape><ellipse major=\"750\" minor=\"750\" angle=\"360\"/><ellipse major=\"250\" minor=\"250\" angle=\"360\"/><ellipse major=\"500\" minor=\"500\" angle=\"360\"/><link type=\"b-x-KmlStyle\" relation=\"p-c\"/></shape><strokeColor value=\"-1\"/><fillColor value=\"0\"/>"))[0];
+        Check(rc.IsRangeCircle && rc.IsMeasure && rc.HasEllipse && rc.EllipseMajor == 750 && rc.Rings.SequenceEqual(new[] { 250.0, 500.0, 750.0 }), "range rings: one ring per <ellipse>, smallest first; the outer one is the shape");
+        string rcOut = CotWriter.For(rc); var rc2 = CotParser.Parse(rcOut)[0];
+        Check(System.Text.RegularExpressions.Regex.Matches(rcOut, "<ellipse ").Count == 3 && rc2.IsRangeCircle && rc2.Rings.SequenceEqual(rc.Rings) && rc2.FillArgb == 0, "range rings: written with every ring, and read back the same");
+        var one = CotParser.Parse(Wrap("rc-2", "u-r-b-c-c", "32.45", "36.6", "<shape><ellipse major=\"400\" minor=\"400\" angle=\"360\"/></shape>"))[0];
+        var plainC = CotParser.Parse(Wrap("c-1", "u-d-c-c", "32.45", "36.6", "<shape><ellipse major=\"400\" minor=\"400\" angle=\"360\"/></shape>"))[0];
+        var plainRings = CotParser.Parse(Wrap("c-2", "u-d-c-c", "32.45", "36.6", "<shape><ellipse major=\"100\" minor=\"100\" angle=\"360\"/><ellipse major=\"200\" minor=\"200\" angle=\"360\"/></shape>"))[0];
+        Check(one.IsRangeCircle && one.Rings.Count == 1 && plainC.Rings == null && !plainC.IsMeasure && plainRings.Rings != null && plainRings.Rings.Count == 2 && !plainRings.IsMeasure && plainRings.EllipseMajor == 200,
+            "range rings: one ring is still a range circle; a drawn circle stays a drawing, with its inner rings when it has them");
+        var manyRings = CotParser.Parse(Wrap("rc-3", "u-r-b-c-c", "32.45", "36.6", "<shape>" + string.Concat(Enumerable.Range(1, 60).Select(i => $"<ellipse major=\"{i * 10}\" minor=\"{i * 10}\" angle=\"360\"/>")) + "</shape>"))[0];
+        Check(manyRings.Rings.Count == CotParser.MaxRings, "range rings: at most " + CotParser.MaxRings + " are kept");
+
+        var bz = CotParser.Parse(Wrap("be-1", "u-r-b-bullseye", "32.45", "36.6", "<bullseye mils=\"true\" distance=\"1500\" bearingRef=\"M\" bullseyeUID=\"be-1\" distanceUnits=\"m\" edgeToCenter=\"true\" rangeRingVisible=\"false\" title=\"ROCK\" hasRangeRings=\"false\"/><contact callsign=\"ROCK\"/>"))[0];
+        Check(bz.Bullseye != null && bz.IsMeasure && bz.IsDrawing && !bz.IsLive && bz.Bullseye.Distance == 1500 && bz.Bullseye.BearingRef == "M" && bz.Bullseye.Mils && bz.Bullseye.EdgeToCenter && bz.Bullseye.Title == "ROCK", "bullseye: radius, north reference, mils and direction are read");
+        var bz2 = CotParser.Parse(CotWriter.For(bz))[0];
+        Check(bz2.Bullseye != null && bz2.Bullseye.Distance == 1500 && bz2.Bullseye.BearingRef == "M" && bz2.Bullseye.Mils && bz2.Bullseye.EdgeToCenter && bz2.Bullseye.Title == "ROCK" && bz2.Callsign == "ROCK" && bz2.Type == "u-r-b-bullseye", "bullseye: written and read back the same");
+        var bzBad = CotParser.Parse(Wrap("be-2", "u-r-b-bullseye", "32.45", "36.6", "<bullseye distance=\"-5\" bearingRef=\"X\" title=\"" + new string('A', 300) + "\"/>"))[0];
+        Check(bzBad.Bullseye != null && bzBad.Bullseye.Distance == 1000 && bzBad.Bullseye.BearingRef == "M" && bzBad.Bullseye.Title.Length == 80, "bullseye: bad values fall back, a long title is cut");
+        Check(CotParser.Parse(Wrap("be-3", "u-r-b-bullseye", "32.45", "36.6", ""))[0].Bullseye == null, "bullseye: without its <bullseye> it is a plain point");
+
+
+        var sw = CotParser.Parse(Wrap("sw-1", "u-d-f", "32.45", "36.6", "<link point=\"32.45,36.6\"/><link point=\"32.46,36.6\"/><strokeWeight value=\"6.5\"/>"))[0];
+        Check(sw.StrokeWeight == 6.5 && CotWriter.For(sw).Contains("<strokeWeight value=\"6.5\"/>") && CotParser.Parse(CotWriter.For(sw))[0].StrokeWeight == 6.5, "line weight: read, and written back as it was");
+        var sw0 = CotParser.Parse(Wrap("sw-2", "u-d-f", "32.45", "36.6", "<link point=\"32.45,36.6\"/><link point=\"32.46,36.6\"/><strokeWeight value=\"-2\"/>"))[0];
+        Check(double.IsNaN(sw0.StrokeWeight) && CotWriter.For(sw0).Contains("<strokeWeight value=\"3.0\"/>"),
+            "line weight: a bad weight is ignored (3 is written)");
+
+        string Seg(string a, string b) => System.Security.SecurityElement.Escape($"<event version='2.0' uid='p' type='u-d-f' how='h-e'><point lat='0' lon='0' hae='0' ce='0' le='0'/><detail><link point='{a}'/><link point='{b}'/></detail></event>");
+        var tl = CotParser.Parse(Wrap("tl-1", "u-d-f-m", "0.0", "0.0", $"<link line=\"{Seg("32.4501,36.6001", "32.4502,36.6002")}\"/><link line=\"{Seg("32.4511,36.6011", "32.4512,36.6012")}\"/><link line=\"not xml at all\"/><link line=\"{Seg("32.45,36.6", "95,400")}\"/><strokeColor value=\"-65536\"/>"))[0];
+        Check(tl.Strokes != null && tl.Strokes.Count == 2 && Near(tl.Lat, 32.4501, 1e-9) && Near(tl.Lon, 36.6001, 1e-9) && tl.IsDrawing && Near(tl.Strokes[1][1].Lat, 32.4512, 1e-9),
+            "telestration: each stroke is read, a broken one is skipped, and the item sits at its first point (not 0,0)");
+        var tlBig = CotParser.Parse(Wrap("tl-2", "u-d-f-m", "0", "0", string.Concat(Enumerable.Range(0, 400).Select(i => $"<link line=\"{Seg("32.45,36.6", "32.46,36.61")}\"/>"))))[0];
+        Check(tlBig.Strokes.Count == CotParser.MaxStrokes, "telestration: at most " + CotParser.MaxStrokes + " strokes are kept");
+        Check(CotParser.Parse(Wrap("tl-3", "u-d-f-m", "0", "0", "<link line=\"&lt;!DOCTYPE x [&lt;!ENTITY a 'b'&gt;]&gt;&lt;event/&gt;\"/>"))[0].Strokes == null, "telestration: a stroke with a DTD is refused");
+
+        var ol = CotParser.Parse(Wrap("ol-1", "b-m-p-s-m", "32.45", "36.6", "<shape><polyline closed=\"true\" color=\"#80FF0000\" fillColor=\"#00FF00\"><vertex lat=\"32.45\" lon=\"36.6\"/><vertex lat=\"32.46\" lon=\"36.6\"/><vertex lat=\"32.46\" lon=\"36.61\"/><vertex lat=\"200\" lon=\"36.61\"/></polyline></shape><contact callsign=\"Yard\"/>"))[0];
+        Check(ol.Outline != null && ol.Outline.Count == 3 && ol.OutlineClosed && ol.OutlineArgb == unchecked((int)0x80FF0000) && ol.OutlineFillArgb == unchecked((int)0xFF00FF00) && !ol.IsDrawing && ol.Points.Count == 0,
+            "marker outline: its corners and colours are read, a corner off the Earth is dropped, and it stays a marker");
+        Check(CotParser.Colour("-65536") == -65536 && CotParser.Colour("#FFFFFF") == -1 && CotParser.Colour("#12") == null && CotParser.Colour("red") == null && CotParser.Colour("") == null, "marker outline: colours as a number, #RRGGBB or #AARRGGBB");
+
+        string dpXml = CotWriter.Pointer("ME-1", "a-f-G-U-C-I", "Alpha 1", 32.45, 36.6, 812.3);
+        var dpe = CotParser.Parse(dpXml)[0];
+        Check(dpe.Uid == "ME-1.SPI1" && dpe.Type == "b-m-p-s-p-i" && dpe.IsSpi && dpe.IsLive && dpe.ParentUid == "ME-1" && dpe.Callsign == "Alpha 1.DP1" && Near(dpe.Hae, 812.3, 0.01)
+              && Near((dpe.Stale - dpe.Time).TotalSeconds, 20, 0.01) && dpXml.Contains("type=\"a-f-G-U-C-I\" relation=\"p-p\""), "digital pointer: a sensor point of interest tied to its owner, alive for 20 s");
+        Check(CotWriter.Pointer("ME-1", null, "A<B", 1, 2, double.NaN).Contains("hae=\"9999999.0\"") && CotParser.Parse(CotWriter.Pointer("ME-1", null, "A<B\"", 1, 2, double.NaN))[0].Callsign == "A<B\".DP1", "digital pointer: no height when unknown, and the name is escaped");
+
+
         Console.WriteLine($"{passes} passed, {fails} failed");
         return fails == 0 ? 0 : 1;
     }

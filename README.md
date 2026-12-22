@@ -1,4 +1,4 @@
-# TABTAK (v0.9.45)
+# TABTAK (v0.9.46)
 
 A small Windows Cursor-on-Target (CoT) map client for Arma 3. It listens for the CoT that the
 **ArmaTAK** mod sends and draws it on a map, and it runs as an app inside **Rabbit Field Tablet**.
@@ -79,11 +79,17 @@ markers and drawings near 39.85 N 25.20 E.
 | Team members `a-f-G-U-C-I`, vehicles, aircraft, UAVs | 2525-style frames (friendly/hostile/neutral/unknown) with infantry, armour, APC, helicopter, fixed-wing, UAV glyphs, heading and callsign |
 | Map markers `b-m-p-s-m`, `a-h-G`, `a-f-G` | Spot markers and contacts |
 | Ellipses `u-d-c-e`, rectangles `u-d-r`, lines `u-d-f`, routes `b-m-r` | Shapes in the sender's colours |
+| Range and bearing line `u-rb-a`, range rings `u-r-b-c-c`, bullseye `u-r-b-bullseye` | The pinned measurements ATAK and WinTAK make, with their readings; the **Measure** tool makes and sends them too |
+| Telestration `u-d-f-m`, marker outlines, `strokeWeight` | Free-hand sketches, the outline a marker carries, and lines as thick as the sender set |
+| Sensor points of interest `b-m-p-s-p-i` | Laser spots and digital pointers, tied to their owner; the **Digital pointer** tool sends your own |
 | Deletes `t-x-d-d` | Removes the item |
 
 Units and users disappear at their stale time (measured from when they arrive, so a clock difference between
 PCs doesn't matter). Marks (markers, shapes, routes, graphics, 9-lines) never go stale: they stay until deleted.
 Units and users not updated for 60 s are drawn faded; marks never are.
+
+**Navigate to** (on any item's page, its long-press menu, or a point on the map) draws a line to it with bearing,
+range and time, and an arrow at the map's edge while it is out of view. It is local: nothing is sent.
 
 Click a symbol for details (MGRS, lat/lon, height, ground elevation, course and speed, range and
 bearing from you). The status bar shows the cursor's MGRS, lat/lon, elevation and range/bearing.
@@ -258,8 +264,8 @@ streams. Releases carry it, its licence and the matching source. Any other `ffmp
 
 ### Release check (run before every release)
 
-    tools/release-check.sh 0.9.45 out/       # Linux: needs mono, xvfb and the .NET 8 SDK
-    powershell -ExecutionPolicy Bypass -File tools\release-check.ps1 0.9.45 out -ArmaTak C:\path\to\armatak   # Windows
+    tools/release-check.sh 0.9.46 out/       # Linux: needs mono, xvfb and the .NET 8 SDK
+    powershell -ExecutionPolicy Bypass -File tools\release-check.ps1 0.9.46 out -ArmaTak C:\path\to\armatak   # Windows
 
 On Windows the same script runs in Git Bash: the feature checks run natively on .NET Framework 4.8 in a real
 window, with `TABTAK_LOCALAPPDATA` pointing the app at a scratch folder so a run never touches your settings,
@@ -292,7 +298,7 @@ TABTAK installs what `latest.json` on `main` names, so the release and `latest.j
 
 The release check saves the guide's screenshots in `<out>/feature-check/guide/`:
 
-    node tools/guide/build.js out/feature-check/guide 0.9.45 TABTAK-0.9.45-Guide.pdf tools/guide/changes-0.9.45.html
+    node tools/guide/build.js out/feature-check/guide 0.9.46 TABTAK-0.9.46-Guide.pdf tools/guide/changes-0.9.46.html
 
 
 ## Licence and third-party code

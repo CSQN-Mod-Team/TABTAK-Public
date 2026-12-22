@@ -81,7 +81,7 @@ namespace ArmaTakMap
             };
 
             // v0.9.15: right-click (or long press) on a hostile offers the 9-line.
-            _map.ContextItems = ev => VideoContextItems(ev).Concat(NineLineContextItems(ev) ?? new List<(string Label, Action Run)>()).Concat(PluginContactItems(ev)).ToList();
+            _map.ContextItems = ev => WithNavItem(ev, VideoContextItems(ev).Concat(NineLineContextItems(ev) ?? new List<(string Label, Action Run)>()).Concat(PluginContactItems(ev)).ToList());
             Side.Back = () => { if (_page == "menu") { if (_editToolbar) { _editToolbar = false; ShowPage("menu"); } else ClosePanel(); } else ShowPage("menu"); };
             Side.Close = ClosePanel;
             Controls.Add(_map);
@@ -96,6 +96,7 @@ namespace ArmaTakMap
             _store.OwnDeleted += uid => { if (IsHandleCreated) BeginInvoke((Action)(() => { SaveMarkers(); if (_map.SelectedUid == uid) _map.Select(null); _dirty = true; })); else SaveMarkers(); };
             _store.Chat.Received += OnChatReceived;
             InitEmergency();
+            InitNavigate();
             _tak = new TakServerLink(_store, Path.Combine(Settings.UserDir, "takserver"));
             _tak.ClientUid = () => _store.SelfUid ?? ("TABTAK-" + Environment.MachineName);
             _store.TakServerAccount += ev =>
@@ -165,7 +166,10 @@ namespace ArmaTakMap
                 _tools.Last().Badge = () => _store.Chat.Unread;
             }
             T("marker", "Drop marker", "marker", StartPlacing, () => _map.PlaceAt != null);
-            T("shapes", "Shapes", "shapes", ToggleShapes, () => _map.Drawing != null);
+            T("shapes", "Shapes", "shapes", ToggleShapes, () => _map.Drawing == _shapes);
+            T("measure", "Measure", "measure", ToggleMeasure, () => Measuring || _page == "measure");
+            T("navigate", "Navigate to", "navigate", () => TogglePage("navigate"), () => _map.Nav.Count > 0 || _page == "navigate");
+            T("pointer", "Digital pointer", "pointer", TogglePointer, () => _dpOn);
             T("nineline", "9-line", "nineline", OpenNineLineTool, () => (_page ?? "").StartsWith("nineline", StringComparison.Ordinal));
             T("medevac", "MEDEVAC", "medevac", OpenMedevacTool, () => (_page ?? "").StartsWith("medevac", StringComparison.Ordinal));
             T("rangebearing", "Range & bearing", "rangebearing", () =>
@@ -274,6 +278,8 @@ namespace ArmaTakMap
                 case "packages": BuildPackagesPage(); break;
                 case "import-choice": BuildImportChoicePage(); break;
                 case "shapes": BuildShapesPage(); break;
+                case "measure": BuildMeasurePage(); break;
+                case "navigate": BuildNavigatePage(); break;
                 case "mapsadvanced": BuildMapsAdvancedPage(); break;
                 case "mapsterrains": BuildOtherTerrainsPage(); break;
                 case "update": BuildUpdatePage(); break;
@@ -390,6 +396,7 @@ namespace ArmaTakMap
                 }, true);
             }
             if (t.Event.Video != null) AddVideoButtons(t.Event);   // v0.9.35: a pilot's TGP stream on their icon
+            if (NavItem(t.Event) is (string Label, Action Run) nav) Side.Button(nav.Label, nav.Run, _map.IsNavTarget(t.Event.Uid));   // v0.9.46
             var text = Side.Text("", Color.Gainsboro, 14);
             string uid = t.Event.Uid;
             Side.Button("Centre on map", () =>
@@ -1455,7 +1462,8 @@ namespace ArmaTakMap
         /// <summary>Top-bar Shapes: starts drawing the last shape used (and shows the shape choices), or stops.</summary>
         void ToggleShapes()
         {
-            if (_map.Drawing != null) { EndShapes(); return; }
+            if (_map.Drawing == _shapes) { EndShapes(); return; }
+            if (Measuring) _measure.Reset();
             _map.PlaceAt = null;
             _shapes.SetKind(_settings.Shape);
             _shapes.Argb = _shapeColour;
@@ -1468,7 +1476,7 @@ namespace ArmaTakMap
 
         void EndShapes()
         {
-            _map.Drawing = null;
+            if (_map.Drawing == _shapes) _map.Drawing = null;
             _shapes.Reset();
             if (_page == "shapes") ClosePanel();
             _map.Invalidate();
@@ -1629,7 +1637,7 @@ namespace ArmaTakMap
                 Side.Button(cname, () =>
                 {
                     ev.StrokeArgb = a; if (ev.IsDrawing) ev.FillArgb = a & 0x00FFFFFF; else _markerColour = a;
-                    if (ev.IsDrawing) { _shapeColour = a; _shapes.Argb = a; }
+                    if (ev.IsMeasure) _measure.Argb = a; else if (ev.IsDrawing) { _shapeColour = a; _shapes.Argb = a; }
                     PublishMarker(ev); ShowPageNow("details");
                 }, ev.StrokeArgb == a, half: true);
             }
@@ -1964,6 +1972,7 @@ namespace ArmaTakMap
             if (InArma != _loggedInArma) { _loggedInArma = InArma; AppLog.Info(_loggedInArma ? "In an Arma mission (own position arriving from ArmaTAK)." : "Not in an Arma mission (no own position from ArmaTAK for 60 s)."); }
             if (_store.Expire()) _dirty = true;
             EmergencyTick();
+            PointerTick();
             MedevacTick();
             PluginTick();
             UpdateTick();

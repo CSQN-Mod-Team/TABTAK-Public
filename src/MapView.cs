@@ -546,6 +546,7 @@ namespace ArmaTakMap
                     case "up": FollowSelf = false; Pan(0, -Height / 3); break;
                     case "down": FollowSelf = false; Pan(0, Height / 3); break;
                     default:
+                        if (NavButton(id)) break;
                         if (id.StartsWith("tool:", StringComparison.Ordinal)) TopTools.FirstOrDefault(t => t.Id == id.Substring(5))?.Run();
                         break;
                 }
@@ -679,7 +680,9 @@ namespace ArmaTakMap
             g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
             if (ShowMgrsGrid) DrawMgrsGrid(g); else { LastGrid = null; GridLabels.Clear(); }
 
+            MeasureLabels.Clear();
             foreach (var t in tracks.Where(t => t.Event.IsDrawing && Drawable(t.Event))) DrawShape(g, t.Event);
+            foreach (var t in tracks.Where(t => t.Event.Outline != null && !t.Event.IsDrawing && Drawable(t.Event))) DrawOutline(g, t.Event);
             if (PluginOverlay != null) { var st = g.Save(); PluginOverlay(g, View, _dpi); g.Restore(st); }
             if (Drawing != null) DrawDraft(g);
             if (ShowTrails)
@@ -696,6 +699,7 @@ namespace ArmaTakMap
                                     .OrderBy(t => t.Event.Type.StartsWith("a-", StringComparison.Ordinal) ? 1 : 0))
                 DrawTrack(g, t, now);
             var me = tracks.FirstOrDefault(t => t.Event.Uid == Store?.SelfUid);
+            DrawNav(g, me, all);
             if (me != null) DrawSelf(g, me.Event);
             DrawAlertMarks(g);
             if (GotoMark != null) DrawGotoMark(g);
@@ -713,6 +717,7 @@ namespace ArmaTakMap
             DrawImageryHint(g);
             if (me != null) DrawSelfBox(g, me);
             DrawFilterPill(g);
+            DrawNavPills(g, me);
             if (all.Count == 0) DrawHint(g);
             g.SetClip(new Rectangle(0, 0, UW, Height));
             DrawVideo(g);
@@ -1442,6 +1447,7 @@ namespace ArmaTakMap
 
         void DrawShape(Graphics g, CotEvent e)
         {
+            if (DrawMeasure(g, e)) return;   // v0.9.46: range and bearing line, rings, bullseye
             var stroke = e.StrokeArgb.HasValue ? Color.FromArgb(e.StrokeArgb.Value) : Color.White;
             if (stroke.A < 60) stroke = Color.FromArgb(255, stroke);
             Color? fill = e.FillArgb.HasValue && Color.FromArgb(e.FillArgb.Value).A > 0 ? Color.FromArgb(e.FillArgb.Value) : (Color?)null;
@@ -1452,6 +1458,14 @@ namespace ArmaTakMap
                 pts = EllipsePoints(e.Lat, e.Lon, e.EllipseMajor, e.EllipseMinor, e.EllipseAngle);
                 closed = true;
             }
+            else if (e.Strokes != null)
+            {
+                // v0.9.46: a telestration is several freehand lines in one item.
+                using (var pen = new Pen(stroke, S(LineWidth(e.StrokeWeight))) { LineJoin = LineJoin.Round, StartCap = LineCap.Round, EndCap = LineCap.Round })
+                    DrawStrokes(g, e, pen);
+                if (ShowLabels && !string.IsNullOrEmpty(e.Callsign)) { var at = View.ToScreen(e.Lat, e.Lon); DrawLabel(g, e.Callsign, at.X + S(6), at.Y - S(7), 220, 3); }
+                return;
+            }
             else
             {
                 if (e.Points.Count < 2) return;
@@ -1459,7 +1473,7 @@ namespace ArmaTakMap
             }
             bool graphic = TacticalGraphics.IsGraphic(e) && !e.HasEllipse;
             PointF? labelAt = null;
-            using (var pen = new Pen(stroke, S(2.5f)))
+            using (var pen = new Pen(stroke, S(LineWidth(e.StrokeWeight))))
             {
                 if (e.Type == "b-m-r" || e.Dashed) pen.DashStyle = DashStyle.Dash;
                 PointF? widthPoint = e.MilsymPoint.HasValue ? View.ToScreen(e.MilsymPoint.Value.Lat, e.MilsymPoint.Value.Lon) : (PointF?)null;
@@ -1470,6 +1484,8 @@ namespace ArmaTakMap
                     {
                         if (fill.HasValue) using (var b = new SolidBrush(fill.Value)) g.FillPolygon(b, pts);
                         g.DrawPolygon(pen, pts);
+                        if (e.HasEllipse && e.Rings != null)   // a drawn circle sent with inner rings
+                            foreach (double radius in e.Rings.Take(e.Rings.Count - 1)) g.DrawPolygon(pen, EllipsePoints(e.Lat, e.Lon, radius, radius, 0));
                     }
                     else g.DrawLines(pen, pts);
                 }
@@ -1987,9 +2003,10 @@ namespace ArmaTakMap
             if (!double.IsNaN(e.Course)) lines.Add("Course " + Bearings.Format(e.Course, e.Lat, e.Lon) + (double.IsNaN(e.Speed) ? "" : $"   {e.Speed * 3.6:0} km/h"));
             if (self != null && self.Uid != e.Uid)
                 lines.Add($"From me: {GeoMath.FormatDistance(GeoMath.Distance(self.Lat, self.Lon, e.Lat, e.Lon))} @ {Bearings.Format(GeoMath.Bearing(self.Lat, self.Lon, e.Lat, e.Lon), self.Lat, self.Lon)}");
+            if (e.IsMeasure) lines.InsertRange(1, MeasureDetail(e));
             if (e.IsSpi)
             {
-                lines[0] = "SPI (laser spot)  [" + e.Type + "]";
+                lines[0] = ((e.Callsign ?? "").EndsWith(CotWriter.PointerNameSuffix, StringComparison.Ordinal) ? "Digital pointer" : "SPI (laser spot)") + "  [" + e.Type + "]";
                 var p = e.ParentUid == null ? null : Store?.Snapshot().FirstOrDefault(x => x.Event.Uid == e.ParentUid)?.Event;
                 if (p != null)
                     lines.Add($"Lased by {p.DisplayName}: {GeoMath.FormatDistance(GeoMath.Distance(p.Lat, p.Lon, e.Lat, e.Lon))} @ {Bearings.Format(GeoMath.Bearing(p.Lat, p.Lon, e.Lat, e.Lon), p.Lat, p.Lon)}");
@@ -2034,7 +2051,11 @@ namespace ArmaTakMap
             }
             if (type.StartsWith("b-m-p", StringComparison.Ordinal)) return $"Marker  [{type}]";
             if (type.StartsWith("b-r-f-h-c", StringComparison.Ordinal)) return $"MEDEVAC request  [{type}]";
+            if (type == CotEvent.TelestrationType) return $"Telestration  [{type}]";
             if (type.StartsWith("u-d", StringComparison.Ordinal)) return $"Drawing  [{type}]";
+            if (type == CotEvent.RbLineType) return $"Range and bearing line  [{type}]";
+            if (type == CotEvent.RangeCircleType) return $"Range rings  [{type}]";
+            if (type == CotEvent.BullseyeType) return $"Bullseye  [{type}]";
             return type;
         }
     }

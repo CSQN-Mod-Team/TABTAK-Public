@@ -185,6 +185,12 @@ namespace ArmaTakMap
                 Side.Text($"{a.Name}: {a.Callsign}{AlertWhere(a)} · since {a.FirstUtc.ToLocalTime():HH:mm:ss}, last {Ago(a.LastUtc)}", Color.FromArgb(255, 120, 120));
                 Side.Button("Show " + a.Callsign + " on the map", () => ShowAlert(uid), half: true);
                 if (!a.Dismissed) Side.Button("Hide banner", () => { _store.Emergencies.Dismiss(uid); ShowPageNow("emergency"); }, half: true);
+                string who = a.Callsign; double alat = a.Lat, alon = a.Lon; string follow = a.ParentUid;
+                Side.Button("Navigate to " + who, () =>
+                {
+                    // Their own position is followed when it is on the map; else where the alert was raised.
+                    if (follow != null && Find(follow) is CotEvent p) NavigateTo(p); else _map.StartNav(null, alat, alon, who);
+                });
             }
             _refreshPage = null;
         }
