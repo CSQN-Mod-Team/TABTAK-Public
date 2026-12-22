@@ -24,12 +24,13 @@ static partial class Program
     /// lists, elevation. Runs on the test pack in tests/data/content-pack, or on the plugin folder named by
     /// TABTAK_GATE_PLUGIN (then its TAK Server account is read but never connected).
     /// </summary>
-    static void PackChecks()
+    static void PackChecks() => PackChecks("plugin pack", Environment.GetEnvironmentVariable("TABTAK_GATE_PLUGIN"), "plugin-provides");
+
+    /// <summary>The same for the SDK's certificate example, with the throwaway keys tests/test_plugin_sdk.py made for this run.</summary>
+    static void SdkExampleChecks()
     {
-        PackChecks("plugin pack", Environment.GetEnvironmentVariable("TABTAK_GATE_PLUGIN"), "plugin-provides");
-        // The SDK's certificate example, with the throwaway keys tests/test_plugin_sdk.py made for this run.
-        string example = Environment.GetEnvironmentVariable("TABTAK_GATE_EXAMPLE");
-        if (!string.IsNullOrEmpty(example)) PackChecks("SDK certs", example, "certs-example");
+        if (string.IsNullOrEmpty(GateExample)) Results.Add("NOTE  SDK certs: not run (TABTAK_GATE_EXAMPLE names no plugin folder)");
+        else PackChecks("SDK certs", GateExample, "certs-example");
     }
 
     static void PackChecks(string A, string real, string shot)

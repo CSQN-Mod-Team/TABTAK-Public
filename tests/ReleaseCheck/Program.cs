@@ -72,7 +72,7 @@ static partial class Program
     {
         Console.OutputEncoding = Encoding.UTF8;
         Out = Path.GetFullPath(args[0]); Repo = Path.GetFullPath(args[1]); Ver = args.Length > 2 ? args[2] : "";
-        GateFfmpeg = TakeEnv("TABTAK_FFMPEG"); GateVideoUrl = TakeEnv("TABTAK_GATE_VIDEO_URL"); GateMap = TakeEnv("TABTAK_GATE_MAP"); GateNext = TakeEnv("TABTAK_GATE_NEXT");
+        GateFfmpeg = TakeEnv("TABTAK_FFMPEG"); GateVideoUrl = TakeEnv("TABTAK_GATE_VIDEO_URL"); GateMap = TakeEnv("TABTAK_GATE_MAP"); GateNext = TakeEnv("TABTAK_GATE_NEXT"); GateExample = TakeEnv("TABTAK_GATE_EXAMPLE");
         Directory.CreateDirectory(Out);
         MainForm.Notifier = (o, text, title) => Notes.Add(title + ": " + text);
         Application.EnableVisualStyles();
@@ -3084,7 +3084,7 @@ static partial class Program
         // TABTAK_GATE_ONLY=plugins runs just the plugin checks.
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "plugins") { TakeEnv("TABTAK_GATE_ONLY"); Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); PluginChecks(); return; }
         // TABTAK_GATE_ONLY=packs runs just the checks of a plugin that provides things (TABTAK_GATE_PLUGIN names its folder).
-        if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "packs") { PackChecks(); return; }
+        if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "packs") { PackChecks(); SdkExampleChecks(); return; }
         // TABTAK_GATE_MAP=<world>,<lat>,<lon> runs just this: that terrain's maps come up from the real map server.
         if (!string.IsNullOrEmpty(GateMap)) { LiveMapCheck(GateMap.Split(',')); return; }
         // TABTAK_GATE_ONLY=video runs just the video checks.
@@ -3500,6 +3500,7 @@ static partial class Program
         RenameChecks();
         PerformanceChecks();
         SecurityInputChecks();
+        SdkExampleChecks();   // last: its log lines would push the start out of the bug report's recent log
         Capture("final");
         try { GuideShots(); } catch (Exception ex) { Results.Add("NOTE  guide shots failed: " + ex.Message); }
     }
