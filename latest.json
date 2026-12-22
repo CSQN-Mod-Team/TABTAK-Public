@@ -1,5 +1,5 @@
 {
-  "version": "0.9.47",
+  "version": "0.9.48",
   "url": "https://github.com/Roborob1234/TABTAK-Public/releases",
   "notes": "Updates are signed: TABTAK now installs an update only when it is signed with a release key that is kept off GitHub, and warns you when a listed version isn't."
 }

@@ -11,7 +11,7 @@ namespace ArmaTakMap
     /// .../releases/latest too (it has no signature, so it counts as unsigned). The check itself downloads nothing else and installs nothing.
     /// v0.9.45: "download" (the release zip), "size" (bytes) and "sha256" let TABTAK install the release when you press
     /// Update now (Updater.cs). Without all three, or with an address that isn't this project's release, only the page is offered.
-    /// v0.9.47: "signature" must be there too, made with a key kept off GitHub (UpdateSign.cs). An unsigned or wrongly
+    /// v0.9.48: "signature" must be there too, made with a key kept off GitHub (UpdateSign.cs). An unsigned or wrongly
     /// signed release is never installed, and the Updates page says so.
     /// The check is https only (http only for this PC, for testing), the answer is capped at 64 KB, and the page it
     /// opens must be https.

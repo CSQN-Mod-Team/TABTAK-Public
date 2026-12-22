@@ -47,7 +47,7 @@ Installed copies install whatever `latest.json` on `main` names, so the release 
 3. `tools/release-json.py <version> <zip>` writes the zip's address, size and SHA-256 into `latest.json`.
    Do not build the zip again after this.
 4. Put `latest.json` and the zip in one folder and sign it with `TABTAK-Sign.exe` (`tools/sign/README.md`) on the PC
-   that has the release key. Commit the signed `latest.json`. From 0.9.47 on, TABTAK refuses a release without this.
+   that has the release key. Commit the signed `latest.json`. From 0.9.48 on, TABTAK refuses a release without this.
 5. Upload that exact zip to a draft release `v<version>`.
 6. Push `main`, then publish the release straight after.
 7. `tools/release-json.py --check` downloads the published zip, compares it and checks the signature.

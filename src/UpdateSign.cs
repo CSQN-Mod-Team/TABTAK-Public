@@ -7,7 +7,7 @@ using System.Text.RegularExpressions;
 namespace ArmaTakMap
 {
     /// <summary>
-    /// v0.9.47: releases are signed. TABTAK installs a release only when latest.json carries a signature made with a key
+    /// v0.9.48: releases are signed. TABTAK installs a release only when latest.json carries a signature made with a key
     /// that is kept off GitHub, so somebody who gets into the GitHub account still can't send out an update.
     ///
     /// The signature covers the version, size, SHA-256, page address and notes together: none of them can be changed,

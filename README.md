@@ -1,4 +1,4 @@
-# TABTAK (v0.9.47)
+# TABTAK (v0.9.48)
 
 A small Windows Cursor-on-Target (CoT) map client for Arma 3. It listens for the CoT that the
 **ArmaTAK** mod sends and draws it on a map, and it runs as an app inside **Rabbit Field Tablet**.
@@ -35,7 +35,7 @@ TABTAK reads `latest.json` from this repository (`UpdateUrl=`, default
 out, a banner says so and opens Settings > **Check for updates…**, which shows the new version and its notes.
 Nothing is downloaded until you press **Update now** (since 0.9.45). Then TABTAK:
 
-1. checks that `latest.json` is signed with TABTAK's release key (since 0.9.47), downloads the release zip, only from this
+1. checks that `latest.json` is signed with TABTAK's release key (since 0.9.48), downloads the release zip, only from this
    repository's GitHub releases over https, and refuses it unless its size and SHA-256 are the signed ones;
 2. unpacks it to `TABTAK-update` beside `TABTAK.exe` and starts the new `TABTAK.exe` once (`--version-check`) to see that
    it runs on this PC and is the version announced;
@@ -304,7 +304,7 @@ TABTAK installs what `latest.json` on `main` names, so the release and `latest.j
 
 The release check saves the guide's screenshots in `<out>/feature-check/guide/`:
 
-    node tools/guide/build.js out/feature-check/guide 0.9.47 TABTAK-0.9.47-Guide.pdf tools/guide/changes-0.9.47.html
+    node tools/guide/build.js out/feature-check/guide 0.9.48 TABTAK-0.9.48-Guide.pdf tools/guide/changes-0.9.48.html
 
 
 ## Licence and third-party code
