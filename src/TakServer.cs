@@ -709,6 +709,9 @@ namespace ArmaTakMap
         public static string ToMission(string xml, string mission)
         {
             if (string.IsNullOrEmpty(mission) || xml == null) return xml;
+            // An event already addressed to a contact keeps one <marti>: the mission goes in beside that dest.
+            int marti = xml.LastIndexOf("</marti>", StringComparison.Ordinal);
+            if (marti >= 0) return xml.Insert(marti, $"<dest mission=\"{SecurityElement.Escape(mission)}\"/>");
             string tag = $"<marti><dest mission=\"{SecurityElement.Escape(mission)}\"/></marti>";
             int end = xml.LastIndexOf("</detail>", StringComparison.Ordinal);
             if (end >= 0) return xml.Insert(end, tag);

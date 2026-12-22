@@ -85,6 +85,22 @@ namespace ArmaTakMap
         public List<string> TargetWeapons = new List<string>();
         /// <summary>Who built it.</summary>
         public string CreatorUid = "", CreatorCallsign = "";
+        /// <summary>The one contact it is sent to; both empty = everyone.</summary>
+        public string DestUid = "", DestCallsign = "";
+        public bool HasDest => !string.IsNullOrEmpty(DestUid) || !string.IsNullOrEmpty(DestCallsign);
+
+        /// <summary>
+        /// True when a direct chat message comes from the contact this 9-line was sent to: its conversation is that
+        /// contact's uid, or the sender's callsign is the contact's (spaces, dashes and case ignored: HOG11 = Hog 1-1).
+        /// </summary>
+        public bool IsReplyFrom(string conversationUid, string fromCallsign)
+        {
+            if (!HasDest) return false;
+            if (!string.IsNullOrEmpty(DestUid) && conversationUid == DestUid) return true;
+            string Norm(string s) => new string((s ?? "").Where(char.IsLetterOrDigit).ToArray()).ToUpperInvariant();
+            string want = Norm(DestCallsign);
+            return want.Length > 0 && Norm(fromCallsign) == want;
+        }
 
         public bool IsKeyholeIp => KeyholeIndex(IpName) >= 0 && string.IsNullOrEmpty(IpUid);
         public bool IsKeyholeEgress => KeyholeIndex(EgressName) >= 0 && string.IsNullOrEmpty(EgressUid);
@@ -216,6 +232,7 @@ namespace ArmaTakMap
                 .Where(s => s.Length > 0).ToList() ?? new List<string>();
             n.CreatorUid = (string)detail.Element("creator")?.Attribute("uid") ?? "";
             n.CreatorCallsign = (string)detail.Element("creator")?.Attribute("callsign") ?? "";
+            (n.DestUid, n.DestCallsign) = CotWriter.ReadDest(detail);
             return n;
         }
 
@@ -247,6 +264,7 @@ namespace ArmaTakMap
             if (!double.IsNaN(t.Hae)) sb.Append("<precisionlocation altsrc=\"DTED2\"/>");
             sb.Append("<targetMunitions munitionVisibility=\"false\"/>");
             sb.Append($"<contact callsign=\"{X(t.Callsign)}\"/><__tabtak/>");
+            sb.Append(CotWriter.Dest(n.DestUid, n.DestCallsign));
             sb.Append("</detail></event>");
             return sb.ToString();
         }

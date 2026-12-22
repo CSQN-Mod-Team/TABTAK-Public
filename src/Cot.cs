@@ -92,6 +92,8 @@ namespace ArmaTakMap
 
         /// <summary>A CAS 9-line riding on this target marker (TAK's &lt;nineline&gt;), or null.</summary>
         public NineLine NineLine;
+        /// <summary>Who the event is addressed to (&lt;marti&gt;&lt;dest uid callsign&gt;); both empty = everyone. A mission dest is not kept here.</summary>
+        public string DestUid = "", DestCallsign = "";
         /// <summary>A MEDEVAC / CASEVAC 9-line request (ATAK's b-r-f-h-c with &lt;_medevac_&gt;), or null (v0.9.34).</summary>
         public Medevac Medevac;
         /// <summary>A video feed on this item (ATAK's &lt;__video&gt;): a pilot's TGP stream on their aircraft, a UAV feed
@@ -316,6 +318,7 @@ namespace ArmaTakMap
                 }
                 ev.HideLabel = det.Element("hideLabel") != null;
                 try { ev.Video = VideoFeed.FromDetail(det); } catch { ev.Video = null; }
+                (ev.DestUid, ev.DestCallsign) = CotWriter.ReadDest(det);
                 if (det.Element("nineline") != null) { try { ev.NineLine = NineLine.FromDetail(det); } catch { ev.NineLine = null; } }
                 if (det.Element("_medevac_") != null || ev.Type.StartsWith(Medevac.CotType))
                 {

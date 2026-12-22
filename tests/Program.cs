@@ -12,6 +12,7 @@ static class T
 {
     static int fails, passes;
     static void Check(bool ok, string what) { if (ok) passes++; else { fails++; Console.WriteLine("FAIL: " + what); } }
+    static int Count(string s, string part) { int n = 0; for (int i = s.IndexOf(part, StringComparison.Ordinal); i >= 0; i = s.IndexOf(part, i + part.Length, StringComparison.Ordinal)) n++; return n; }
     static bool Near(double a, double b, double tol) => Math.Abs(a - b) <= tol;
 
     static int Main(string[] args)
@@ -534,6 +535,25 @@ static class T
         var bl = back9.NineLine.Lines(back9, u => u == "ANDROID-me" ? new CotEvent { Uid = u, Callsign = "Hammer 1", Lat = tLat - 500 * m1, Lon = tLon } : null);
         Check(bl[4] == "4  Elevation: 2,953 ft MSL" && bl[8].StartsWith("8  Friendlies: Hammer 1, 175°M ") && bl[9].Contains("L Pull") && bl[9].Contains("block 8,000-10,000 ft"), "9-line lines: " + string.Join(" / ", bl));
         Check(CotWriter.For(new CotEvent { Uid = "m", Type = "b-m-p-s-m", Lat = 1, Lon = 1 }).IndexOf("<nineline") < 0, "plain markers carry no 9-line");
+
+        // Send to one contact: <marti><dest> on the target and on its points, none for everyone.
+        Check(x9.IndexOf("<marti") < 0 && back9.NineLine.DestUid == "" && !back9.NineLine.HasDest, "a 9-line to everyone carries no <marti>");
+        var to9 = built.Clone(); to9.DestUid = "DCS-Hog_1-1"; to9.DestCallsign = "Hog 1-1 <A&B>";
+        Check(to9.HasDest && !built.HasDest, "Clone keeps the recipient apart from the original");
+        var tev2 = new CotEvent { Uid = "TABTAK-9l-test", Type = "a-h-G", Lat = tLat, Lon = tLon, Callsign = "TGT.08.034500", NineLine = to9 };
+        string x9d = CotWriter.For(tev2);
+        Check(x9d.Contains("<marti><dest uid=\"DCS-Hog_1-1\" callsign=\"Hog 1-1 &lt;A&amp;B&gt;\"/></marti></detail></event>") && Count(x9d, "<marti>") == 1, "a 9-line to one contact names it in <marti><dest>");
+        var back9d = CotParser.Parse(x9d)[0];
+        Check(back9d.NineLine.DestUid == "DCS-Hog_1-1" && back9d.NineLine.DestCallsign == "Hog 1-1 <A&B>" && back9d.DestUid == "DCS-Hog_1-1", "the recipient reads back, for editing and Send again");
+        string ip9 = CotWriter.For(new CotEvent { Uid = "TABTAK-9l-test-ip", Type = "b-m-p-c-ip", Lat = 1, Lon = 1, Callsign = "IP Red", DestUid = "DCS-Hog_1-1", DestCallsign = "Hog 1-1" });
+        Check(ip9.Contains("<marti><dest uid=\"DCS-Hog_1-1\" callsign=\"Hog 1-1\"/></marti></detail>") && CotParser.Parse(ip9)[0].DestCallsign == "Hog 1-1", "its IP and egress points carry the same recipient");
+        Check(CotWriter.Dest("", "") == "" && CotWriter.Dest(null, " ") == "" && CotWriter.Dest("", "HOG11") == "<marti><dest callsign=\"HOG11\"/></marti>" && CotWriter.Dest("u1", "") == "<marti><dest uid=\"u1\"/></marti>", "dest written from a uid, a callsign or both");
+        string m9 = TakFraming.ToMission(x9d, "Blue & Co");
+        Check(Count(m9, "<marti>") == 1 && m9.Contains("callsign=\"Hog 1-1 &lt;A&amp;B&gt;\"/><dest mission=\"Blue &amp; Co\"/></marti>") && CotParser.Parse(m9)[0].NineLine.DestUid == "DCS-Hog_1-1", "published to a mission, the addressed 9-line keeps one <marti> with both dests");
+        Check(CotParser.Parse(TakFraming.ToMission(x9, "Blue"))[0].NineLine.HasDest == false, "a mission dest alone is not a recipient");
+        Check(to9.IsReplyFrom("DCS-Hog_1-1", "anyone") && to9.IsReplyFrom("other-uid", "hog1-1 <a&b>") && !to9.IsReplyFrom("other-uid", "Hog 1-2") && !built.IsReplyFrom("DCS-Hog_1-1", "Hog 1-1"), "a direct chat from the recipient is the 9-line's reply");
+        var cs9 = new NineLine { DestCallsign = "Hog 1-1" };
+        Check(cs9.IsReplyFrom("x", "HOG11") && cs9.IsReplyFrom("x", "hog_1-1") && !cs9.IsReplyFrom("x", ""), "reply matched by callsign, spaces, dashes and case ignored");
 
         // --- Report a bug (v0.9.24) ---
         Check(BugReport.Redact("TakUser=bob\nTakPassword=hunter2\nApiKey = abc\nTakHost=h\nTakPassword=\n").Split('\n') is var rl

@@ -290,6 +290,7 @@ namespace ArmaTakMap
                 case "waverelay-mesh": BuildWaveRelayMeshPage(); break;
                 case "nineline": BuildNineLinePage(); break;
                 case "nineline-mark": BuildNineLineMarkPage(); break;
+                case "nineline-dest": BuildNineLineDestPage(); break;
                 case "nineline-munition": BuildNineLineMunitionPage(); break;
                 case "medevac": BuildMedevacPage(); break;
             }
@@ -1241,6 +1242,7 @@ namespace ArmaTakMap
             BeginInvoke((Action)(() =>
             {
                 string conv = m.Conversation;
+                NoteNineLineReply(m);
                 if (_page == "conv:" + conv) return; // already reading it
                 _map.Toast = $"{m.From}: {m.Text}";
                 _map.ToastUntil = DateTime.UtcNow.AddSeconds(8);

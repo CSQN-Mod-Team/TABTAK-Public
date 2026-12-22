@@ -1339,6 +1339,38 @@ static partial class Program
             () => Attr(tgt2, "event", "uid") == tUid && Attr(tgt2, "nineline", "line_1") == "Keyhole B" && Attr(tgt2, "nineline", "line_1_uid") == "" && Attr(tgt2, "nineline", "line_2") == "270.0" && Attr(tgt2, "nineline", "line_3") == "8.0");
         Check("9-line", "the old IP marker is deleted from every map", () => del != null && Attr(del, "link", "uid") == ipUid && Get(ipUid) == null);
 
+        // Send to: one friendly aircraft; the 9-line and its points name it, and its chat reply shows on the 9-line page.
+        Send(TeamPort, Ev("AIR-9", "a-f-A-M-F", lat0 + 5000 * mLat, lon0, "Hog 1-1"));
+        Check("9-line", "a friendly aircraft is on the map", () => WaitFor(() => Get("AIR-9") != null));
+        Call(Form, "ClosePanel"); Pump(100);
+        Map.Select(tUid); Pump(300);
+        Tap(PanelButton("Edit 9-line").Rect); Pump(300);
+        Check("9-line", "a 9-line goes to everyone until a recipient is picked, and then carries no <marti>", () => PanelButton("Send to: Everyone") != null && !tgt2.Contains("<marti"));
+        Tap(PanelButton("Send to:").Rect); Pump(300);
+        Check("9-line", "Send to lists Everyone and the friendly aircraft, not ground units", () => Page == "nineline-dest" && new[] { "Everyone", "Hog 1-1" }.All(n => Map.Side.Items.OfType<ButtonItem>().Any(x => x.Text == n)) && !Map.Side.Items.OfType<ButtonItem>().Any(x => x.Text == "Bravo 2" || x.Text == "Me"));
+        Shot("nineline-dest");
+        Tap(ExactButton("Hog 1-1").Rect); Pump(300);
+        Check("9-line", "picking an aircraft returns to the 9-line with it named", () => Page == "nineline" && PanelButton("Send to: Hog 1-1") != null);
+        lock (Sent) Sent.Clear();
+        Tap(PanelButton("Send updated 9-line").Rect); Pump(500);
+        string tgt3 = LastSent("a-h-G"), cp3 = LastSent("b-m-p-c-cp"); Keep("marker-nineline-dest", tgt3); Keep("marker-nineline-dest-cp", cp3);
+        Check("9-line", $"sent to one aircraft, the target and its egress point name it in <marti><dest> ({Attr(tgt3, "dest", "callsign")}, {Attr(tgt3, "dest", "uid")})",
+            () => tgt3 != null && cp3 != null && Attr(tgt3, "event", "uid") == tUid && Attr(tgt3, "dest", "uid") == "AIR-9" && Attr(tgt3, "dest", "callsign") == "Hog 1-1"
+                  && Attr(cp3, "dest", "uid") == "AIR-9" && tgt3.IndexOf("<marti>") == tgt3.LastIndexOf("<marti>"));
+        Check("9-line", "the recipient is kept with the 9-line", () => CotParser.Parse(File.ReadAllText(Path.Combine(Settings.UserDir, "mymarkers.cot"))).FirstOrDefault(e => e.Uid == tUid)?.NineLine?.DestUid == "AIR-9");
+        Tap(PanelButton("Edit 9-line").Rect); Pump(300);
+        Check("9-line", "opened again, it still names the aircraft", () => Page == "nineline" && PanelButton("Send to: Hog 1-1") != null);
+        Call(Form, "NoteNineLineReply", new ChatMessage { Conversation = "SOMEONE", From = "Bravo 2", Text = "Roger" }); Pump(150);
+        Check("9-line", "chat from anyone else is not shown as its reply", () => { Repaint(); return !Map.Side.Items.OfType<TextItem>().Any(t => t.Text.StartsWith("Reply at ")); });
+        Call(Form, "NoteNineLineReply", new ChatMessage { Conversation = "AIR-9", From = "Hog 1-1", Text = "Hog 1-1: WILCO after 4 s" }); Pump(150);
+        Check("9-line", "a direct message from that aircraft shows on the 9-line page as its reply", () => { Repaint(); return Map.Side.Items.OfType<TextItem>().Any(t => t.Text.StartsWith("Reply at ") && t.Text.EndsWith(": Hog 1-1: WILCO after 4 s")); });
+        Shot("nineline-reply");
+        Tap(PanelButton("Send to:").Rect); Pump(300);
+        Tap(ExactButton("Everyone").Rect); Pump(300);
+        lock (Sent) Sent.Clear();
+        Tap(PanelButton("Send updated 9-line").Rect); Pump(500);
+        Check("9-line", "back to Everyone, the <marti> is gone again", () => (LastSent("a-h-G") ?? "<marti").IndexOf("<marti") < 0 && (LastSent("b-m-p-c-cp") ?? "<marti").IndexOf("<marti") < 0);
+
         // A 9-line from TAK is read out on its target's page.
         Send(TeamPort, File.ReadAllText(Path.Combine(Repo, "tests", "data", "tak_target_nineline.xml")));
         string capUid = "080c4ed5-4fbf-44e2-b1c5-d2f91ecb7de1";
