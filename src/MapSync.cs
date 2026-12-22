@@ -50,7 +50,7 @@ namespace ArmaTakMap
                     var parts = line.Split('\t');
                     if (parts.Length != 2) continue;
                     if (parts[0] == "#snapshot") m.Snapshot = parts[1];
-                    else if (!parts[0].StartsWith("#")) m.Files[parts[0]] = parts[1];
+                    else if (!parts[0].StartsWith("#", StringComparison.Ordinal)) m.Files[parts[0]] = parts[1];
                 }
                 return m;
             }
@@ -114,7 +114,7 @@ namespace ArmaTakMap
                 // Gone from a map list that was read: remove it. From a map list that could not be read: keep it.
                 if (fetched.Contains(kv.Value, StringComparer.OrdinalIgnoreCase) && n <= MaxSources)
                 {
-                    try { string p = Path.Combine(dir, kv.Key); if (File.Exists(p)) { File.Delete(p); res.Removed++; } }
+                    try { string p = Terrain.Inside(dir, kv.Key); if (p != null && File.Exists(p)) { File.Delete(p); res.Removed++; } }
                     catch { next.Files[kv.Key] = kv.Value; }
                 }
                 else next.Files[kv.Key] = kv.Value;
@@ -132,7 +132,7 @@ namespace ArmaTakMap
                 var m = Manifest.Load(dir);
                 foreach (var kv in m.Files.Where(f => lists.Contains(f.Value, StringComparer.OrdinalIgnoreCase)).ToList())
                 {
-                    try { string p = Path.Combine(dir, kv.Key); if (File.Exists(p)) File.Delete(p); m.Files.Remove(kv.Key); removed++; } catch { }
+                    try { string p = Terrain.Inside(dir, kv.Key); if (p != null && File.Exists(p)) File.Delete(p); m.Files.Remove(kv.Key); removed++; } catch { }
                 }
                 if (removed > 0) m.Save(dir);
             }

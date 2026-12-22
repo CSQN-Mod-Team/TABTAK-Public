@@ -8,7 +8,6 @@ namespace ArmaTakMap
     public static class Icons
     {
         public static readonly Color Green = Color.FromArgb(40, 200, 70);
-        public static readonly Color GreenDark = Color.FromArgb(10, 90, 25);
 
         /// <summary>Draws a glyph in box r: a dark halo first, then the coloured line art.</summary>
         public static void Draw(Graphics g, string glyph, RectangleF r, Color color, float stroke, bool halo = true)

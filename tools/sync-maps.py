@@ -35,7 +35,7 @@ def default_catalog():
 def get(url, ctx):
     req = urllib.request.Request(url, headers={"User-Agent": "TABTAK-build (sync-maps)"})
     with urllib.request.urlopen(req, timeout=20, context=ctx) as r:
-        data = r.read(1 << 20 + 1)
+        data = r.read((1 << 20) + 1)
         if len(data) > 1 << 20:
             raise ValueError("over 1 MB")
         return data.decode("utf-8")
@@ -129,8 +129,12 @@ def main():
     except Exception as e:  # noqa: BLE001
         print(f"SKIP  map list {public} could not be read ({e}); the snapshot in catalogmaps/ is kept")
         return 2
+    if not files and not problems:
+        print(f"FAIL  map list {public} has no map sources; the snapshot in catalogmaps/ is kept")
+        return 1
     listed = set(f.lower() for f in files)
-    stale = [f for f in (os.listdir(snap) if os.path.isdir(snap) else []) if f.lower().endswith(".xml") and f.lower() not in listed]
+    # A map that could not be downloaded this time keeps its last good copy: only a complete answer removes maps.
+    stale = [] if problems else [f for f in (os.listdir(snap) if os.path.isdir(snap) else []) if f.lower().endswith(".xml") and f.lower() not in listed]
     for f in stale:
         ok = False
         print(("OUT   gone " if a.check else "REMOVE ") + f)

@@ -28,7 +28,7 @@ namespace ArmaTakMap
             get
             {
                 string path = Path ?? "";
-                if (path.Length > 0 && !path.StartsWith("/") && !path.StartsWith("?")) path = "/" + path;
+                if (path.Length > 0 && !path.StartsWith("/", StringComparison.Ordinal) && !path.StartsWith("?", StringComparison.Ordinal)) path = "/" + path;
                 string port = string.IsNullOrEmpty(Port) || Port == "-1" ? "" : ":" + Port;
                 return Protocol + "://" + Address + port + path;
             }
@@ -80,7 +80,7 @@ namespace ArmaTakMap
             if (at >= 0) authority = authority.Substring(at + 1);
             string host = authority, port = "";
             int colon = authority.LastIndexOf(':');
-            if (colon > 0 && !authority.EndsWith("]")) { host = authority.Substring(0, colon); port = authority.Substring(colon + 1); }
+            if (colon > 0 && !authority.EndsWith("]", StringComparison.Ordinal)) { host = authority.Substring(0, colon); port = authority.Substring(colon + 1); }
             return new VideoFeed { Protocol = protocol, Address = host, Port = port, Path = path };
         }
 

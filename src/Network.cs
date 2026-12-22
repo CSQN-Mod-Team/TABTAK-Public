@@ -134,7 +134,6 @@ namespace ArmaTakMap
                     continue;
                 }
                 if (Once(any.Address.ToString())) AppLog.Info($"UDP {Port}: first packet from {any.Address}");
-                if (Role == FeedRole.Self) SelfSource = any.Address;
                 Handle(data, any.Address, multicast);
             }
         }
@@ -145,26 +144,40 @@ namespace ArmaTakMap
             // TAK Protocol (protobuf) packets start with 0xBF. ArmaTAK sends XML, so these are counted and skipped.
             if (data[0] == 0xBF) { Interlocked.Increment(ref Rejected); if (Once("protobuf")) AppLog.Warn($"UDP {Port}: TAK protobuf packet from {from} skipped (TABTAK reads XML CoT)"); return; }
             string text = Encoding.UTF8.GetString(data);
-            if (text.TrimStart().StartsWith("$"))
+            if (text.TrimStart().StartsWith("$", StringComparison.Ordinal))
             {
                 var ev = _nmea.Feed(text);
-                if (ev != null) { _store.Apply(ev, Role); Interlocked.Increment(ref Events); }
+                if (ev != null) { _store.Apply(ev, Role); Interlocked.Increment(ref Events); NoteSelfSource(from); }
                 return;
             }
             var events = CotParser.Parse(text);
             if (events.Count == 0)
             {
                 Interlocked.Increment(ref Rejected);
-                if (Interlocked.Increment(ref _badLogged) <= 5) AppLog.Warn($"UDP {Port}: unreadable packet from {from} ({data.Length} bytes): " + (text.Length > 200 ? text.Substring(0, 200) + "…" : text));
+                if (Interlocked.Increment(ref _badLogged) <= 5) AppLog.Warn($"UDP {Port}: unreadable packet from {from} ({data.Length} bytes)" +
+                        // The log goes into bug reports: never the start of a control message (an account carries its password).
+                        (text.IndexOf("y-a-", StringComparison.Ordinal) >= 0 ? "" : ": " + (text.Length > 200 ? text.Substring(0, 200) + "…" : text)));
                 return;
             }
             if (events.Count > MaxEventsPerPacket) { Interlocked.Increment(ref Rejected); events = events.Take(MaxEventsPerPacket).ToList(); }
             foreach (var ev in events)
             {
-                if (multicast && ev.Type.StartsWith("y-a-")) { Interlocked.Increment(ref Rejected); continue; }
+                if (multicast && ev.Type.StartsWith("y-a-", StringComparison.Ordinal)) { Interlocked.Increment(ref Rejected); continue; }
                 if (ev.Type == "y-a-t-s" && !TrustedForAccount(from)) { Interlocked.Increment(ref Rejected); continue; }
                 _store.Apply(ev, Role); Interlocked.Increment(ref Events);
+                if (!ev.Type.StartsWith("y-a-", StringComparison.Ordinal)) NoteSelfSource(from);
             }
+        }
+
+        /// <summary>
+        /// Remembers where our own position comes from, once a position was read from it. Only this PC or a host
+        /// listed by address counts: with AllowedSources=any, one packet to this port must not make a stranger the
+        /// sender TABTAK takes a TAK Server account from.
+        /// </summary>
+        void NoteSelfSource(IPAddress from)
+        {
+            if (Role != FeedRole.Self || from == null) return;
+            if (IsLocal(from) || AllowedSources.Contains(from.ToString())) SelfSource = from;
         }
 
         public string Describe()
@@ -235,10 +248,11 @@ namespace ArmaTakMap
 
         public void Apply(CotEvent ev, FeedRole source)
         {
+            if (ev == null || !CotParser.OnEarth(ev.Lat, ev.Lon)) return;   // NMEA and plugins come this way too
             if (ev.Type == "y-a-t-s") { AppLog.Info("TAK Server account offered by ArmaTAK (" + source + ")"); TakServerAccount?.Invoke(ev); return; }
-            if (ev.IsChat) { AppLog.Info($"Chat in: from {ev.Callsign ?? ev.Uid}"); Chat.AddIncoming(ev); return; }
+            if (ev.IsChat) { AppLog.Info($"Chat in: from {(!string.IsNullOrEmpty(ev.ChatSender) ? ev.ChatSender : !string.IsNullOrEmpty(ev.Callsign) ? ev.Callsign : "?")}"); Chat.AddIncoming(ev); return; }
             if (ev.Type == "y-a-r-w" || ev.Type == "y-a-r-m") { WaveRelay.Apply(ev); return; } // Radios > WaveRelay (MPU-5)
-            if (ev.Type.StartsWith("y-a-r-")) { Radio.Apply(ev); return; }   // ArmaTAK radio bridge (Radios > Harris)
+            if (ev.Type.StartsWith("y-a-r-", StringComparison.Ordinal)) { Radio.Apply(ev); return; }   // ArmaTAK radio bridge (Radios > Harris)
             // Emergencies (ATAK b-a-o-*): a banner and a map highlight, not a marker.
             if (Emergency.IsEmergency(ev) || ev.Type == Emergency.CancelType) { Emergencies.Apply(ev); Changed?.Invoke(); return; }
             if (ev.IsDelete && Emergencies.Remove(ev.DeleteTarget)) { Changed?.Invoke(); return; }
@@ -298,7 +312,7 @@ namespace ArmaTakMap
                     t.ExpiresUtc = source == FeedRole.Self || ev.IsLive ? now + life : DateTime.MaxValue;
                     t.Source = source;
                     t.Package = null;
-                    if (moved && !ev.IsDrawing && ev.Type.StartsWith("a-"))
+                    if (moved && !ev.IsDrawing && ev.Type.StartsWith("a-", StringComparison.Ordinal))
                     {
                         t.Trail.Add(new GeoPoint(ev.Lat, ev.Lon));
                         if (t.Trail.Count > TrailLength) t.Trail.RemoveAt(0);

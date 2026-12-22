@@ -23,7 +23,7 @@ namespace ArmaTakMap
         /// <summary>Main menu / top bar: opens the form (a new request if none is in progress).</summary>
         void OpenMedevacTool()
         {
-            if (_page != null && _page.StartsWith("medevac")) { ClosePanel(); return; }
+            if (_page != null && _page.StartsWith("medevac", StringComparison.Ordinal)) { ClosePanel(); return; }
             if (_med == null) NewMedevac();
             ShowPage("medevac");
         }
@@ -85,8 +85,8 @@ namespace ArmaTakMap
             var m = _med;
             Side.Title = m.Kind + " request";
             Side.Text($"{m.Title}{(_medUid != null ? "  ·  sent" : "")}. A 9-line {m.Kind} request in ATAK's form: ATAK and WinTAK open it as their MEDEVAC 9-line, ArmaTAK puts it on the Arma map and passes it to the other players.", Color.Gray, 12);
-            Side.Button("MEDEVAC", () => { if (m.Title.StartsWith("CASEVAC ")) m.Title = "MEDEVAC " + m.Title.Substring(8); m.Casevac = false; ShowPageNow("medevac"); }, !m.Casevac, half: true);
-            Side.Button("CASEVAC", () => { if (m.Title.StartsWith("MEDEVAC ")) m.Title = "CASEVAC " + m.Title.Substring(8); m.Casevac = true; ShowPageNow("medevac"); }, m.Casevac, half: true);
+            Side.Button("MEDEVAC", () => { if (m.Title.StartsWith("CASEVAC ", StringComparison.Ordinal)) m.Title = "MEDEVAC " + m.Title.Substring(8); m.Casevac = false; ShowPageNow("medevac"); }, !m.Casevac, half: true);
+            Side.Button("CASEVAC", () => { if (m.Title.StartsWith("MEDEVAC ", StringComparison.Ordinal)) m.Title = "CASEVAC " + m.Title.Substring(8); m.Casevac = true; ShowPageNow("medevac"); }, m.Casevac, half: true);
             MedField("Title (the label on the map)", m.Title, v => m.Title = v.Trim());
 
             Side.Heading("1  Pick-up site");
@@ -174,7 +174,7 @@ namespace ArmaTakMap
                 });
 
             Side.Heading(_medUid == null ? "Send" : "Send again");
-            if (_medNote != null) Side.Text(_medNote, _medNote.StartsWith("Sent") ? SidePanel.Accent : Color.Orange, 13);
+            if (_medNote != null) Side.Text(_medNote, _medNote.StartsWith("Sent", StringComparison.Ordinal) ? SidePanel.Accent : Color.Orange, 13);
             Side.Button(_medUid == null ? "Send " + m.Kind + " request" : "Send updated request", SendMedevac, true);
             Side.Button("New request", () => { NewMedevac(); ShowPageNow("medevac"); }, half: true);
             Side.Button("Close", ClosePanel, half: true);

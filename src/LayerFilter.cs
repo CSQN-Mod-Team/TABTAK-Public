@@ -104,7 +104,7 @@ namespace ArmaTakMap
         public static string KindOf(Track t, string ownPackage)
         {
             var e = t.Event;
-            if (e.IsSpi || e.Type.StartsWith("b-m-p-s-p-loc")) return "spi";
+            if (e.IsSpi || e.Type.StartsWith("b-m-p-s-p-loc", StringComparison.Ordinal)) return "spi";
             if (ownPackage != null && t.Package == ownPackage) return "mine";
             if (!string.IsNullOrEmpty(e.ApiSource)) return "api";
             if (e.IsLive) return string.IsNullOrEmpty(e.Endpoint) ? "units" : "players";
@@ -191,7 +191,7 @@ namespace ArmaTakMap
                     string id = l.Id;
                     Switch(id, l.Name + N(id), !LayerFilter.IsHidden(id), v => LayerFilter.Set(id, v));
                     if (id == "api")   // one switch per mod that sent markers through ArmaTAK's marker API
-                        foreach (var tag in count.Keys.Where(k => k.StartsWith("api:")).OrderBy(k => k))
+                        foreach (var tag in count.Keys.Where(k => k.StartsWith("api:", StringComparison.Ordinal)).OrderBy(k => k))
                         {
                             string key = tag;
                             Switch(key, "    " + tag.Substring(4) + N(key), !LayerFilter.IsHidden(key), v => LayerFilter.Set(key, v));
