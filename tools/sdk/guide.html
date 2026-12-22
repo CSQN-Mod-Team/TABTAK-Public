@@ -72,7 +72,7 @@ tr { page-break-inside: avoid; }
 <tr><th>Field</th><th>Meaning</th></tr>
 <tr><td><code>id</code></td><td>2 to 64 characters: lower-case letters, digits, <code>. _ -</code>. Unique; TABTAK keeps your data folder and the player's approval under it.</td></tr>
 <tr><td><code>name</code>, <code>version</code>, <code>author</code>, <code>description</code></td><td>Shown on the plugin's page in TABTAK.</td></tr>
-<tr><td><code>run</code></td><td>The file to start, inside the folder: <code>.exe</code>, <code>.cmd</code>, <code>.bat</code>, <code>.py</code> or <code>.pyw</code>. Python runs with <code>py -3</code> (the Windows Python launcher) unless the player sets <code>PluginPython=</code>. Leave it out only for a plugin that just <code>provides</code> maps, elevation or an account (TABTAK 0.9.39 and later, see the appendix).</td></tr>
+<tr><td><code>run</code></td><td>The file to start, inside the folder: <code>.exe</code>, <code>.cmd</code>, <code>.bat</code>, <code>.py</code> or <code>.pyw</code>. Python runs with <code>py -3</code> (the Windows Python launcher) unless the player sets <code>PluginPython=</code>. Leave it out only for a plugin that just <code>provides</code> maps, elevation or an account (TABTAK 0.9.39 and later, see section 8 and the appendix).</td></tr>
 <tr><td><code>args</code></td><td>Optional command-line text for the program.</td></tr>
 <tr><td><code>api</code></td><td>Always 1 for now.</td></tr>
 <tr><td><code>permissions</code></td><td>What your plugin needs, from the table below. Ask only for what you use: players see the list before they turn it on.</td></tr>
@@ -222,7 +222,7 @@ static class Program
 <p>Keep your files in the folder named by <code>TABTAK_PLUGIN_DATA</code> (<code>p.data_dir</code> in Python, <code>tak.DataDir</code> in C#), not in the plugin folder: anything written to the plugin folder changes its fingerprint and turns the plugin off.</p>
 
 <h2>7. The example: Range rings</h2>
-<p>The SDK ships one example in both languages, <code>examples\range-rings-cs</code> and <code>examples\range-rings-py</code>. It uses almost every part of the API, so it is a good place to copy from:</p>
+<p>This example comes in both languages, <code>examples\range-rings-cs</code> and <code>examples\range-rings-py</code>. It uses almost every part of the API, so it is a good place to copy from:</p>
 <ul>
 <li>a <b>Range rings</b> tile, opening its page;</li>
 <li>a page with two text boxes (spacing, count), a tick box (labels) and the buttons <b>Rings on me</b>, <b>Clear</b> and <b>Share centre as marker</b>;</li>
@@ -232,7 +232,23 @@ static class Program
 </ul>
 <p>TABTAK's release check runs the Python example on every TABTAK release, so it always works with the current TABTAK.</p>
 
-<h2>8. Shipping your plugin</h2>
+<h2>8. The example: certificates for TAK and imagery</h2>
+<p><code>examples\certs-and-maps</code> is a plugin without a program (TABTAK 0.9.39 and later). While it is on, TABTAK uses the TAK Server account and the map server certificate it brings, and lists its map. Use it when your unit wants to hand out one folder instead of a set of steps.</p>
+<div class="two">
+<div class="fig"><img src="{{SHOTS}}/certs-example-crop.png"></div>
+<div>
+<p><b>Its keys are not real.</b> They are made for the example, are marked "NOT A REAL KEY" and open nothing, and its servers are <code>example.com</code> names. So it turns on and shows this page, but it doesn't connect and its map stays empty.</p>
+<p><b>To make your own:</b></p>
+<ol>
+<li>Copy the example to a folder that isn't in a public repository.</li>
+<li>In <code>plugin.json</code>, change the id, name, servers and passwords.</li>
+<li>Put your <code>.p12</code> files and the server's CA certificate in <code>certs</code>, and your map sources in <code>maps</code>.</li>
+<li>Run <code>python pack.py</code>. It checks the folder, tries the passwords, stops if a key is there that <code>plugin.json</code> doesn't name, and writes the zip for your players.</li>
+</ol>
+</div></div>
+<div class="note"><b>Anyone who has the plugin has the keys.</b> The password is in <code>plugin.json</code>, so it protects nothing by itself. Use an ordinary TAK account made for the plugin (never an admin's or your own) and a separate certificate for maps, give the zip only to people who may use it, and never put it in a public repository. If it gets out, revoke the certificates and give out new ones. The example's <code>README.md</code> has the details.</div>
+
+<h2>9. Shipping your plugin</h2>
 <ul>
 <li>Zip the plugin folder. Players unzip it into <code>Plugins</code>, press <b>Reload plugins</b> and turn it on.</li>
 <li>Tell players what it does and which permissions it asks for, and why.</li>
@@ -242,7 +258,7 @@ static class Program
 <li>Plugins are yours: the SDK's MIT licence asks only that you keep its copyright notice with copies of the SDK files you ship (such as <code>tabtak_plugin.py</code> or the dll).</li>
 </ul>
 
-<h2>9. Problems</h2>
+<h2>10. Problems</h2>
 <table>
 <tr><th>You see</th><th>Try</th></tr>
 <tr><td>"Can't be used: …" on the plugin's page</td><td><code>plugin.json</code> has a mistake; the page says which field.</td></tr>

@@ -63,6 +63,16 @@ MPASS=$(echo "$MT" | grep -c '^PASS' || true); MFAIL=$(echo "$MT" | grep -c '^FA
 [ "$MRC" -eq 0 ] || [ "$MFAIL" -gt 0 ] || { MFAIL=1; log "FAIL  map tool checks stopped early (exit $MRC, see map-tools.log)"; }
 log "map tools: $MPASS passed, $MFAIL failed"; FAILS=$((FAILS+MFAIL))
 
+rm -rf "$OUT/sdk-example"
+log "== Plugin SDK (certificate example, and no real key, password or server in the SDK)"
+ST="$($PY -I "$HERE/tests/test_plugin_sdk.py" "$OUT/sdk-example" 2>&1)"; SRC=$?; echo "$ST" > "$OUT/plugin-sdk.log"
+SPASS=$(echo "$ST" | grep -c '^PASS' || true); SFAIL=$(echo "$ST" | grep -c '^FAIL' || true); SPASS=${SPASS:-0}; SFAIL=${SFAIL:-0}
+[ "$SPASS" -gt 0 ] || SFAIL=$((SFAIL+1))
+[ "$SRC" -eq 0 ] || [ "$SFAIL" -gt 0 ] || { SFAIL=1; log "FAIL  plugin SDK checks stopped early (exit $SRC, see plugin-sdk.log)"; }
+log "plugin SDK: $SPASS passed, $SFAIL failed"; FAILS=$((FAILS+SFAIL))
+EXAMPLE="$OUT/sdk-example"; [ $WIN -eq 1 ] && EXAMPLE="$(cygpath -w "$EXAMPLE")"
+export TABTAK_GATE_EXAMPLE="$EXAMPLE"   # the feature checks turn it on in the running app
+
 [ -f "$HERE/tests/data/plain.mbtiles" ] || $PY -I "$HERE/tests/make_mbtiles.py" >/dev/null || { log "FAIL  tests/make_mbtiles.py"; FAILS=$((FAILS+1)); }
 rm -rf "$OUT/feature-check"   # never count, or send on, results of an earlier run
 WORK="$(mktemp -d)"; cp "$HERE"/tests/ReleaseCheck/bin/Release/net48/*.exe "$WORK/"; : > "$WORK/settings.ini"
@@ -103,7 +113,7 @@ fi
   echo "Run $(date -u '+%Y-%m-%d %H:%M UTC'). Result: **$([ $FAILS -eq 0 ] && echo "PASSED" || echo "FAILED ($FAILS)")**"
   echo
   echo "## Build, version and unit tests"
-  echo '```'; grep -E '^(PASS|FAIL|SKIP)|unit tests|map tools' "$OUT/gate.log"; echo '```'
+  echo '```'; grep -E '^(PASS|FAIL|SKIP)|unit tests|map tools|plugin SDK:' "$OUT/gate.log"; echo '```'
   echo
   echo "## Feature checks in the running app"
   echo "Every check below drives the real window: packets go over UDP, taps go through the map's own mouse handling, and pages are captured through WM_PRINT. Screenshots of each page are in feature-check/."

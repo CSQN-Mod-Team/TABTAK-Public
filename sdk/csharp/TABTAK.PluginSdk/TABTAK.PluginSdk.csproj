@@ -5,7 +5,7 @@
     <LangVersion>latest</LangVersion>
     <AssemblyName>TABTAK.PluginSdk</AssemblyName>
     <RootNamespace>Tabtak.PluginSdk</RootNamespace>
-    <Version>1.1.0</Version>
+    <Version>1.2.0</Version>
     <Product>TABTAK Plugin SDK</Product>
     <Copyright>MIT licence, see LICENSE</Copyright>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>

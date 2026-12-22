@@ -1,4 +1,4 @@
-# TABTAK Plugin SDK 1.1
+# TABTAK Plugin SDK 1.2
 
 Build your own additions to TABTAK's screen, the way ATAK plugins add to ATAK: menu tiles, side-panel pages, map layers, right-click entries and buttons on a marker's details page. You don't need TABTAK's source. The SDK is free under the MIT licence (see `LICENSE`); TABTAK itself stays closed.
 
@@ -14,6 +14,7 @@ A TABTAK plugin is a small separate program. TABTAK starts it, talks to it over 
 | `python/tabtak_plugin.py` | the Python 3.8+ module (one file, no other packages) |
 | `examples/range-rings-cs/` | the Range rings example in C# |
 | `examples/range-rings-py/` | the same example in Python |
+| `examples/certs-and-maps/` | a plugin without a program that brings a TAK Server account and a map server certificate, with throwaway keys, and `pack.py` to check and zip your own |
 
 ## Quick start (Python)
 
@@ -54,7 +55,7 @@ using (var tak = Plugin.Connect())
 
 ## Bringing maps, elevation or an account
 
-From TABTAK 0.9.39 a plugin can also bring map sources, map lists, elevation, a certificate for a map server and a TAK Server account, with or without a program: see "What a plugin can provide" in `PROTOCOL.md`.
+From TABTAK 0.9.39 a plugin can also bring map sources, map lists, elevation, a certificate for a map server and a TAK Server account, with or without a program: see "What a plugin can provide" in `PROTOCOL.md`. Start from `examples/certs-and-maps/`: its keys are made for the example and open nothing, and its `README.md` says how to put in your own and keep them safe.
 
 ## Rules a plugin lives by
 

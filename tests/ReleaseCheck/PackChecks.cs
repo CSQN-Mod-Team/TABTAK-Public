@@ -26,8 +26,14 @@ static partial class Program
     /// </summary>
     static void PackChecks()
     {
-        const string A = "plugin pack";
-        string real = Environment.GetEnvironmentVariable("TABTAK_GATE_PLUGIN");
+        PackChecks("plugin pack", Environment.GetEnvironmentVariable("TABTAK_GATE_PLUGIN"), "plugin-provides");
+        // The SDK's certificate example, with the throwaway keys tests/test_plugin_sdk.py made for this run.
+        string example = Environment.GetEnvironmentVariable("TABTAK_GATE_EXAMPLE");
+        if (!string.IsNullOrEmpty(example)) PackChecks("SDK certs", example, "certs-example");
+    }
+
+    static void PackChecks(string A, string real, string shot)
+    {
         bool own = string.IsNullOrEmpty(real);
         var host = Form.PluginHostForChecks;
         string dir = Path.Combine(Path.GetTempPath(), "tabtak-pack-" + Guid.NewGuid().ToString("N").Substring(0, 8));
@@ -84,9 +90,9 @@ static partial class Program
         ShowPageNow("plugin:" + p.Id);
         Check(A, "its page lists what it provides and says it has no program", () => Map.Side.Items.OfType<TextItem>().Count(t => t.Text.StartsWith("• ")) == v.Describe().Count
             && Map.Side.Items.OfType<TextItem>().Any(t => t.Text.StartsWith("It has no program")) && PanelButton("Turn on") != null);
-        CheckPageRender("plugin-provides");
+        CheckPageRender(shot);
         Directory.CreateDirectory(Path.Combine(Out, "guide"));
-        Shot("plugin-provides");
+        Shot(shot);
 
         PanelButton("Turn on").OnClick(); Pump(400);
         Check(A, "Turn on puts it on without starting anything (" + p.Status + ")", () => p.On && p.Status == "On" && p.Process == null);

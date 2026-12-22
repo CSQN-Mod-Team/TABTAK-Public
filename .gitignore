@@ -15,3 +15,11 @@ mapsources/*.xml
 catalogmaps/
 catalogs.txt
 __pycache__/
+# Plugin SDK: keys are never committed. The example's throwaway ones are made when the SDK is built.
+/sdk/**/*.p12
+/sdk/**/*.pfx
+/sdk/**/*.pem
+/sdk/**/*.key
+/sdk/**/*.cer
+/sdk/**/*.crt
+/sdk/**/dist/
