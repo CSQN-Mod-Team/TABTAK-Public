@@ -72,7 +72,7 @@ static partial class Program
     {
         Console.OutputEncoding = Encoding.UTF8;
         Out = Path.GetFullPath(args[0]); Repo = Path.GetFullPath(args[1]); Ver = args.Length > 2 ? args[2] : "";
-        GateFfmpeg = TakeEnv("TABTAK_FFMPEG"); GateVideoUrl = TakeEnv("TABTAK_GATE_VIDEO_URL");
+        GateFfmpeg = TakeEnv("TABTAK_FFMPEG"); GateVideoUrl = TakeEnv("TABTAK_GATE_VIDEO_URL"); GateMap = TakeEnv("TABTAK_GATE_MAP");
         Directory.CreateDirectory(Out);
         MainForm.Notifier = (o, text, title) => Notes.Add(title + ": " + text);
         Application.EnableVisualStyles();
@@ -1925,6 +1925,8 @@ static partial class Program
             if (Directory.Exists(sdir)) Directory.Delete(sdir, true);
             int n = BuiltInMaps.InstallSnapshot(sdir);
             Check("map sync", "on first start the snapshot lists every terrain's maps before the map server is reached", () => n == snap.Count && snap.All(kv => File.Exists(Path.Combine(sdir, kv.Key))));
+            Check("map sync", "terrains go by the map server's names, not Arma's world names", () => BuiltInMaps.SnapshotNames().Count > 0
+                && BuiltInMaps.SnapshotNames().All(kv => Terrain.Pretty(kv.Key) == kv.Value) && snap.All(kv => BuiltInMaps.SnapshotNames().ContainsKey(Terrain.WorldOf(kv.Key))));
             Check("map sync", "and only once per version", () => BuiltInMaps.InstallSnapshot(sdir) == 0);
         }
         else Results.Add("SKIP  " + "map sync".PadRight(14) + "no map server snapshot in this tree (the gate runs tools/sync-maps.py; the map server could not be reached)");
@@ -2961,6 +2963,26 @@ static partial class Program
         m.Dispose(); mb.Dispose(); relief.Dispose();
     }
 
+    static void LiveMapCheck(string[] at)
+    {
+        string world = at[0], name = Terrain.Pretty(world); double lat = double.Parse(at[1], System.Globalization.CultureInfo.InvariantCulture), lon = double.Parse(at[2], System.Globalization.CultureInfo.InvariantCulture);
+        BuiltInMaps.InstallSnapshot();
+        Send(SelfPort, Ev("SELF-1", "a-f-G-U-C", lat, lon, "Me").Replace("<detail>", "<detail><__armatak world=\"" + world + "\"/>"));
+        foreach (var layer in new[] { "Sat", "Topo" })
+        {
+            string file = world + "_" + layer + ".xml";
+            if (layer == "Topo") { ShowPageNow("basemap"); Shot("live-" + world + "-maps"); Tap(PanelButton("○ " + name + " Topo").Rect); Pump(200); Call(Form, "ClosePanel"); }
+            Check("live map", name + ": " + file + " is put up", () => WaitFor(() => string.Equals(Path.GetFileName(Cfg.Imagery ?? ""), file, StringComparison.OrdinalIgnoreCase), 8000));
+            foreach (int zoom in new[] { 11, 14, 17 })
+            {
+                Map.View.Zoom = zoom; Map.FollowSelf = true; Repaint(); Pump(500);
+                bool all = WaitFor(() => { Repaint(); return !(Map.Imagery as OnlineTileLayer)?.Incomplete ?? false; }, 20000);
+                Check("live map", name + " " + layer + " at zoom " + zoom + ": every tile on screen arrived", () => all);
+                Capture("live-" + world + "-" + layer + "-" + zoom).Dispose();
+            }
+        }
+    }
+
     static void Run()
     {
         // TABTAK_GATE_ONLY=performance runs just the performance checks (quick tuning loop).
@@ -2983,6 +3005,8 @@ static partial class Program
         Store = (TrackStore)Field(Form, "_store");
         // TABTAK_GATE_ONLY=packs runs just the checks of a plugin that provides things (TABTAK_GATE_PLUGIN names its folder).
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "packs") { PackChecks(); return; }
+        // TABTAK_GATE_MAP=<world>,<lat>,<lon> runs just this: that terrain's maps come up from the real map server.
+        if (!string.IsNullOrEmpty(GateMap)) { LiveMapCheck(GateMap.Split(',')); return; }
         // TABTAK_GATE_ONLY=video runs just the video checks.
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "video") { Directory.CreateDirectory(Path.Combine(Out, "guide")); VideoChecks(); VideoWindowChecks(); return; }
 

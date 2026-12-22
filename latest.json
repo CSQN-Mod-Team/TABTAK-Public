@@ -1,5 +1,5 @@
 {
-  "version": "0.9.41",
+  "version": "0.9.42",
   "url": "https://github.com/Roborob1234/TABTAK-Public/releases",
-  "notes": "Watch a pilot's video inside TABTAK, in a window on the map. Keep the new video folder beside TABTAK.exe."
+  "notes": "Watch a pilot's video inside TABTAK, beside the map. Adds the Golan Heights map. Keep the new video folder beside TABTAK.exe."
 }

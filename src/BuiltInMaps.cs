@@ -89,6 +89,21 @@ namespace ArmaTakMap
             }
         }
 
+        /// <summary>World name to terrain name, from the snapshot's "&lt;terrain&gt; Satellite" and "&lt;terrain&gt; Topo" map names.</summary>
+        public static Dictionary<string, string> SnapshotNames()
+        {
+            var names = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var kv in Snapshot)
+                try
+                {
+                    string map = System.Xml.Linq.XDocument.Parse(Text(SnapPrefix + kv.Key)).Root?.Element("name")?.Value.Trim() ?? "", world = Terrain.WorldOf(kv.Key);
+                    foreach (var end in new[] { " Satellite", " Topo" })
+                        if (world.Length > 0 && map.Length > end.Length && map.EndsWith(end, StringComparison.Ordinal)) names[world] = map.Substring(0, map.Length - end.Length);
+                }
+                catch { /* a map source without a readable name: the world name does */ }
+            return names;
+        }
+
         /// <summary>
         /// Puts the built-in snapshot of the map server's map sources into dir, once per TABTAK version, so a PC that
         /// has never reached the map server still lists every terrain's maps. Files already here are left as they are.

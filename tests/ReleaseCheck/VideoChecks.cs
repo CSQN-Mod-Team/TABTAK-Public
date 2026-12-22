@@ -65,7 +65,7 @@ static partial class Program
         .Invoke(Map, new object[] { new System.Windows.Forms.MouseEventArgs(System.Windows.Forms.MouseButtons.Left, 1, p.X, p.Y, 0) });
 
     // The run's own settings, taken out of the environment at once: a plugin inherits the environment, and its check lists every TABTAK name in it.
-    static string GateFfmpeg, GateVideoUrl;
+    static string GateFfmpeg, GateVideoUrl, GateMap;
     static string TakeEnv(string name) { string v = Environment.GetEnvironmentVariable(name); Environment.SetEnvironmentVariable(name, null); return v; }
 
     static void VideoWindowChecks()

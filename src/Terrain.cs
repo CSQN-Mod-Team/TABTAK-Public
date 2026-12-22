@@ -38,10 +38,17 @@ namespace ArmaTakMap
 
         public static bool IsFor(Tileset t, string world) => !string.IsNullOrEmpty(world) && t.World == world;
 
-        /// <summary>A readable terrain name: "chernarus_summer" -> "Chernarus Summer".</summary>
+        static Dictionary<string, string> _named;
+
+        /// <summary>
+        /// A readable terrain name. The map server's own when its map sources are built in ("sw70land" -> "Golan
+        /// Heights 70 km"), else made from the world name ("chernarus_summer" -> "Chernarus Summer").
+        /// </summary>
         public static string Pretty(string world)
         {
             if (string.IsNullOrEmpty(world)) return "";
+            if (_named == null) _named = BuiltInMaps.SnapshotNames();
+            if (_named.TryGetValue(world, out string name)) return name;
             return string.Join(" ", world.Split('_').Where(p => p.Length > 0).Select(p => char.ToUpperInvariant(p[0]) + p.Substring(1)));
         }
 
