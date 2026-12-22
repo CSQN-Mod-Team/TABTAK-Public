@@ -8,6 +8,12 @@ What changed in each TABTAK version, newest first. Downloads are on the
 - Updates are signed. TABTAK installs an update only when it is signed with a release key that is kept off GitHub, and
   warns you when a listed version isn't.
 
+## 0.9.47 (2026-12-23)
+
+- TAK Server: TABTAK connects again after the link drops. With a built-in or plugin account, every retry failed
+  with "A call to SSPI failed" until TABTAK was restarted.
+- When a secure connection fails, the TAK Server page now says why.
+
 ## 0.9.46 (2026-12-22)
 
 - Navigate to, with an off-screen arrow.

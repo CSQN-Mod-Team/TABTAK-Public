@@ -5,6 +5,8 @@ using System.IO.Compression;
 using System.Linq;
 using System.Net;
 using System.Reflection;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
 using ArmaTakMap;
 using ArmaTakMap.Plugins;
 
@@ -15,6 +17,16 @@ static partial class Program
         Directory.CreateDirectory(to);
         foreach (var f in Directory.GetFiles(from)) File.Copy(f, Path.Combine(to, Path.GetFileName(f)), true);
         foreach (var d in Directory.GetDirectories(from)) CopyTree(d, Path.Combine(to, Path.GetFileName(d)));
+    }
+
+    static void BuildChain(X509Certificate2 cert, X509Certificate2 ca)
+    {
+        using (var chain = new X509Chain())
+        {
+            chain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
+            chain.ChainPolicy.ExtraStore.Add(ca);
+            chain.Build(cert);
+        }
     }
 
     static HttpWebRequest Offered(string url) { var r = (HttpWebRequest)WebRequest.Create(url); ClientCert.Attach(r); return r; }
@@ -104,6 +116,16 @@ static partial class Program
             var acc = BuiltInTak.Get();
             Check(A, $"its TAK Server account is ready: {acc?.Username} ({acc?.RoleLabel}), {BuiltInTak.Source}", () => acc != null && acc.FromPlugin == p.Manifest.Name && acc.Host == v.TakHost
                 && acc.StreamPort == v.TakStreamPort && acc.Role == v.TakRole && acc.Cert.HasPrivateKey && acc.Ca != null && acc.Cert.NotAfter > DateTime.Now);
+            // On Windows a certificate taken from an imported collection loses its key here, and TABTAK could not reconnect (0.9.46).
+            Check(A, "its certificate keeps its key after a chain was built with it, as every TLS connection does", () =>
+            {
+                for (int i = 0; i < 3; i++)
+                {
+                    BuildChain(acc.Cert, acc.Ca);
+                    GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
+                }
+                return acc.Cert.GetRSAPrivateKey().SignData(new byte[8], HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1).Length > 0;
+            });
             ShowPageNow("takserver");
             Check(A, "the TAK Server page names the plugin the account is from", () => Map.Side.Items.OfType<TextItem>().Any(t => t.Text.StartsWith("Account " + acc.Username) && t.Text.Contains("(plugin " + p.Manifest.Name + ")")) && PanelButton("Use it:") != null);
             var link = (TakServerLink)Field(Form, "_tak");

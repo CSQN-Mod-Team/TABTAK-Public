@@ -29,6 +29,8 @@ namespace ArmaTakMap
         public int EnrollPort = 8446, StreamPort = 8089, MissionPort = 8443;
         /// <summary>A ready client certificate and the server's CA (the built-in account): no enrollment, no password.</summary>
         public X509Certificate2 Cert, Ca;
+        /// <summary>Opens the ready-made certificate again from its .p12, when its key can no longer be used.</summary>
+        public Func<X509Certificate2> Reopen;
         public bool BuiltIn;
         /// <summary>v0.9.39: the name of the plugin a built-in account came from, or null.</summary>
         public string FromPlugin;
@@ -107,6 +109,7 @@ namespace ArmaTakMap
         readonly BlockingCollection<string> _outbox = new BlockingCollection<string>(new ConcurrentQueue<string>(), 512);
         Thread _thread;
         volatile bool _running;
+        bool _heard;   // the server sent something on this connection
         Stream _stream;
         TcpClient _tcp;
 
@@ -162,6 +165,7 @@ namespace ArmaTakMap
             while (_running)
             {
                 var p = Profile;
+                bool offered = false; _heard = false;
                 try
                 {
                     var (client, ca) = LoadOrEnroll(p);
@@ -172,6 +176,7 @@ namespace ArmaTakMap
                     if (!connect.AsyncWaitHandle.WaitOne(10000)) throw new IOException("timed out connecting");
                     _tcp.EndConnect(connect);
                     var ssl = new SslStream(_tcp.GetStream(), false, (s, cert, chain, errors) => ServerTrusted(cert, ca));
+                    offered = true;
                     ssl.AuthenticateAsClient(p.Host, new X509CertificateCollection { client }, SslProtocols.Tls12, false);
                     _stream = ssl;
                     Connected = true;
@@ -187,7 +192,10 @@ namespace ArmaTakMap
                 catch (Exception ex)
                 {
                     if (!_running) break;
-                    Status = $"TAK Server {p.Host}: {ex.Message} (retrying in {backoff} s)";
+                    // Turned away with this certificate: its temporary key may be gone (Windows can drop it), so the next try
+                    // opens the .p12 again.
+                    if (offered && !_heard && p.Reopen != null) try { p.Cert = p.Reopen(); } catch { }
+                    Status = $"TAK Server {p.Host}: {Explain(ex)} (retrying in {backoff} s)";
                 }
                 Connected = false;
                 _missionPoke.Set();
@@ -198,6 +206,10 @@ namespace ArmaTakMap
             }
         }
 
+        /// <summary>The reason itself: .NET's TLS errors only say "see inner exception".</summary>
+        public static string Explain(Exception ex) =>
+            ex is AuthenticationException && ex.InnerException != null ? "the secure connection failed (" + ex.GetBaseException().Message.TrimEnd('.') + ")" : ex.Message;
+
         void ReadLoop(Stream s)
         {
             var buf = new byte[16384];
@@ -207,6 +219,7 @@ namespace ArmaTakMap
             {
                 int n = s.Read(buf, 0, buf.Length);
                 if (n <= 0) throw new IOException("the server closed the connection");
+                _heard = true;
                 for (int i = 0; i < n; i++) bytes.Add(buf[i]);
                 // Keep a multi-byte character split across reads whole.
                 int valid = Utf8Prefix(bytes);
@@ -575,8 +588,12 @@ namespace ArmaTakMap
             // UserKeySet, not EphemeralKeySet: Windows TLS (SChannel) cannot sign with an ephemeral key.
             var all = new X509Certificate2Collection();
             all.Import(p12, password, X509KeyStorageFlags.UserKeySet | X509KeyStorageFlags.Exportable);
-            var leaf = all.Cast<X509Certificate2>().FirstOrDefault(c => c.HasPrivateKey);
-            if (leaf == null) throw new IOException("no certificate with a key in " + P12Name);
+            // The certificate itself is opened on its own. One taken from the collection loses its key on Windows as soon as
+            // a chain is built with it, which TLS does when the server names the CAs it accepts: the first connection
+            // worked and every later one failed (0.9.20 to 0.9.46).
+            Func<X509Certificate2> open = () => new X509Certificate2(p12, password, X509KeyStorageFlags.UserKeySet | X509KeyStorageFlags.Exportable);
+            var leaf = open();
+            if (!leaf.HasPrivateKey) throw new IOException("no certificate with a key in " + P12Name);
             var ca = all.Cast<X509Certificate2>().FirstOrDefault(c => !c.HasPrivateKey && c.Subject == leaf.Issuer)
                      ?? all.Cast<X509Certificate2>().FirstOrDefault(c => !c.HasPrivateKey);
             if (ca == null && caCer != null) ca = new X509Certificate2(TakFraming.Der(Encoding.ASCII.GetString(caCer).Contains("-----BEGIN") ? Encoding.ASCII.GetString(caCer) : Convert.ToBase64String(caCer)));
@@ -585,7 +602,7 @@ namespace ArmaTakMap
             {
                 Host = V("host", ""), Username = leaf.GetNameInfo(X509NameType.SimpleName, false),
                 StreamPort = P("stream_port", 8089), MissionPort = P("mission_port", 8443), EnrollPort = P("enroll_port", 8446),
-                Role = V("role", "west"), Cert = leaf, Ca = ca, BuiltIn = true,
+                Role = V("role", "west"), Cert = leaf, Ca = ca, Reopen = open, BuiltIn = true,
             };
         }
 
