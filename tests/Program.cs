@@ -652,6 +652,19 @@ static class T
         // Security review S1: terrain names are plain identifiers only.
         Check(CotParser.CleanWorld(" Salkhad ") == "salkhad" && CotParser.CleanWorld("chernarus_summer") == "chernarus_summer", "plain terrain names kept");
         Check(CotParser.CleanWorld("altis\nImagery=\\\\evil\\share") == null && CotParser.CleanWorld("../x") == null && CotParser.CleanWorld("") == null, "terrain names with line breaks or paths refused");
+        // Hardening: coordinates the drawing code cannot draw, a map list that names a path, deep JSON, a slow regex.
+        {
+            string bad = "<event version='2.0' uid='BAD-1' type='u-d-f' time='2026-01-01T00:00:00Z' start='2026-01-01T00:00:00Z' stale='2026-01-01T01:00:00Z' how='h-e'>"
+                + "<point lat='NaN' lon='1e30' hae='0' ce='0' le='0'/><detail><link point='10,1e30'/><link point='Infinity,5'/><link point='10,20'/>"
+                + "<shape><ellipse major='1e30' minor='5' angle='0'/></shape></detail></event>";
+            var be = CotParser.Parse(bad);
+            Check(be.Count == 1 && be[0].Lat == 0 && be[0].Lon == 0 && be[0].Points.Count == 1 && be[0].Points[0].Lon == 20 && !be[0].HasEllipse,
+                "CoT with NaN, infinite or huge coordinates is drawn nowhere it cannot be");
+            Check(CotParser.OnEarth(32.5, 36.6) && !CotParser.OnEarth(double.NaN, 0) && !CotParser.OnEarth(0, double.PositiveInfinity) && !CotParser.OnEarth(91, 0), "OnEarth takes real coordinates only");
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            CotParser.Parse(string.Concat(System.Linq.Enumerable.Repeat("<?xml ", 11000)));
+            Check(sw.ElapsedMilliseconds < 2000, "a packet of unfinished XML declarations is refused quickly (" + sw.ElapsedMilliseconds + " ms)");
+        }
         var inj = CotParser.Parse("<event version=\"2.0\" uid=\"s\" type=\"a-f-G\" how=\"m-g\" time=\"2026-12-06T04:00:00Z\" start=\"2026-12-06T04:00:00Z\" stale=\"2026-12-06T04:05:00Z\"><point lat=\"1\" lon=\"1\"/><detail><__armatak world=\"altis&#10;Imagery=x\"/></detail></event>");
         Check(inj.Count == 1 && inj[0].World == null, "CoT terrain name with &#10; ignored");
 

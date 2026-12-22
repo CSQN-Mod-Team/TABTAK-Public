@@ -98,7 +98,13 @@ namespace ArmaTakMap
             InitEmergency();
             _tak = new TakServerLink(_store, Path.Combine(Settings.UserDir, "takserver"));
             _tak.ClientUid = () => _store.SelfUid ?? ("TABTAK-" + Environment.MachineName);
-            _store.TakServerAccount += ev => { _armaAccount = TakServerProfile.FromEvent(ev); _armaAccountAt = DateTime.UtcNow; UseTakServer(); };
+            _store.TakServerAccount += ev =>
+            {
+                // Arrives on a UDP thread; the TAK Server link is switched on the window's thread only.
+                var account = TakServerProfile.FromEvent(ev);
+                Action apply = () => { _armaAccount = account; _armaAccountAt = DateTime.UtcNow; UseTakServer(); };
+                if (IsHandleCreated && !IsDisposed && InvokeRequired) BeginInvoke(apply); else apply();
+            };
             _timer.Tick += OnTick;
             AllowDrop = true;
             _map.AllowDrop = true;
@@ -112,7 +118,6 @@ namespace ArmaTakMap
             Resize += (s, e) => LayoutChildren();
         }
 
-        int Px(float v) => (int)Math.Round(v * _dpi);
 
         /// <summary>Shows a message box. The release checks swap this out so nothing modal blocks them.</summary>
         public static Action<IWin32Window, string, string> Notifier =
@@ -156,13 +161,13 @@ namespace ArmaTakMap
             T("contacts", "Contacts", "contacts", () => TogglePage("contacts"), () => _page == "contacts");
             if (_settings.Chat)
             {
-                T("chat", "Chat", "chat", () => TogglePage("chat"), () => _page == "chat" || (_page ?? "").StartsWith("conv:"));
+                T("chat", "Chat", "chat", () => TogglePage("chat"), () => _page == "chat" || (_page ?? "").StartsWith("conv:", StringComparison.Ordinal));
                 _tools.Last().Badge = () => _store.Chat.Unread;
             }
             T("marker", "Drop marker", "marker", StartPlacing, () => _map.PlaceAt != null);
             T("shapes", "Shapes", "shapes", ToggleShapes, () => _map.Drawing != null);
-            T("nineline", "9-line", "nineline", OpenNineLineTool, () => (_page ?? "").StartsWith("nineline"));
-            T("medevac", "MEDEVAC", "medevac", OpenMedevacTool, () => (_page ?? "").StartsWith("medevac"));
+            T("nineline", "9-line", "nineline", OpenNineLineTool, () => (_page ?? "").StartsWith("nineline", StringComparison.Ordinal));
+            T("medevac", "MEDEVAC", "medevac", OpenMedevacTool, () => (_page ?? "").StartsWith("medevac", StringComparison.Ordinal));
             T("rangebearing", "Range & bearing", "rangebearing", () =>
             {
                 _map.ShowRangeBearing = !_map.ShowRangeBearing;
@@ -265,7 +270,7 @@ namespace ArmaTakMap
                 case "details": BuildDetailsPage(); break;
                 case "chat": BuildChatPage(); break;
                 case "emergency": BuildEmergencyPage(); break;
-                default: if (page.StartsWith("conv:")) BuildConversationPage(page.Substring(5)); else if (page.StartsWith("emergency-confirm:")) BuildEmergencyConfirmPage(page.Substring(18)); else if (page.StartsWith("mapsterrain:")) BuildTerrainMapsPage(page.Substring(12)); else if (page.StartsWith("medevac-zmist:")) BuildMedevacZMistPage(int.TryParse(page.Substring(14), out int zi) ? zi : -1); else BuildPluginPages(page); break;
+                default: if (page.StartsWith("conv:", StringComparison.Ordinal)) BuildConversationPage(page.Substring(5)); else if (page.StartsWith("emergency-confirm:", StringComparison.Ordinal)) BuildEmergencyConfirmPage(page.Substring(18)); else if (page.StartsWith("mapsterrain:", StringComparison.Ordinal)) BuildTerrainMapsPage(page.Substring(12)); else if (page.StartsWith("medevac-zmist:", StringComparison.Ordinal)) BuildMedevacZMistPage(int.TryParse(page.Substring(14), out int zi) ? zi : -1); else BuildPluginPages(page); break;
                 case "packages": BuildPackagesPage(); break;
                 case "import-choice": BuildImportChoicePage(); break;
                 case "shapes": BuildShapesPage(); break;
@@ -361,7 +366,7 @@ namespace ArmaTakMap
         }
 
         /// <summary>Another TAK endpoint: a unit with a chat endpoint (ArmaTAK gives one to players), not hostile, not us.</summary>
-        bool IsContact(CotEvent e) => !string.IsNullOrEmpty(e.Endpoint) && e.Uid != _store.SelfUid && e.Type.StartsWith("a-")
+        bool IsContact(CotEvent e) => !string.IsNullOrEmpty(e.Endpoint) && e.Uid != _store.SelfUid && e.Type.StartsWith("a-", StringComparison.Ordinal)
                                       && e.Affiliation != 'h' && e.Affiliation != 's' && e.Affiliation != 'j' && e.Affiliation != 'k' && !e.IsDrawing;
 
         void BuildDetailsPage()
@@ -392,7 +397,7 @@ namespace ArmaTakMap
                 var tt = _store.Snapshot().FirstOrDefault(x => x.Event.Uid == uid);
                 if (tt != null) { _map.FollowSelf = false; _map.CenterOn(tt.Event.Lat, tt.Event.Lon); }
             });
-            if (!nineLine && t.Package != MinePackage && uid != _store.SelfUid && (t.Event.Type.StartsWith("a-h") || t.Event.IsSpi || t.Event.Type.StartsWith("b-m-p-s-m")) && !t.Event.IsDrawing)
+            if (!nineLine && t.Package != MinePackage && uid != _store.SelfUid && (t.Event.Type.StartsWith("a-h", StringComparison.Ordinal) || t.Event.IsSpi || t.Event.Type.StartsWith("b-m-p-s-m", StringComparison.Ordinal)) && !t.Event.IsDrawing)
                 Side.Button("9-line on this…", () => { var tt = _store.Snapshot().FirstOrDefault(x => x.Event.Uid == uid)?.Event ?? t.Event; NewNineLine(tt); ShowPage("nineline"); });
             if (nineLine && t.Package == MinePackage)
             {
@@ -405,7 +410,7 @@ namespace ArmaTakMap
                 Side.Button("Delete request from all maps", () => DeleteMarker(evm));
             }
             else if (t.Package == MinePackage) { Side.Button("9-line on this…", () => { NewNineLine(t.Event); ShowPage("nineline"); }); AddMarkerEditor(t.Event); }
-            else if (_settings.Chat && t.Package == null && uid != _store.SelfUid && t.Event.Type.StartsWith("a-f") && !t.Event.IsDrawing)
+            else if (_settings.Chat && t.Package == null && uid != _store.SelfUid && t.Event.Type.StartsWith("a-f", StringComparison.Ordinal) && !t.Event.IsDrawing)
             {
                 string name = t.Event.DisplayName;
                 Side.Button("Message " + name + "…", () => { _store.Chat.SetTitle(uid, name); ShowPage("conv:" + uid); }, true);
@@ -1215,7 +1220,7 @@ namespace ArmaTakMap
             }
             Side.Heading("Message a player");
             var friends = _store.Snapshot().Where(t => t.Package == null && t.Event.Uid != _store.SelfUid
-                    && t.Event.Type.StartsWith("a-f") && !t.Event.IsDrawing)
+                    && t.Event.Type.StartsWith("a-f", StringComparison.Ordinal) && !t.Event.IsDrawing)
                 .OrderBy(t => t.Event.DisplayName).ToList();
             if (friends.Count == 0) Side.Text("Your team appears here once ArmaTAK sends it.");
             foreach (var t in friends)
@@ -1566,9 +1571,13 @@ namespace ArmaTakMap
             try
             {
                 Directory.CreateDirectory(Settings.UserDir);
-                File.WriteAllLines(MarkerFile, MyMarkers.Select(CotWriter.For).Select(x => x.Replace("<?xml version=\"1.0\" encoding=\"UTF-8\"?>", "")));
+                // Written beside the file first, so a crash or a full disk mid-write never costs the saved markers.
+                string tmp = MarkerFile + ".tmp";
+                File.WriteAllLines(tmp, MyMarkers.Select(CotWriter.For).Select(x => x.Replace("<?xml version=\"1.0\" encoding=\"UTF-8\"?>", "")));
+                File.Copy(tmp, MarkerFile, true);
+                File.Delete(tmp);
             }
-            catch { }
+            catch (Exception ex) { AppLog.Error("Your markers could not be saved", ex); }
         }
 
         void LoadMarkers()
@@ -1579,7 +1588,7 @@ namespace ArmaTakMap
                 var evs = CotParser.Parse(File.ReadAllText(MarkerFile));
                 if (evs.Count > 0) _store.ApplyPackage(MinePackage, evs);
             }
-            catch { }
+            catch (Exception ex) { AppLog.Error("Your saved markers could not be read", ex); }
         }
 
         /// <summary>The first two buttons on the page of a marker or shape made here: Move… and Publish, half width.</summary>
@@ -1627,21 +1636,21 @@ namespace ArmaTakMap
             if (!ev.IsDrawing)
             {
                 Side.Heading("Type on the Arma map");
-                string unitFn = ev.Type.StartsWith("a-") && ev.Type.Length > 6 && ev.Type.Substring(4, 2) == "G-" ? ev.Type.Substring(6) : "";
+                string unitFn = ev.Type.StartsWith("a-", StringComparison.Ordinal) && ev.Type.Length > 6 && ev.Type.Substring(4, 2) == "G-" ? ev.Type.Substring(6) : "";
                 foreach (var (tname, type) in MarkerTypes)
                 {
                     string tt = type;
-                    bool on = ev.ArmaMarker == null && (ev.Type == tt || (tt.StartsWith("a-") && unitFn.Length > 0 && ev.Type.StartsWith(tt + "-")));
+                    bool on = ev.ArmaMarker == null && (ev.Type == tt || (tt.StartsWith("a-", StringComparison.Ordinal) && unitFn.Length > 0 && ev.Type.StartsWith(tt + "-")));
                     Side.Button(tname, () =>
                     {
                         // Enemy / Friendly keep the unit's function.
-                        ev.Type = tt.StartsWith("a-") && unitFn.Length > 0 ? tt + "-" + unitFn : tt;
+                        ev.Type = tt.StartsWith("a-", StringComparison.Ordinal) && unitFn.Length > 0 ? tt + "-" + unitFn : tt;
                         ev.ArmaMarker = null; ev.IconsetPath = null;
                         PublishMarker(ev); ShowPageNow("details");
                     }, on, half: true);
                 }
                 Side.Heading("Arma unit");
-                char aff = ev.Type.StartsWith("a-h") ? 'h' : 'f';
+                char aff = ev.Type.StartsWith("a-h", StringComparison.Ordinal) ? 'h' : 'f';
                 foreach (var (uname, fn) in UnitFunctions)
                 {
                     string f = fn;
@@ -1759,7 +1768,7 @@ namespace ArmaTakMap
         void PublishPackage(string file, DataPackage pkg, string mission)
         {
             var now = DateTime.UtcNow;
-            var cot = pkg.Events.Where(e => !string.IsNullOrEmpty(e.Uid) && !e.Type.StartsWith("y-a-") && !e.IsChat && !e.IsDelete)
+            var cot = pkg.Events.Where(e => !string.IsNullOrEmpty(e.Uid) && !e.Type.StartsWith("y-a-", StringComparison.Ordinal) && !e.IsChat && !e.IsDelete)
                 .Select(e => TakFraming.PackageItemCot(e, now)).ToList();
             AppLog.Info($"Publishing data package {pkg.Name} ({cot.Count} items, file {Path.GetFileName(file)}) to TAK mission {mission}");
             _lastImportReport = (string.IsNullOrEmpty(_lastImportReport) ? "" : _lastImportReport + "\n") + $"{pkg.Name}: publishing to {mission}…";

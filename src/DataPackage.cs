@@ -53,7 +53,7 @@ namespace ArmaTakMap
                 if (manifest != null) ReadManifest(ReadEntry(manifest));
                 foreach (var e in zip.Entries)
                 {
-                    if (e == manifest || e.Length == 0 || e.FullName.EndsWith("/")) continue;
+                    if (e == manifest || e.Length == 0 || e.FullName.EndsWith("/", StringComparison.Ordinal)) continue;
                     string name = e.FullName.Replace('\\', '/');
                     if (e.Length > MaxEntryBytes) { Skipped.Add(name + " (too large)"); continue; }
                     string ext = Path.GetExtension(name).ToLowerInvariant();

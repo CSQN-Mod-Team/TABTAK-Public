@@ -54,7 +54,7 @@ namespace ArmaTakMap
             var v = ev.Video;
             string uid = ev.Uid, title = VideoTitle(ev);
             yield return ("▶ Watch video", () => WatchVideo(v, title));
-            if (ev.NineLine == null && !ev.Type.StartsWith("a-h")) yield return ("Details", () => _map.Select(uid));
+            if (ev.NineLine == null && !ev.Type.StartsWith("a-h", StringComparison.Ordinal)) yield return ("Details", () => _map.Select(uid));
         }
     }
 }

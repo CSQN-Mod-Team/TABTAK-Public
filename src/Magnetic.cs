@@ -55,7 +55,7 @@ namespace ArmaTakMap
                     {
                         var f = line.Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
                         if (first) { first = false; if (f.Length > 1) m.Name = f[1]; continue; }
-                        if (f.Length < 6 || f[0].StartsWith("9999")) continue;
+                        if (f.Length < 6 || f[0].StartsWith("9999", StringComparison.Ordinal)) continue;
                         int n = int.Parse(f[0]), mm = int.Parse(f[1]);
                         if (n < 1 || n > NMax || mm > n) continue;
                         int i = n * (n + 1) / 2 - 1 + mm;

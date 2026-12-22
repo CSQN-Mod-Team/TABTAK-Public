@@ -20,12 +20,11 @@ namespace ArmaTakMap
         GeoPoint? _nlIp, _nlEgress;   // null = keyhole or not set
         double _nlKeyholeKm = 8;      // a keyhole IP's line 3: km for rotary wing, NM for fixed wing
         string _nlNote;               // what the last send did, or what is missing
-        FieldItem _nlFocusField;
 
         /// <summary>Main menu / top bar: opens the builder (a new 9-line if none is in progress).</summary>
         void OpenNineLineTool()
         {
-            if (_page != null && _page.StartsWith("nineline")) { ClosePanel(); return; }
+            if (_page != null && _page.StartsWith("nineline", StringComparison.Ordinal)) { ClosePanel(); return; }
             if (_nl == null) NewNineLine(null);
             ShowPage("nineline");
         }
@@ -42,8 +41,8 @@ namespace ArmaTakMap
             if (on != null)
             {
                 SetNineLineTarget(on.Lat, on.Lon, on.Hae);
-                if (on.Type.StartsWith("a-h")) _nlType = on.Type;
-                if (on.Type.StartsWith("a-")) _nl.Description = MapView.Describe(on.Type).Split(new[] { "  [" }, StringSplitOptions.None)[0];
+                if (on.Type.StartsWith("a-h", StringComparison.Ordinal)) _nlType = on.Type;
+                if (on.Type.StartsWith("a-", StringComparison.Ordinal)) _nl.Description = MapView.Describe(on.Type).Split(new[] { "  [" }, StringSplitOptions.None)[0];
             }
         }
 
@@ -74,7 +73,7 @@ namespace ArmaTakMap
         {
             if (double.IsNaN(_nlLat)) return _store.Self?.Event;
             return _store.Snapshot().Select(t => t.Event)
-                .Where(e => e.Type.StartsWith("a-f") && !e.IsDrawing && e.NineLine == null && (e.Uid == _store.SelfUid || !e.Type.StartsWith("a-f-G-E")))
+                .Where(e => e.Type.StartsWith("a-f", StringComparison.Ordinal) && !e.IsDrawing && e.NineLine == null && (e.Uid == _store.SelfUid || !e.Type.StartsWith("a-f-G-E", StringComparison.Ordinal)))
                 .OrderBy(e => GeoMath.Distance(_nlLat, _nlLon, e.Lat, e.Lon)).FirstOrDefault();
         }
 
@@ -214,7 +213,7 @@ namespace ArmaTakMap
             dci.Changed = () => n.Dci = dci.Value.Trim().ToUpperInvariant();
 
             Side.Heading(_nlUid == null ? "Send" : "Send again");
-            if (_nlNote != null) Side.Text(_nlNote, _nlNote.StartsWith("Sent") ? SidePanel.Accent : Color.Orange, 13);
+            if (_nlNote != null) Side.Text(_nlNote, _nlNote.StartsWith("Sent", StringComparison.Ordinal) ? SidePanel.Accent : Color.Orange, 13);
             Side.Button(_nlUid == null ? "Send 9-line" : "Send updated 9-line", SendNineLine, true);
             Side.Button("New 9-line", () => { NewNineLine(null); ShowPageNow("nineline"); }, half: true);
             Side.Button("Close", ClosePanel, half: true);
@@ -309,7 +308,7 @@ namespace ArmaTakMap
                     if (Find(gone) is CotEvent g) DeleteMarker(g);
             var target = new CotEvent
             {
-                Uid = id, Type = _nlType.StartsWith("a-h") ? _nlType : "a-h-G", Lat = _nlLat, Lon = _nlLon, Hae = _nlHae, Callsign = name,
+                Uid = id, Type = _nlType.StartsWith("a-h", StringComparison.Ordinal) ? _nlType : "a-h-G", Lat = _nlLat, Lon = _nlLon, Hae = _nlHae, Callsign = name,
                 Remarks = "", NineLine = n.Clone(), Time = DateTime.UtcNow, Stale = DateTime.UtcNow + CotWriter.MarkLife,
             };
             ok &= PublishMarker(target);
@@ -338,7 +337,7 @@ namespace ArmaTakMap
         /// <summary>Right-click / long-press menu on a hostile contact or marker (v0.9.15).</summary>
         List<(string Label, Action Run)> NineLineContextItems(CotEvent ev)
         {
-            if (ev == null || ev.IsDrawing || !ev.Type.StartsWith("a-h")) return null;
+            if (ev == null || ev.IsDrawing || !ev.Type.StartsWith("a-h", StringComparison.Ordinal)) return null;
             string uid = ev.Uid;
             var items = new List<(string Label, Action Run)>();
             if (ev.NineLine != null)

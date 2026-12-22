@@ -68,9 +68,9 @@ namespace ArmaTakMap
         {
             _dirty = true;
             _map.Invalidate();
-            if (_page != null && (_page == "menu" || _page == "plugins" || _page.StartsWith("plugin:"))) ShowPage(_page);
+            if (_page != null && (_page == "menu" || _page == "plugins" || _page.StartsWith("plugin:", StringComparison.Ordinal))) ShowPage(_page);
             else if (_page == "radios" || (_page == "harris" || _page == "harris-ch") && HarrisStandIn(out _) != null) ShowPage("radios");
-            else if (_page != null && _page.StartsWith("pp:") && !PluginPageExists(_page)) ClosePanel();
+            else if (_page != null && _page.StartsWith("pp:", StringComparison.Ordinal) && !PluginPageExists(_page)) ClosePanel();
         }
 
         Dictionary<string, object> PluginWelcome(Plugin p)
@@ -176,7 +176,7 @@ namespace ArmaTakMap
             switch (type)
             {
                 case "log":
-                    p.Note("log: " + (m.S("text") ?? ""));
+                    { string text = m.S("text") ?? ""; p.Note("log: " + (text.Length > 16384 ? text.Substring(0, 16384) + "…" : text)); }
                     return null;
                 case "subscribe":
                     if (!p.Has(Perm.Contacts)) return "needs the \"contacts\" permission";
@@ -359,6 +359,8 @@ namespace ArmaTakMap
                 var evs = CotParser.Parse(xml);
                 if (evs.Count != 1) return "xml must hold exactly one <event>";
                 ev = evs[0];
+                // Send what was checked, not the text as given: anything after the one event is dropped.
+                if (ev.Source != null) xml = ev.Source.ToString(System.Xml.Linq.SaveOptions.DisableFormatting);
             }
             if (PluginBlockedTypes.Any(b => ev.Type.StartsWith(b, StringComparison.Ordinal))) return "type " + ev.Type + " can't be sent by a plugin (use chat.send or cot.delete)";
             if (ev.Uid == _store.SelfUid || ev.Uid == MyUid) return "a plugin can't send as your own position";
@@ -478,8 +480,8 @@ namespace ArmaTakMap
         bool BuildPluginPages(string page)
         {
             if (page == "plugins") { BuildPluginsPage(); return true; }
-            if (page.StartsWith("plugin:")) { BuildPluginInfoPage(page.Substring(7)); return true; }
-            if (page.StartsWith("pp:")) { BuildPluginPage(page); return true; }
+            if (page.StartsWith("plugin:", StringComparison.Ordinal)) { BuildPluginInfoPage(page.Substring(7)); return true; }
+            if (page.StartsWith("pp:", StringComparison.Ordinal)) { BuildPluginPage(page); return true; }
             return false;
         }
 
