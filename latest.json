@@ -3,6 +3,6 @@
   "url": "https://github.com/Roborob1234/TABTAK-Public/releases",
   "notes": "Fixes the TAK Server link: TABTAK connects again after the link drops. Before, every retry failed with 'A call to SSPI failed' until TABTAK was restarted. If a secure connection fails, the TAK Server page now says why.",
   "download": "https://github.com/Roborob1234/TABTAK-Public/releases/download/v0.9.47/TABTAK-0.9.47-public.zip",
-  "size": 11629249,
-  "sha256": "07e9296e14847217405672b559e9e7f4068ef309a4fb402a61914ec147dcb8c3"
+  "size": 11632119,
+  "sha256": "1b8ff4e8e2cfe5a80bb4a724fee9f204f99905432e22622829935bbebbefc0df"
 }
