@@ -15,3 +15,4 @@ latest.json text eol=lf
 *.gz   binary
 *.tif  binary
 *.mbtiles binary
+*.pdf  binary
