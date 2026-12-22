@@ -21,6 +21,8 @@ namespace ArmaTakMap
         /// the RSA modulus in base64; the exponent is always 65537. There is no setting that changes this list.</summary>
         public static string[] Trusted =
         {
+            "ttkJgQi09weZ03yrPZh8VZET/WJylIN5/cg+b8tIncR5YRsfIbkUMGztZsaT6KuKbuOwu9q9h8PPPa4fYMmZotGlZKEIklBKI3OzjI3p3zag5K+jfj6RLp3ifZ2kbR0hb85xMwlODRU99f+YtZ0Y+sNlx8uEj5AzdlGtud8GJuC73aoSwHYhPcV+TOzL4aT4BNWQtzOF1EwGUHXq5lDVin0w6j4iCks+lNuwOEj7hN1W5WYZA4nvAWJC/lxHsXlSK0sRQYyNCI+XxsaOC+7N0/zim0CBanPBXidwzLCCrfGzgtRlDLhQhvXinMHvcHCmrHRlQ/qKgJ8gutd6bhUXQ3qJFLXaS43mBOO/vECCWu7zueOkwAM8/O5Ab0nNHg7F5hJivcxaTrzqBJ8f/vHa/oXeWAnLkq4hFFjLDXzDspZgEwVV0qQz5cAnDblu1X+LUFb3awTNN+Js7fnc77EVqy90wM+qQcYl0sy6EzTH48AohYN+KS1uTsw6apCitPxt",   // release key
+            "mugDQh7f71PDqAWxSUIMU4p3F0ZBQxipiXNsEtxn0sUXpHMa9HtxoTombF9VFiRJ3+L5Ze+9TXQdc05nvE2hrtMYsIs1Zn1oZ9+N8eIBbtZtMlEbQhuTyhKPtFlIKu6rzvxKE7vQ4nQEJnCBX3WFDsIx9/8NkeUp63Z/sRHoOlqrNYlkuNLBC5IiCYe7v2vracGa7S0tvNQY7eaI91cD5An0QnRdFowazGjQ2HgnrwKWPF5D7iVfyts+FNH+x3bcpfYP+EnYLGTmKczFXOL5RA021zYh5mI0P8fh5k73ic6++YZ3t6PVW97CKscxbpZrBbP5wSexxknLYdNgNTJJ/238gZFCUoQS1dOca6U4tTsU1F9nwVliyhfpuETGHb3TwzVtVYtGWQenThv5ZKiJKPjZMYzOonlAnuHM7ub+wRLKYU3YkKk0LmD/8lh8kmYJFGab11KwsHbwcmPtaRqeog3hQpRbgs09IJiRrCToPpjkd4TlJckiXxPI4m1qJAnt",   // spare key
         };
 
         const int KeyBytes = 384;
