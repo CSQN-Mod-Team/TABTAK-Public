@@ -1856,6 +1856,19 @@ static partial class Program
             && Read("lythium_Sat.xml") != null && Read("kujari_Topo.xml") != null && Read("dcs_test_Sat.xml") != null);
         Check("map sync", "a terrain that already had a map also gets the map the server added (Lythium Satellite)", () => Read("lythium_Sat.xml").Contains("Lythium Satellite"));
         Check("map sync", "a map source the server changed is updated on this PC", () => Read("lythium_Topo.xml").Contains("/lythium/") && r.Updated == 1 && r.Added == 3);
+        Check("numbers", "a decimal point on every PC, whatever the Windows region", () =>
+        {
+            var was = Thread.CurrentThread.CurrentCulture; var wasDef = System.Globalization.CultureInfo.DefaultThreadCurrentCulture;
+            try
+            {
+                Thread.CurrentThread.CurrentCulture = new System.Globalization.CultureInfo("de-DE");
+                bool comma = (36.5).ToString("0.0") == "36,5";
+                Startup.UseDecimalPoint();
+                string other = null; var t = new Thread(() => other = $"{1234.5:0.0}"); t.Start(); t.Join();
+                return comma && (36.5).ToString("0.0") == "36.5" && $"{1234.5:0.0}" == "1234.5" && other == "1234.5";
+            }
+            finally { Thread.CurrentThread.CurrentCulture = was; System.Globalization.CultureInfo.DefaultThreadCurrentCulture = wasDef; }
+        });
         Check("map sync", "sources on another server are refused (security review S7)", () => !File.Exists(Path.Combine(dir, "kujari_x_Topo.xml")) && !File.Exists(Path.Combine(dir, "x_Topo.xml")));
         Check("map sync", "a map list terrain whose name is a path is left out, and files stay inside the map folder", () =>
         {

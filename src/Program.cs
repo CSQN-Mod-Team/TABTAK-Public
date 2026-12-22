@@ -8,6 +8,15 @@ namespace ArmaTakMap
     /// those are written only on request (Add to Field Tablet, or --register).</summary>
     public static class Startup
     {
+        /// <summary>Numbers read the same on every PC: a decimal point, whatever the Windows region says.
+        /// Players read coordinates and ranges to each other, so one format avoids mix-ups.</summary>
+        public static void UseDecimalPoint()
+        {
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+            System.Globalization.CultureInfo.DefaultThreadCurrentCulture = inv;
+            Thread.CurrentThread.CurrentCulture = inv;
+        }
+
         public static string BeforeWindow() { var note = Settings.MigrateFromOldName(); BuiltInMaps.Install(); BuiltInMaps.InstallSnapshot(); return note; }
     }
 
@@ -19,6 +28,7 @@ namespace ArmaTakMap
         [STAThread]
         static int Main(string[] args)
         {
+            Startup.UseDecimalPoint();
             Startup.BeforeWindow();
             var settings = Settings.Load();
             for (int i = 0; i < args.Length; i++)
