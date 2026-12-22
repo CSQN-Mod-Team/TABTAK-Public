@@ -1,7 +1,4 @@
 using System;
-using System.IO;
-using System.Net;
-using System.Text;
 using System.Text.RegularExpressions;
 
 namespace ArmaTakMap
@@ -11,9 +8,11 @@ namespace ArmaTakMap
     /// latest.json in the root of the TABTAK repository, and says when a newer release is out:
     ///   {"version": "0.9.37", "url": "https://github.com/.../releases", "notes": "What changed"}
     /// A GitHub "latest release" answer (tag_name, html_url, body) is read the same way, so UpdateUrl= can point at
-    /// .../releases/latest too. The check itself downloads nothing else and installs nothing.
+    /// .../releases/latest too (it has no signature, so it counts as unsigned). The check itself downloads nothing else and installs nothing.
     /// v0.9.45: "download" (the release zip), "size" (bytes) and "sha256" let TABTAK install the release when you press
     /// Update now (Updater.cs). Without all three, or with an address that isn't this project's release, only the page is offered.
+    /// v0.9.47: "signature" must be there too, made with a key kept off GitHub (UpdateSign.cs). An unsigned or wrongly
+    /// signed release is never installed, and the Updates page says so.
     /// The check is https only (http only for this PC, for testing), the answer is capped at 64 KB, and the page it
     /// opens must be https.
     /// </summary>
@@ -21,13 +20,21 @@ namespace ArmaTakMap
     {
         public string Version = "", Url = "", Notes = "";
         public string Download = "", Sha256 = ""; public long Size;
+        public string Signature = "";
+        /// <summary>Checked every time it is asked, so nothing can be changed after the check.</summary>
+        public bool Signed => UpdateSign.Verify(this, Signature);
+        /// <summary>The notes as the Updates page shows them.</summary>
+        public string ShortNotes => Notes.Length > 500 ? Notes.Substring(0, 500) + "…" : Notes;
         /// <summary>TABTAK can fetch and check this release itself.</summary>
-        public bool CanInstall => Download.Length > 0 && Sha256.Length == 64 && Size > 0 && Size <= Updater.MaxBytes;
+        public bool CanInstall => HasDownload && Signed;
+        public bool HasDownload => Download.Length > 0 && Sha256.Length == 64 && Size > 0 && Size <= UpdateCheck.MaxBytes;
     }
 
-    public static class UpdateCheck
+    public static partial class UpdateCheck
     {
         public const string DefaultUrl = "https://raw.githubusercontent.com/Roborob1234/TABTAK-Public/main/latest.json";
+        const string ReleaseRoot = "/Roborob1234/TABTAK-Public/releases/download/";
+        public const long MaxBytes = 200L * 1024 * 1024;
         public const string DefaultPage = "https://github.com/Roborob1234/TABTAK-Public/releases";
 
         /// <summary>Reads a latest.json or a GitHub release answer. Null when it has no usable version.
@@ -43,12 +50,12 @@ namespace ArmaTakMap
             if (!SafePage(u.Url)) u.Url = "";
             string down = Field(json, "download") ?? "", sha = Field(json, "sha256") ?? "";
             var size = Regex.Match(json, "\"size\"\\s*:\\s*([0-9]{1,12})\\b");
-            if (size.Success && Regex.IsMatch(sha, @"^[0-9a-fA-F]{64}\z") && Updater.SafeDownload(down, ver, source))
+            if (size.Success && Regex.IsMatch(sha, @"^[0-9a-fA-F]{64}\z") && SafeDownload(down, ver, source))
             {
                 u.Download = down; u.Sha256 = sha.ToLowerInvariant();
                 u.Size = long.Parse(size.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
             }
-            if (u.Notes.Length > 500) u.Notes = u.Notes.Substring(0, 500) + "…";
+            u.Signature = Field(json, "signature") ?? "";
             return u;
         }
 
@@ -91,28 +98,14 @@ namespace ArmaTakMap
         public static bool SafeSource(string url) =>
             Uri.TryCreate(url ?? "", UriKind.Absolute, out var u) && (u.Scheme == Uri.UriSchemeHttps || (u.Scheme == Uri.UriSchemeHttp && u.IsLoopback));
 
-        /// <summary>Fetches and reads the version file. Throws on network errors or a refused address.</summary>
-        public static UpdateInfo Fetch(string url)
+        /// <summary>A zip of this project's GitHub release for that version. A test address on this PC is allowed only
+        /// when the version file came from this PC too.</summary>
+        public static bool SafeDownload(string url, string version, string source)
         {
-            if (!SafeSource(url)) throw new InvalidOperationException("the update address must be https");
-            ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
-            var req = (HttpWebRequest)WebRequest.Create(url);
-            req.UserAgent = "TABTAK/" + Settings.AppVersion + " (update check)";
-            req.Accept = "application/json";
-            req.Timeout = 15000; req.ReadWriteTimeout = 15000;
-            using (var resp = req.GetResponse())
-            using (var s = resp.GetResponseStream())
-            {
-                var ms = new MemoryStream(); var buf = new byte[8192]; int n;
-                while ((n = s.Read(buf, 0, buf.Length)) > 0)
-                {
-                    ms.Write(buf, 0, n);
-                    if (ms.Length > 64 * 1024) throw new InvalidDataException("the version file is too big");
-                }
-                var u = Parse(Encoding.UTF8.GetString(ms.ToArray()), url);
-                if (u == null) throw new InvalidDataException("no version in the answer");
-                return u;
-            }
+            if (!Uri.TryCreate(url ?? "", UriKind.Absolute, out var u) || !u.AbsolutePath.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)) return false;
+            if (u.Scheme == Uri.UriSchemeHttps && u.IsDefaultPort && u.UserInfo.Length == 0 && u.Host.Equals("github.com", StringComparison.OrdinalIgnoreCase))
+                return u.AbsolutePath.StartsWith(ReleaseRoot + "v" + version + "/", StringComparison.OrdinalIgnoreCase);
+            return u.Scheme == Uri.UriSchemeHttp && u.IsLoopback && Uri.TryCreate(source ?? "", UriKind.Absolute, out var s) && s.Scheme == Uri.UriSchemeHttp && s.IsLoopback;
         }
     }
 }

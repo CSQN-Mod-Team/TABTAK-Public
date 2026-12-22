@@ -21,5 +21,6 @@ details, and wait for a reply.
 - Handling of data from the network: Cursor-on-Target, NMEA, data packages, map tiles, video streams.
 - Storage and use of TAK Server accounts and client certificates.
 
-Updates are not code-signed. TABTAK trusts the update file on this repository's `main` branch, which carries
-the size and SHA-256 of the release it should download.
+From 0.9.47 on, TABTAK installs an update only when the update file on this repository's `main` branch is signed with
+a release key that is not kept on GitHub (`src/UpdateSign.cs`, `tools/sign/README.md`). The signature covers the
+version, size, SHA-256, page address and notes. Releases have no Windows code signature (Authenticode).

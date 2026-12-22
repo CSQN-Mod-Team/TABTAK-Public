@@ -1,8 +1,5 @@
 {
-  "version": "0.9.46",
+  "version": "0.9.47",
   "url": "https://github.com/Roborob1234/TABTAK-Public/releases",
-  "notes": "Navigate to: a line, bearing, range and time to any contact, marker or point, with an arrow at the map's edge. Measure: pin a range and bearing line, range rings or a bullseye and share it, as ATAK and WinTAK do. Digital pointer: show everyone a spot. Lines keep their weight, and TAK sketches and marker outlines now show. A 9-line can go to one aircraft, with its reply shown on the page. The user manual and the button guide open from Settings.",
-  "download": "https://github.com/Roborob1234/TABTAK-Public/releases/download/v0.9.46/TABTAK-0.9.46-public.zip",
-  "size": 11629249,
-  "sha256": "07e9296e14847217405672b559e9e7f4068ef309a4fb402a61914ec147dcb8c3"
+  "notes": "Updates are signed: TABTAK now installs an update only when it is signed with a release key that is kept off GitHub, and warns you when a listed version isn't."
 }

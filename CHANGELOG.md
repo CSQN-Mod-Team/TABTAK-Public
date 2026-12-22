@@ -3,6 +3,11 @@
 What changed in each TABTAK version, newest first. Downloads are on the
 [Releases page](https://github.com/Roborob1234/TABTAK-Public/releases). Add a section here with every version bump.
 
+## 0.9.47 (unreleased)
+
+- Updates are signed. TABTAK installs an update only when it is signed with a release key that is kept off GitHub, and
+  warns you when a listed version isn't.
+
 ## 0.9.46 (2026-12-22)
 
 - Navigate to, with an off-screen arrow.
