@@ -1,0 +1,17 @@
+# Scripts and the update file keep Unix line endings on every PC, so Git Bash can run them
+# and the update file reads the same everywhere.
+*.sh        text eol=lf
+*.py        text eol=lf
+latest.json text eol=lf
+
+# Never treated as text.
+*.bin  binary
+*.ico  binary
+*.png  binary
+*.jpg  binary
+*.p12  binary
+*.cer  binary
+*.zip  binary
+*.gz   binary
+*.tif  binary
+*.mbtiles binary

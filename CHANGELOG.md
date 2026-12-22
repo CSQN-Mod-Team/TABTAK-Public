@@ -1,0 +1,48 @@
+# Changelog
+
+What changed in each TABTAK version, newest first. Downloads are on the
+[Releases page](https://github.com/Roborob1234/TABTAK-Public/releases). Add a section here with every version bump.
+
+## Unreleased
+
+- Plugin SDK 1.2: an example plugin that brings certificates for a TAK Server and for map imagery.
+- Release check: the certificate example runs last and its folder stays out of the plugins' environment.
+
+## 0.9.45 (2026-12-22)
+
+- Updates install from inside TABTAK (Updates page: Update now, Restart, Go back). Settings, markers, maps and
+  plugins are kept. This version is the last one to put in by hand.
+
+## 0.9.44 (2026-12-22)
+
+- Zooming quickly no longer stutters.
+
+## 0.9.43 (2026-12-22)
+
+- Numbers are shown with a decimal point on every PC, whatever the Windows region setting.
+
+## 0.9.42 (2026-12-22)
+
+- Golan Heights in the built-in map list.
+
+## 0.9.41 (2026-12-22)
+
+- The video window can be docked beside the map.
+
+## 0.9.40 (2026-12-21)
+
+- Watch video in a window on the map.
+- Review fixes: input hardening, connection and file-handling bugs, release check.
+
+## 0.9.39 (2026-12-21)
+
+- Plugins can bring maps, elevation and a TAK Server account.
+- Plugins: a page display can show a picture, and a tile can take the place of Radios > Harris.
+
+## 0.9.38 (2026-12-21)
+
+- Every map from the map server is kept for offline use.
+
+## 0.9.37 (2026-12-17)
+
+- First public version, with the update checker.

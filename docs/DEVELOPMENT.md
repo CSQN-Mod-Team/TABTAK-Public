@@ -1,0 +1,57 @@
+# Working on TABTAK
+
+The README is the user-facing description. This page is for whoever changes the code.
+
+## Where things are
+
+| Folder | What it holds |
+|---|---|
+| `src/` | The app. One project, `ArmaTakMap.csproj`, which builds `TABTAK.exe`. |
+| `tests/` | Unit tests (`Program.cs`), the feature checks that drive the real window (`ReleaseCheck/`), and test data. |
+| `tools/` | Build, release and data scripts: the release check, the public build, the update file, the user guide, symbols, the base map. |
+| `sdk/` | The plugin SDK (MIT): protocol, Python helper, examples. |
+| `iconpacks/` | The optional icon pack (GPL-3.0), kept separate from the app. |
+| `tabtest/` | TABTEST, a small sender of test Cursor-on-Target for trying TABTAK without Arma. |
+| `latest.json` | The update file that installed copies read. Changes only with a release. |
+
+The project and namespace are still called `ArmaTakMap`, the app's first name. Build scripts and the release
+check refer to that path, so it stays.
+
+## Before you merge
+
+1. `tools/release-check.sh <version> out/` (Linux) or `tools\release-check.ps1 <version> out` (Windows).
+2. It must end with `GATE PASSED`. The report is `out/release-check-<version>.md`.
+3. Paste the result into the pull request.
+
+There is no hosted build service on this repository. The release check on your own machine is the gate.
+
+## Bumping the version
+
+Change all four together; the release check fails if they differ:
+
+- `src/ArmaTakMap.csproj` (`<Version>`)
+- `src/app.manifest` (`assemblyIdentity version`)
+- `README.md`, first line
+- `latest.json` (`version`), as part of the release steps below
+
+Then add the version to `CHANGELOG.md` and, when the guide's "what's new" page changes, a
+`tools/guide/changes-<version>.html`.
+
+## Releasing
+
+Installed copies install whatever `latest.json` on `main` names, so the release and `latest.json` go out together.
+
+1. Run the release check.
+2. Build with `tools/public-build.sh <out> <ffmpeg-dir>` and zip the files, with `TABTAK.exe` at the top level.
+3. `tools/release-json.py <version> <zip>` writes the zip's address, size and SHA-256 into `latest.json`.
+   Do not build the zip again after this.
+4. Upload that exact zip to a draft release `v<version>`.
+5. Push `main`, then publish the release straight after.
+6. `tools/release-json.py --check` downloads the published zip and compares it.
+
+The updater writes only the files it knows (`src/Updater.cs`). A release that adds a new file or folder beside
+`TABTAK.exe` needs the updater taught about it one version earlier.
+
+## Line endings and formatting
+
+`.gitattributes` keeps scripts and `latest.json` on Unix line endings. `.editorconfig` sets UTF-8 and 4 spaces.
