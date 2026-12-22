@@ -89,7 +89,6 @@ namespace ArmaTakMap
 
         static List<Pack> Packs { get { lock (_lock) return _packs ?? new List<Pack>(); } }
         public static IReadOnlyList<Pack> All => Packs;
-        public static string LoadedFolder { get { lock (_lock) return _folder; } }
         public static int SymbolCount { get { lock (_lock) return _sidc?.Count ?? 0; } }
 
         static Pack FromZip(string path)
@@ -101,7 +100,7 @@ namespace ArmaTakMap
                 if (xml == null || xml.Length > MaxFile) return null;
                 string root = xml.FullName.Substring(0, xml.FullName.Length - xml.Name.Length);
                 Pack p;
-                using (var s = xml.Open()) p = Header(XDocument.Load(s), path);
+                using (var s = xml.Open()) p = Header(SafeXml(s), path);
                 if (p == null) return null;
                 long total = 0;
                 foreach (var e in z.Entries)
@@ -128,11 +127,19 @@ namespace ArmaTakMap
             }
         }
 
+        /// <summary>Reads iconset.xml without DTDs or entities, as the other XML readers do.</summary>
+        static XDocument SafeXml(Stream s)
+        {
+            var settings = new System.Xml.XmlReaderSettings { DtdProcessing = System.Xml.DtdProcessing.Prohibit, XmlResolver = null };
+            using (var r = System.Xml.XmlReader.Create(s, settings)) return XDocument.Load(r);
+        }
+
         static Pack FromFolder(string dir)
         {
             string xml = Path.Combine(dir, "iconset.xml");
             if (!File.Exists(xml) || new FileInfo(xml).Length > MaxFile) return null;
-            var p = Header(XDocument.Load(xml), dir);
+            Pack p;
+            using (var s = File.OpenRead(xml)) p = Header(SafeXml(s), dir);
             if (p == null) return null;
             foreach (var n in new[] { "NOTICE.txt", "NOTICE", "LICENSE.txt" })
                 if (p.License.Length == 0 && File.Exists(Path.Combine(dir, n))) p.License = FirstLine(File.ReadAllText(Path.Combine(dir, n)));

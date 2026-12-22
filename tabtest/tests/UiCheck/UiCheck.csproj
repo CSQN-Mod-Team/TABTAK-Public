@@ -14,7 +14,7 @@
     <Reference Include="System.Xml" />
     <Reference Include="System.Xml.Linq" />
     <Reference Include="TABTEST"><HintPath>../../src/bin/Release/net48/TABTEST.exe</HintPath></Reference>
-    <Compile Include="$(TabTakSrc)/Geo.cs;$(TabTakSrc)/Cot.cs;$(TabTakSrc)/Network.cs;$(TabTakSrc)/Emergency.cs;$(TabTakSrc)/Medevac.cs;$(TabTakSrc)/Outbound.cs;$(TabTakSrc)/NineLine.cs;$(TabTakSrc)/Magnetic.cs;$(TabTakSrc)/Geoid.cs;$(TabTakSrc)/Settings.cs;$(TabTakSrc)/BugReport.cs;$(TabTakSrc)/AppLog.cs" />
+    <Compile Include="$(TabTakSrc)/Geo.cs;$(TabTakSrc)/Cot.cs;$(TabTakSrc)/Video.cs;$(TabTakSrc)/UpdateCheck.cs;$(TabTakSrc)/Network.cs;$(TabTakSrc)/Emergency.cs;$(TabTakSrc)/Medevac.cs;$(TabTakSrc)/Outbound.cs;$(TabTakSrc)/NineLine.cs;$(TabTakSrc)/Magnetic.cs;$(TabTakSrc)/Geoid.cs;$(TabTakSrc)/Settings.cs;$(TabTakSrc)/BugReport.cs;$(TabTakSrc)/AppLog.cs" />
     <!-- NineLine.cs (TABTAK 0.9.15+) needs Geoid, Magnetic and Settings plus their data files, the same list as TABTAK's own tests. -->
     <EmbeddedResource Include="$(TabTakSrc)/Resources/geoid.bin" LogicalName="ArmaTakMap.geoid.bin" />
     <EmbeddedResource Include="$(TabTakSrc)/Resources/wmm/WMM*.COF" LogicalName="ArmaTakMap.wmm.%(Filename)%(Extension)" />

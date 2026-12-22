@@ -82,11 +82,11 @@ namespace ArmaTakMap
         /// <summary>The sender asked for no label (&lt;hideLabel/&gt;).</summary>
         public bool HideLabel;
         /// <summary>A sensor point of interest: where a platform's laser or sensor is pointing.</summary>
-        public bool IsSpi => Type.StartsWith("b-m-p-s-p-i");
-        public bool IsChat => Type.StartsWith("b-t-f");
+        public bool IsSpi => Type.StartsWith("b-m-p-s-p-i", StringComparison.Ordinal);
+        public bool IsChat => Type.StartsWith("b-t-f", StringComparison.Ordinal);
 
         public bool IsDelete => Type == "t-x-d-d" || DeleteTarget != null;
-        public bool IsDrawing => Type.StartsWith("u-d-") || Type == "b-m-r" || HasEllipse || Points.Count > 1;
+        public bool IsDrawing => Type.StartsWith("u-d-", StringComparison.Ordinal) || Type == "b-m-r" || HasEllipse || Points.Count > 1;
         /// <summary>The event had a &lt;track&gt; (course/speed): sent by something that moves.</summary>
         public bool HasTrack;
 
@@ -97,8 +97,8 @@ namespace ArmaTakMap
         /// a marker with a direction) is a mark, kept until it is deleted.
         /// </summary>
         public bool IsLive => !IsDrawing && (!string.IsNullOrEmpty(Endpoint)
-                                             || (HasTrack && How.StartsWith("m-"))
-                                             || IsSpi || Type.StartsWith("b-m-p-s-p-loc") || FromNmea);
+                                             || (HasTrack && How.StartsWith("m-", StringComparison.Ordinal))
+                                             || IsSpi || Type.StartsWith("b-m-p-s-p-loc", StringComparison.Ordinal) || FromNmea);
 
         /// <summary>a-f / a-h / a-n / a-u ... the affiliation letter, or '\0' for non-atoms.</summary>
         public char Affiliation => Type.Length >= 3 && Type[0] == 'a' && Type[1] == '-' ? Type[2] : '\0';
@@ -108,7 +108,7 @@ namespace ArmaTakMap
 
     public static class CotParser
     {
-        static readonly Regex XmlDecl = new Regex(@"<\?xml[^>]*\?>", RegexOptions.Compiled);
+        static readonly Regex XmlDecl = new Regex(@"<\?xml[^>?]{0,200}\?>", RegexOptions.Compiled);   // bounded: a packet of "<?xml" with no end must not cost seconds
         static readonly XmlReaderSettings ReaderSettings = new XmlReaderSettings
         {
             DtdProcessing = DtdProcessing.Prohibit,
@@ -178,6 +178,8 @@ namespace ArmaTakMap
             {
                 ev.Lat = D(pt, "lat");
                 ev.Lon = D(pt, "lon");
+                // NaN, infinity or 1e30 would reach the drawing code as coordinates it cannot draw.
+                if (!OnEarth(ev.Lat, ev.Lon)) { ev.Lat = 0; ev.Lon = 0; }
                 double hae = D(pt, "hae");
                 if (!double.IsNaN(hae) && hae < 9999990) ev.Hae = hae;
             }
@@ -216,7 +218,7 @@ namespace ArmaTakMap
                     var grp = chat.Element("chatgrp");
                     if (grp != null) { ev.ChatSenderUid = (string)grp.Attribute("uid0"); if (ev.ChatId == null) ev.ChatId = (string)grp.Attribute("uid1"); }
                 }
-                if (ev.ChatSenderUid == null && ev.Type.StartsWith("b-t-f")) ev.ChatSenderUid = (string)det.Element("link")?.Attribute("uid");
+                if (ev.ChatSenderUid == null && ev.Type.StartsWith("b-t-f", StringComparison.Ordinal)) ev.ChatSenderUid = (string)det.Element("link")?.Attribute("uid");
                 var col = det.Element("color");
                 if (col != null && int.TryParse((string)col.Attribute("argb"), NumberStyles.Integer, CultureInfo.InvariantCulture, out int ca)) ev.StrokeArgb = ca;
                 var sc = det.Element("strokeColor");
@@ -238,7 +240,7 @@ namespace ArmaTakMap
                     if (mp != null)
                     {
                         var parts = mp.Split(',');
-                        if (parts.Length >= 2 && TryD(parts[0], out double la) && TryD(parts[1], out double lo)) ev.MilsymPoint = new GeoPoint(la, lo);
+                        if (parts.Length >= 2 && TryD(parts[0], out double la) && TryD(parts[1], out double lo) && OnEarth(la, lo)) ev.MilsymPoint = new GeoPoint(la, lo);
                     }
                 }
                 var fc = det.Element("fillColor");
@@ -251,7 +253,7 @@ namespace ArmaTakMap
                     {
                         if (ev.Points.Count >= MaxPoints) continue;   // security review S3: bounded drawings
                         var parts = p.Split(',');
-                        if (parts.Length >= 2 && TryD(parts[0], out double la) && TryD(parts[1], out double lo))
+                        if (parts.Length >= 2 && TryD(parts[0], out double la) && TryD(parts[1], out double lo) && OnEarth(la, lo))
                             ev.Points.Add(new GeoPoint(la, lo));
                     }
                     else if (ev.Type == "t-x-d-d" && link.Attribute("uid") != null)
@@ -281,7 +283,7 @@ namespace ArmaTakMap
                     ev.EllipseMinor = D(ell, "minor");
                     ev.EllipseAngle = D(ell, "angle");
                     if (double.IsNaN(ev.EllipseAngle)) ev.EllipseAngle = 0;
-                    ev.HasEllipse = ev.EllipseMajor > 0 && ev.EllipseMinor > 0;
+                    ev.HasEllipse = ev.EllipseMajor > 0 && ev.EllipseMinor > 0 && ev.EllipseMajor < 2e7 && ev.EllipseMinor < 2e7;
                 }
             }
             if (ev.Type == "u-d-r") ev.Closed = true;
@@ -296,6 +298,9 @@ namespace ArmaTakMap
 
         static double D(XElement e, string attr)
             => TryD((string)e.Attribute(attr), out double v) ? v : double.NaN;
+
+        /// <summary>A real latitude and longitude (false for NaN and infinity).</summary>
+        public static bool OnEarth(double lat, double lon) => Math.Abs(lat) <= 90 && Math.Abs(lon) <= 180;
 
         static bool TryD(string s, out double v)
             => double.TryParse(s?.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out v);
@@ -331,7 +336,7 @@ namespace ArmaTakMap
                 var f = line.Split(',');
                 if (f[0] == "$PATAK" && f.Length >= 3 && f[1] == "WORLD") { var w = CotParser.CleanWorld(f[2]); if (w != null) World = w; continue; }
                 // True heading (ArmaTAK's unit facing), sent after RMC: it holds when standing still, where RMC's course doesn't.
-                if (f[0].Length == 6 && f[0].EndsWith("HDT") && f.Length >= 2)
+                if (f[0].Length == 6 && f[0].EndsWith("HDT", StringComparison.Ordinal) && f.Length >= 2)
                 {
                     if (double.TryParse(f[1], NumberStyles.Float, CultureInfo.InvariantCulture, out double hdt)) { Heading = hdt; HeadingSeen = true; }
                     continue;

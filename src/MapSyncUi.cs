@@ -63,7 +63,7 @@ namespace ArmaTakMap
                 else if (res.Added > 0) Toast("Map server: " + res.Added + " new map" + (res.Added == 1 ? "" : "s") + ". See Maps.");
             }
             _dirty = true;
-            if (_page == "basemap" || _page == "mapsterrains" || (_page ?? "").StartsWith("mapsterrain:")) ShowPageNow(_page);
+            if (_page == "basemap" || _page == "mapsterrains" || (_page ?? "").StartsWith("mapsterrain:", StringComparison.Ordinal)) ShowPageNow(_page);
         }
 
         /// <summary>After a sync: reload the map that is up if its source changed, and put up a map for the terrain if it had none.</summary>

@@ -68,7 +68,7 @@ markers and drawings near 39.85 N 25.20 E.
 | Deletes `t-x-d-d` | Removes the item |
 
 Units and users disappear at their stale time (measured from when they arrive, so a clock difference between
-PCs doesn't matter). Marks (markers, shapes, routes, graphics, 9-lines) never go stale: they stay until deleted
+PCs doesn't matter). Marks (markers, shapes, routes, graphics, 9-lines) never go stale: they stay until deleted.
 Units and users not updated for 60 s are drawn faded; marks never are.
 
 Click a symbol for details (MGRS, lat/lon, height, ground elevation, course and speed, range and
@@ -260,7 +260,7 @@ marker and chat message the app sent, so a format ArmaTAK would ignore fails the
 
 The release check saves the guide's screenshots in `<out>/feature-check/guide/`:
 
-    node tools/guide/build.js out/feature-check/guide 0.9.37 TABTAK-0.9.37-Guide.pdf tools/guide/changes-0.9.37.html
+    node tools/guide/build.js out/feature-check/guide 0.9.39 TABTAK-0.9.39-Guide.pdf tools/guide/changes-0.9.39.html
 
 
 ## Licence and third-party code

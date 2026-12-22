@@ -198,7 +198,6 @@ namespace ArmaTakMap
             return lat < 0 ? n - 10000000 : n;
         }
 
-        public static bool IsBand(char c) => c != 'I' && c != 'O' && Bands.IndexOf(char.ToUpperInvariant(c)) >= 0;
 
         public static void ToUtm(double lat, double lon, int zone, out double easting, out double northing)
         {
