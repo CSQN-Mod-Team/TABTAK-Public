@@ -16,6 +16,9 @@ What changed in each TABTAK version, newest first. Downloads are on the
 - Maps shows the map server buttons only while a plugin, or your own `TerrainCatalog=`, names one.
 - Anyone who set their position by hand shows as a headquarters (HQ), on their own map and on everyone else's, until
   GPS is back. Callsign and team stay the same.
+- Picking another map keeps your view: the place, the zoom and following yourself stay as they were. Before, the map
+  jumped to the area of the new map you had looked at earlier. **Zoom to imagery** goes to a map when you want that, and a
+  new terrain in Arma still brings the map to it.
 
 ## 0.9.49 (2026-12-23)
 

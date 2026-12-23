@@ -127,7 +127,7 @@ namespace ArmaTakMap
                 Side.Button((current ? "● " : "○ ") + t.Name, () =>
                 {
                     UseMap(tt, true);
-                    if (IsCurrent(tt)) { _map.ZoomToImagery(); _dirty = true; Toast("Maps: " + tt.Name + "."); }
+                    if (IsCurrent(tt)) Toast("Maps: " + tt.Name + ".");
                     ShowPageNow("mapsterrain:" + world);
                 }, current);
             }

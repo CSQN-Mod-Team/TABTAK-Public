@@ -71,6 +71,7 @@ namespace ArmaTakMap
         {
             var all = AllMaps();
             var cur = all.FirstOrDefault(IsCurrent);
+            bool hadMap = _settings.Imagery.Length > 0;
             if (_settings.Imagery.Length > 0 && cur == null && !File.Exists(_settings.Imagery) && !Directory.Exists(_settings.Imagery))
             {
                 // The map that was up is gone from the server: take it down (its terrain's best map goes up below).
@@ -83,7 +84,7 @@ namespace ArmaTakMap
             cur = all.FirstOrDefault(IsCurrent);
             if (cur != null && Terrain.IsFor(cur, world)) return;
             var best = Terrain.Best(all, world);
-            if (best != null) { UseMap(best, false); _terrainNote = null; }
+            if (best != null) { if (hadMap) UseMap(best, false); else UseTerrainMap(best); _terrainNote = null; }
         }
 
         static string SyncSummary(MapSync.Result r)

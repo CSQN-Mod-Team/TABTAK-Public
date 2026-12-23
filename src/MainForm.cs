@@ -452,6 +452,7 @@ namespace ArmaTakMap
 
         bool IsCurrent(Tileset t) => string.Equals(t.Path, _settings.Imagery, StringComparison.OrdinalIgnoreCase);
 
+        /// <summary>Puts a map up. The view stays as it is: place, zoom and following yourself.</summary>
         void UseMap(Tileset t, bool pin)
         {
             if (!TryLoadImagery(t.Path, false)) return;
@@ -460,6 +461,14 @@ namespace ArmaTakMap
             if (pin && CurrentWorld != null && !Terrain.IsFor(t, CurrentWorld)) { _settings.MapPin = t.Path; _settings.MapPinTerrain = CurrentWorld; }
             else { _settings.MapPin = ""; _settings.MapPinTerrain = ""; }
             _settings.Save();
+        }
+
+        /// <summary>Puts up a map TABTAK chose because the terrain changed or no map was up, and goes to it.</summary>
+        void UseTerrainMap(Tileset t)
+        {
+            UseMap(t, false);
+            var b = IsCurrent(t) ? _map.Imagery?.Bounds : null;
+            if (b != null) _map.FitBounds(b[0], b[1], b[2], b[3]);
         }
 
         /// <summary>
@@ -499,7 +508,7 @@ namespace ArmaTakMap
             var cur = all.FirstOrDefault(IsCurrent);
             if (cur != null && Terrain.IsFor(cur, world)) { _terrainNote = null; return; }
             var best = Terrain.Best(all, world);
-            if (best != null) { UseMap(best, false); _terrainNote = null; Toast("Maps: " + best.Name + " for " + Terrain.Pretty(world) + "."); return; }
+            if (best != null) { UseTerrainMap(best); _terrainNote = null; Toast("Maps: " + best.Name + " for " + Terrain.Pretty(world) + "."); return; }
             ShowNoMap(world);
             DownloadTerrainMaps(world);
         }
@@ -603,7 +612,7 @@ namespace ArmaTakMap
                         if (got != null && got.Count > 0)
                         {
                             var best = Terrain.Best(AllMaps(), world);
-                            if (best != null && _settings.TerrainMaps && _settings.MapPin.Length == 0) UseMap(best, false);
+                            if (best != null && _settings.TerrainMaps && _settings.MapPin.Length == 0) UseTerrainMap(best);
                             _terrainNote = null;
                             Toast("Downloaded " + got.Count + " map" + (got.Count == 1 ? "" : "s") + " for " + (pretty ?? Terrain.Pretty(world)) + ".");
                         }
@@ -2118,7 +2127,7 @@ namespace ArmaTakMap
             {
                 string world = CurrentWorld;
                 var best = world == null ? null : Terrain.Best(AllMaps(), world);
-                if (best != null) UseMap(best, false); else OpenOnSatellite();
+                if (best == null) OpenOnSatellite(); else if (up.Length == 0) UseTerrainMap(best); else UseMap(best, false);
             }
             // Turning on a plugin with a default map puts that map up, unless you picked one for this terrain by hand.
             else if (newDefault && _settings.MapPin.Length == 0 && AllMaps().Any(t => Terrain.IsDefault(t) && !IsCurrent(t))) OpenOnSatellite();
@@ -2214,7 +2223,6 @@ namespace ArmaTakMap
                 }
                 foreach (var old in _map.Layers.Where(l => !(l is ReliefLayer)).ToList()) { _map.Layers.Remove(old); old.Dispose(); }
                 _map.Layers.Insert(0, layer);
-                if (!quiet && layer.Bounds != null) { var b = layer.Bounds; _map.FitBounds(b[0], b[1], b[2], b[3]); }
                 if (!quiet && note != "") Notify(note, "Imagery");
                 AppLog.Info("Map: " + path + (layer is OnlineTileLayer ol2 ? " (" + ol2.Describe() + ")" : "") + (note != "" ? " - " + note : ""));
                 _dirty = true;
