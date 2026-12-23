@@ -3,25 +3,25 @@
 What changed in each TABTAK version, newest first. Downloads are on the
 [Releases page](https://github.com/Roborob1234/TABTAK-Public/releases). Add a section here with every version bump.
 
-## Next version
+## 0.9.49 (2026-12-23)
 
-- Changing the tablet's size no longer turns the map into a white area with a red X (0.9.44 to 0.9.47). A drawing that
+- Changing the tablet's size no longer turns the map into a white area with a red X (0.9.44 to 0.9.48). A drawing that
   fails for any other reason is written to the log and tried again.
 - No GPS? **Set my position** at the bottom right lets you tap or type where you are. It ends when GPS arrives, when
   you cancel it or when TABTAK closes. On a TAK Server others see it marked as entered by hand.
 - While the tablet is docked (small over the game) the map stays on you, whatever was dragged before; zoom still
   works. At full size it goes back to where you were looking. Settings > Docked tablet turns this off.
+- A warning comes up over the map when the TAK Server can't be reached, keeps dropping the connection, or takes the
+  login and then doesn't answer. It says why and goes away by itself when the server works again. It also comes up in
+  a mission that hands out no TAK Server account, where TABTAK used to stay unconnected without a word.
+- Moving the map while zoomed far in is smooth again. The borders and coastlines of the built-in world map, and long
+  dashed lines such as trails and routes, were drawn far beyond the screen each time.
+- Chat: Send or Enter with nothing typed does nothing. The "Chat not sent" message box no longer appears for it.
 
 ## 0.9.48 (2026-12-23)
 
 - Updates are signed. TABTAK installs an update only when it is signed with a release key that is kept off GitHub, and
   warns you when a listed version isn't.
-- Moving the map while zoomed far in is smooth again. The borders and coastlines of the built-in world map, and long
-  dashed lines such as trails and routes, were drawn far beyond the screen each time.
-- Chat: Send or Enter with nothing typed does nothing. The "Chat not sent" message box no longer appears for it.
-- A warning comes up over the map when the TAK Server can't be reached, keeps dropping the connection, or takes the
-  login and then doesn't answer. It says why and goes away by itself when the server works again. It also comes up in
-  a mission that hands out no TAK Server account, where TABTAK used to stay unconnected without a word.
 
 ## 0.9.47 (2026-12-23)
 
