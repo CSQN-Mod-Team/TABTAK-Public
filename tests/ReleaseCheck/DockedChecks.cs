@@ -56,6 +56,11 @@ static partial class Program
         Check(area, "if the map followed you before docking, it still does after undocking", () => Map.FollowSelf && At(lat, lon));
         Map.FollowSelf = false;
 
+        Map.CenterOn(farLat, farLon); Repaint();
+        Resize(500, 300); Map.ForgetUndockedView(); Resize(1200, 700); Me(lat, lon);
+        Check(area, "when the terrain changed while docked, undocking stays on yourself, not the old terrain", () => !Map.Docked && Map.FollowSelf && At(lat, lon));
+        Map.FollowSelf = false;
+
         Resize(500, 300); DockWatch.HostOf = _ => new IntPtr(77); Resize(501, 300);
         Check(area, "moved to another tablet window, the size of the first one doesn't count", () => !Map.Docked);
         DockWatch.HostOf = _ => host; Resize(500, 300);
