@@ -1,5 +1,8 @@
 {
   "version": "0.9.48",
   "url": "https://github.com/Roborob1234/TABTAK-Public/releases",
-  "notes": "Updates are signed: TABTAK now installs an update only when it is signed with a release key that is kept off GitHub, and warns you when a listed version isn't."
+  "notes": "Updates are signed: TABTAK now installs an update only when it is signed with a release key that is kept off GitHub, and warns you when a listed version isn't.",
+  "download": "https://github.com/Roborob1234/TABTAK-Public/releases/download/v0.9.48/TABTAK-0.9.48-public.zip",
+  "size": 11636024,
+  "sha256": "178872edad0b419eea9713de80a2667e58e90f7f7ec29dbe1006e7c0990d28ee"
 }
