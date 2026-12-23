@@ -12,6 +12,8 @@ What changed in each TABTAK version, newest first. Downloads are on the
 - A plugin can name the map TABTAK opens on (`default_map`) and the terrains it covers. On other terrains that
   terrain's own map goes up.
 - Maps shows the map server buttons only while a plugin, or your own `TerrainCatalog=`, names one.
+- No GPS? **Set my position** at the bottom right lets you tap or type where you are. It ends when GPS arrives, when
+  you cancel it or when TABTAK closes. On a TAK Server others see it marked as entered by hand.
 
 ## 0.9.47 (2026-12-23)
 

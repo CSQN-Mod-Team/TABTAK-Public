@@ -58,7 +58,7 @@ code { font: 9.5pt "DejaVu Sans Mono", monospace; background: #f1f1f1; padding: 
 <tr><td class="n">4</td><td class="b">Pan buttons</td><td>Move the map a third of a screen in that direction. They are there because the tablet does not always pass mouse drags through to the app while Arma has focus. Dragging and the arrow keys also pan. Hide them with the <b>Pan buttons</b> tool.</td></tr>
 <tr><td class="n">5</td><td class="b">Position readout</td><td>MGRS grid of the point under the cursor (or the map centre), with the ground height in feet above mean sea level (ft MSL) from your elevation file. Tap it to open <b>Go to</b> and type a grid.</td></tr>
 <tr><td class="n">6</td><td class="b">Scale bar</td><td>Ground distance for the bar's length at the current zoom.</td></tr>
-<tr><td class="n">7</td><td class="b">Own position box</td><td>Your callsign, MGRS, altitude in ft MSL, ground elevation in feet, course and speed from the GNSS feed. It shows <i>NO GPS</i> when nothing has arrived for 10 seconds.</td></tr>
+<tr><td class="n">7</td><td class="b">Own position box</td><td>Your callsign, MGRS, altitude in ft MSL, ground elevation in feet, course and speed from the GNSS feed. It shows <i>NO GPS</i> when nothing has arrived for 10 seconds, with a <b>Set my position</b> button above it (see <i>No GPS: set your position by hand</i>).</td></tr>
 <tr><td class="n">8</td><td class="b">Top bar tools</td><td>Your pinned tools (see the next page). A green-filled icon means that tool or its panel is on.</td></tr>
 <tr><td class="n">9</td><td class="b">≡ Menu</td><td>Opens the side menu with every tool, including the ones not pinned to the top bar.</td></tr>
 <tr><td class="n">10</td><td class="b">The map</td><td>Tap a contact, marker or drawing to open its details. Tap empty map or press <code>Esc</code> to clear the selection.</td></tr>
@@ -187,6 +187,14 @@ code { font: 9.5pt "DejaVu Sans Mono", monospace; background: #f1f1f1; padding: 
 </table>
 <p>Press <b>Enter</b> or <b>Go</b>. The map stops following you, centres on the middle of the square the grid names and zooms so the whole square shows; the square is outlined in pink and its middle marked with a pink ring. The page shows the grid, lat/lon, elevation (ft MSL) and range and bearing from you. <b>Show it again</b> goes back there, <b>Drop a marker here</b> puts a marker on its middle (and on the Arma map), <b>Clear</b> takes the pink mark away. A grid that can't be right says why (for example <i>AJ is not a 100 km square in zone 35</i>).</p>
 <p>Inside the tablet you may need Start &gt; Use tablet keyboard to type.</p></div></div>
+
+<h2>No GPS: set your position by hand</h2>
+<div class="two">
+<div class="fig"><img src="{{SHOTS}}/manual-position-page-crop.png"></div>
+<div><p>When TABTAK gets no GPS, the box at the bottom right says <i>NO GPS</i> with a <b>Set my position</b> button above it. Tap it, then <b>Tap the map where I am…</b> and tap the map, or type a grid or a lat/lon and press <b>Set it</b>.</p>
+<p>The box then says <i>MANUAL POSITION</i>, and that point is your own position everywhere in TABTAK: range and bearing, Navigate to, 9-line, MEDEVAC and emergencies. It does not move with you; <b>Move or cancel</b> changes it.</p>
+<p>It ends by itself when GPS arrives and when TABTAK closes: after a restart it is gone. Linked to a TAK Server, others see it too, marked as entered by hand.</p></div></div>
+<div class="fig"><img src="{{SHOTS}}/manual-position-crop.png"></div>
 
 <h2>Zoomed out past the imagery</h2>
 <div class="two">

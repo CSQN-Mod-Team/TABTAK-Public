@@ -97,6 +97,7 @@ namespace ArmaTakMap
             _store.Chat.Received += OnChatReceived;
             InitEmergency();
             InitNavigate();
+            InitManualPosition();
             _tak = new TakServerLink(_store, Path.Combine(Settings.UserDir, "takserver"));
             _tak.ClientUid = () => _store.SelfUid ?? ("TABTAK-" + Environment.MachineName);
             _store.TakServerAccount += ev =>
@@ -269,6 +270,7 @@ namespace ArmaTakMap
                 case "bugreport-done": BuildBugReportDonePage(); break;
                 case "bearings": BuildBearingsPage(); break;
                 case "goto": BuildGotoPage(); break;
+                case "manualpos": BuildManualPositionPage(); break;
                 case "layers": BuildLayerFilterPage(); break;
                 case "iconpacks": BuildIconPacksPage(); break;
                 case "details": BuildDetailsPage(); break;
@@ -1141,7 +1143,7 @@ namespace ArmaTakMap
         DateTime _takChosenAt = DateTime.MinValue;
 
         /// <summary>ArmaTAK is feeding our own position (we are in an Arma mission), seen in the last minute.</summary>
-        bool InArma => _store.Self is Track me && me.Source == FeedRole.Self && DateTime.UtcNow - me.ReceivedUtc < TimeSpan.FromSeconds(60);
+        bool InArma => !_store.ManualActive && _store.Self is Track me && me.Source == FeedRole.Self && DateTime.UtcNow - me.ReceivedUtc < TimeSpan.FromSeconds(60);
 
         TakServerProfile ManualAccount => new TakServerProfile
         {
@@ -1233,7 +1235,7 @@ namespace ArmaTakMap
         static readonly string[] QuickReplies = { "Roger", "Wilco", "Say again", "Standing by", "On my way", "Contact" };
         readonly Dictionary<string, string> _drafts = new Dictionary<string, string>();
 
-        string MyUid => "TABTAK-" + (_store.SelfUid ?? Environment.MachineName);
+        string MyUid => "TABTAK-" + ((_store.ManualActive ? _store.GpsUid : _store.SelfUid) ?? Environment.MachineName);
         string MyName => !string.IsNullOrWhiteSpace(_settings.ChatName) ? _settings.ChatName.Trim()
             : !string.IsNullOrEmpty(_store.Self?.Event.Callsign) ? _store.Self.Event.Callsign : "Tablet";
         (double lat, double lon) MyPos => _store.Self != null ? (_store.Self.Event.Lat, _store.Self.Event.Lon) : (_map.View.CenterLat, _map.View.CenterLon);
@@ -2026,6 +2028,7 @@ namespace ArmaTakMap
             if (_store.Expire()) _dirty = true;
             EmergencyTick();
             PointerTick();
+            ManualPositionTick();
             MedevacTick();
             PluginTick();
             UpdateTick();
@@ -2043,7 +2046,7 @@ namespace ArmaTakMap
             if (_tak.Connected != _takLinkSent || (_tak.Connected && DateTime.UtcNow - _takLinkSentAt > TimeSpan.FromSeconds(30)))
             {
                 _takLinkSent = _tak.Connected; _takLinkSentAt = DateTime.UtcNow;
-                CotWriter.Send(_settings.ChatHost, _settings.ChatPort, CotWriter.TakLinkStatus(_takLinkSent, _store.Self?.Event?.Uid));
+                CotWriter.Send(_settings.ChatHost, _settings.ChatPort, CotWriter.TakLinkStatus(_takLinkSent, _store.GpsUid));
             }
             if (_store.World != null && _store.World != _appliedWorld) FollowTerrain(_store.World);
             // No terrain name from ArmaTAK: pick the terrain's elevation by our position, now and then.
