@@ -51,7 +51,7 @@ namespace ArmaTakMap
             // (v0.9.46: the empty-map menu is put together by InitNavigate, plugins' entries after TABTAK's own.)
             _store.Chat.Received += m =>
             {
-                if (m.Outgoing) return;
+                if (m.Outgoing || m.Notice) return;
                 new Bridge(this).Post(() => _plugins?.Broadcast(p => p.Has(Perm.ChatRead), new Dictionary<string, object>
                 {
                     ["type"] = "chat", ["conversation"] = m.Conversation, ["from"] = m.From, ["text"] = m.Text,

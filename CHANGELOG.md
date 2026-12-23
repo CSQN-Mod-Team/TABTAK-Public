@@ -17,6 +17,13 @@ What changed in each TABTAK version, newest first. Downloads are on the
   seconds and says so. Before, it stayed off the server until you set **Use it** to **always**. An account the mission
   hands out still goes first, also when it comes later. A slot that ArmaTAK says has no account stays off the server.
 - An account from the last mission is no longer kept in the next one.
+- **Chat groups.** Chat > **New group…** makes a named group of the people you pick, on any side. It is the same kind of
+  group ATAK and WinTAK use, so they can be in it, and groups they make show up here. The one who makes a group can
+  change or delete it; the others can leave. Groups stay after a restart, and members are found again by callsign in the
+  next mission. Without a TAK Server, everyone in the group and the Arma server need an ArmaTAK with chat groups.
+- A private message sent through a TAK Server goes to that person only. The server used to pass it to everyone. One that
+  comes in opens a conversation with its sender, so your answer goes back to them.
+- Other TABTAK users on the TAK Server are listed in Contacts and can be messaged.
 
 ## 0.9.50 (2026-12-23)
 

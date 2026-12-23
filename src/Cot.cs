@@ -77,6 +77,8 @@ namespace ArmaTakMap
         public bool ShowsHeading => !double.IsNaN(Course) && (FromArmaTak || double.IsNaN(Speed) || Speed > 0.3);
         /// <summary>Arma's worldName (lower case) from ArmaTAK: &lt;__armatak world="altis"/&gt; or $PATAK,WORLD,altis.</summary>
         public string World;
+        /// <summary>v0.9.51: another TABTAK's own report through the TAK Server (&lt;takv platform="TABTAK"/&gt;): it has no chat endpoint, but it gets chat.</summary>
+        public bool FromTabtak;
         /// <summary>&lt;usericon iconsetpath&gt;: an ATAK iconset icon, e.g. an "ArmaTAK Markers" icon (ArmaIcons).</summary>
         public string IconsetPath;
         /// <summary>The Arma map marker class it was drawn from or is drawn as (&lt;__armatak marker="hd_flag"/&gt;).</summary>
@@ -256,6 +258,7 @@ namespace ArmaTakMap
                 var t = det.Element("track");
                 if (t != null) { ev.HasTrack = true; ev.Course = D(t, "course"); ev.Speed = D(t, "speed"); }
                 var tv = det.Element("takv");
+                ev.FromTabtak = tv != null && string.Equals((string)tv.Attribute("platform"), "TABTAK", StringComparison.OrdinalIgnoreCase);
                 if (tv != null && string.Equals((string)tv.Attribute("platform"), "ARMATAK", StringComparison.OrdinalIgnoreCase)) ev.FromArmaTak = true;
                 if (tv != null && string.Equals((string)tv.Attribute("platform"), "DCS World", StringComparison.OrdinalIgnoreCase))
                 {

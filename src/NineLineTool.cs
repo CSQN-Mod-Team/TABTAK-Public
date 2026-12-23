@@ -274,7 +274,7 @@ namespace ArmaTakMap
         /// <summary>A direct chat message from the contact the current 9-line was sent to is its answer: show it on the 9-line page too.</summary>
         void NoteNineLineReply(ChatMessage m)
         {
-            if (_nl == null || _nlUid == null || !_nl.HasDest || m == null || m.Outgoing || m.Conversation == CotWriter.AllChatRooms) return;
+            if (_nl == null || _nlUid == null || !_nl.HasDest || m == null || m.Outgoing || m.Group != null || m.Conversation == CotWriter.AllChatRooms) return;
             if (!_nl.IsReplyFrom(m.Conversation, m.From)) return;
             string text = (m.Text ?? "").Trim();
             string from = (m.From ?? "").Trim();
