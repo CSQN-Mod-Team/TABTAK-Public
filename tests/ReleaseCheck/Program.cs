@@ -3166,6 +3166,8 @@ static partial class Program
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "docked") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); DockedChecks(); return; }
         // TABTAK_GATE_ONLY=buttons runs just the checks of the map screen's button sizes.
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "buttons") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); ButtonChecks(); return; }
+        // TABTAK_GATE_ONLY=groups runs just the group chat checks.
+        if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "groups") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); GroupChatChecks(); return; }
         // TABTAK_GATE_ONLY=gars runs just the GARS grid checks.
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "gars") { Pump(1500); GarsChecks(); return; }
         // TABTAK_GATE_ONLY=imagery runs just the checks that picking imagery keeps the view.
@@ -3458,6 +3460,7 @@ static partial class Program
         Call(Form, "ClosePanel"); Pump(100);
 
         ChatScrollChecks();
+        GroupChatChecks();
 
         // --- Online tiles from an ATAK customMapSource XML, served locally.
         string tileRoot = Path.Combine(Repo, "tests", "data", "tiles");

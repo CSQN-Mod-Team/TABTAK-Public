@@ -40,6 +40,8 @@ namespace ArmaTakMap
             string room = string.IsNullOrEmpty(chatroom) ? AllChatRooms : chatroom;
             string id = string.IsNullOrEmpty(chatId) ? AllChatRooms : chatId;
             string uid = $"GeoChat.{senderUid}.{id.Replace(' ', '_')}.{messageId}";
+            // Only the person it is for: without this a TAK Server gives a direct message to everyone.
+            string dest = id == AllChatRooms || id == room ? "" : Dest(id, room);
             return "<?xml version=\"1.0\" encoding=\"UTF-8\"?>" +
                 $"<event version=\"2.0\" uid=\"{X(uid)}\" type=\"b-t-f\" time=\"{T(now)}\" start=\"{T(now)}\" stale=\"{T(now.AddDays(1))}\" how=\"h-g-i-g-o\">" +
                 $"<point lat=\"{N(lat)}\" lon=\"{N(lon)}\" hae=\"9999999.0\" ce=\"9999999.0\" le=\"9999999.0\"/>" +
@@ -47,7 +49,34 @@ namespace ArmaTakMap
                 $"<__chat parent=\"RootContactGroup\" groupOwner=\"false\" messageId=\"{messageId}\" chatroom=\"{X(room)}\" id=\"{X(id)}\" senderCallsign=\"{X(senderCallsign)}\">" +
                 $"<chatgrp uid0=\"{X(senderUid)}\" uid1=\"{X(id)}\" id=\"{X(id)}\"/></__chat>" +
                 $"<link uid=\"{X(senderUid)}\" type=\"a-f-G-U-C\" relation=\"p-p\"/>" +
-                $"<remarks source=\"TABTAK.{X(senderUid)}\" to=\"{X(id)}\" time=\"{T(now)}\">{X(text)}</remarks>" +
+                $"<remarks source=\"TABTAK.{X(senderUid)}\" to=\"{X(id)}\" time=\"{T(now)}\">{X(text)}</remarks>" + dest +
+                "</detail></event>";
+        }
+
+        /// <summary>
+        /// A message to a chat group, the way ATAK and WinTAK write it: the group's id and name, its members in
+        /// &lt;chatgrp&gt; and &lt;hierarchy&gt;, and one &lt;dest&gt; for each person who gets it. A TAK Server and
+        /// ArmaTAK's chat relay deliver it to those people only. Null when there is nobody to send it to: without a
+        /// &lt;dest&gt; the server would give it to everyone.
+        /// </summary>
+        public static string GroupChat(string senderUid, string senderCallsign, ChatGroup g, string text, IEnumerable<GroupMember> to,
+            double lat, double lon, out string messageId)
+        {
+            var now = DateTime.UtcNow;
+            messageId = Guid.NewGuid().ToString();
+            var dests = to.Where(m => m.Uid != senderUid).ToList();
+            if (dests.Count == 0) return null;
+            var uids = new List<string> { senderUid };
+            uids.AddRange(g.Members.Select(m => m.Uid).Where(u => u != senderUid));
+            return "<?xml version=\"1.0\" encoding=\"UTF-8\"?>" +
+                $"<event version=\"2.0\" uid=\"GeoChat.{X(senderUid)}.{X(g.Id)}.{messageId}\" type=\"b-t-f\" time=\"{T(now)}\" start=\"{T(now)}\" stale=\"{T(now.AddDays(1))}\" how=\"h-g-i-g-o\">" +
+                $"<point lat=\"{N(lat)}\" lon=\"{N(lon)}\" hae=\"9999999.0\" ce=\"9999999.0\" le=\"9999999.0\"/>" +
+                "<detail>" +
+                $"<__chat parent=\"{X(g.Parent)}\" groupOwner=\"{(g.Mine ? "true" : "false")}\" messageId=\"{messageId}\" chatroom=\"{X(g.Name)}\" id=\"{X(g.Id)}\" senderCallsign=\"{X(senderCallsign)}\">" +
+                "<chatgrp " + string.Concat(uids.Select((u, i) => $"uid{i}=\"{X(u)}\" ")) + $"id=\"{X(g.Id)}\"/>{g.HierarchyXml()}</__chat>" +
+                $"<link uid=\"{X(senderUid)}\" type=\"a-f-G-U-C\" relation=\"p-p\"/>" +
+                $"<remarks source=\"TABTAK.{X(senderUid)}\" to=\"{X(g.Id)}\" time=\"{T(now)}\">{X(text)}</remarks>" +
+                "<marti>" + string.Concat(dests.Select(m => Dest(m.Uid, m.Name)).Select(d => d.Replace("<marti>", "").Replace("</marti>", ""))) + "</marti>" +
                 "</detail></event>";
         }
 
@@ -235,10 +264,14 @@ namespace ArmaTakMap
 
     public class ChatMessage
     {
-        public string Conversation;   // "All Chat Rooms" or the other party's UID
+        public string Conversation;   // "All Chat Rooms", the other party's UID or a group's id
         public string From, Text, Id;
         public DateTime Time;
         public bool Outgoing;
+        /// <summary>A line about the group (somebody added or removed), not a message.</summary>
+        public bool Notice;
+        /// <summary>The name of the group it was sent to, or null.</summary>
+        public string Group;
     }
 
     /// <summary>Chat history by conversation, newest last. Thread-safe.</summary>
@@ -256,7 +289,13 @@ namespace ArmaTakMap
         public bool AddIncoming(CotEvent ev)
         {
             if (string.IsNullOrWhiteSpace(ev.Remarks)) return false;
+            string sender = Person(ev.ChatSenderUid);
+            var gm = GroupMessage.Read(ev.Detail);
+            if (gm != null) return AddGroup(ev, gm, sender);
             string conv = string.IsNullOrEmpty(ev.ChatId) || ev.ChatId == CotWriter.AllChatRooms ? CotWriter.AllChatRooms : ev.ChatId;
+            // A direct message from ATAK, WinTAK or a TAK Server carries our own uid and name: the conversation is with its sender.
+            bool toMe = conv != CotWriter.AllChatRooms && IsMyUid(conv) && !string.IsNullOrEmpty(sender) && !IsMyUid(sender);
+            if (toMe) conv = sender; else if (conv != CotWriter.AllChatRooms) conv = Person(conv);
             var m = new ChatMessage
             {
                 Conversation = conv, From = !string.IsNullOrEmpty(ev.ChatSender) ? ev.ChatSender : !string.IsNullOrEmpty(ev.Callsign) ? ev.Callsign : "?", Text = ev.Remarks,
@@ -266,7 +305,7 @@ namespace ArmaTakMap
             {
                 if (!string.IsNullOrEmpty(m.Id)) { if (!_ids.Add(m.Id)) return false; _idOrder.Enqueue(m.Id); }
                 _all.Add(m);
-                if (conv != CotWriter.AllChatRooms && !_titles.ContainsKey(conv)) _titles[conv] = string.IsNullOrEmpty(ev.ChatRoom) ? m.From : ev.ChatRoom;
+                if (conv != CotWriter.AllChatRooms && !_titles.ContainsKey(conv)) _titles[conv] = toMe || string.IsNullOrEmpty(ev.ChatRoom) ? m.From : ev.ChatRoom;
                 _unread[conv] = (_unread.TryGetValue(conv, out int n) ? n : 0) + 1;
                 Trim();
                 Version++;
@@ -275,11 +314,62 @@ namespace ArmaTakMap
             return true;
         }
 
+        /// <summary>Whether a uid is ours, and whether somebody with it is on the map (set by TrackStore).</summary>
+        public Func<string, bool> IsMyUid = uid => false, IsOnMap = uid => false;
+        /// <summary>Our callsign and the uid others know us by (set by the window).</summary>
+        public Func<(string uid, string name)> Me = () => (null, null);
+
+        /// <summary>The contact a sender's uid belongs to: TABTAK before 0.9.51 put "TABTAK-" in front of it.</summary>
+        string Person(string uid) => uid != null && uid.StartsWith("TABTAK-", StringComparison.Ordinal) && IsOnMap(uid.Substring(7)) ? uid.Substring(7) : uid;
+
+        readonly ChatGroups _groups = new ChatGroups();
+        public void LoadGroups(string file) { lock (_lock) { _groups.Load(file); Version++; } }
+        /// <summary>A copy of the group with this id, or null.</summary>
+        public ChatGroup Group(string id) { lock (_lock) return _groups.Find(id)?.Copy(); }
+        public List<ChatGroup> Groups() { lock (_lock) return _groups.All.Select(g => g.Copy()).ToList(); }
+        public void PutGroup(ChatGroup g) { lock (_lock) { _groups.Put(g.Copy()); Version++; } }
+        /// <summary>Takes a group off the list, with its messages; new ones are ignored.</summary>
+        public void LeaveGroup(string id)
+        {
+            lock (_lock)
+            {
+                var g = _groups.Find(id);
+                if (g != null) { g.Left = true; _groups.Save(); }
+                _all.RemoveAll(m => m.Conversation == id); _unread.Remove(id);
+                Version++;
+            }
+        }
+
+        /// <summary>A line about the group in its conversation.</summary>
+        public void AddNotice(string conv, string text) { lock (_lock) { _all.Add(new ChatMessage { Conversation = conv, From = "", Text = text, Time = DateTime.Now, Notice = true }); Trim(); Version++; } }
+
+        bool AddGroup(CotEvent ev, GroupMessage gm, string sender)
+        {
+            string from = !string.IsNullOrEmpty(ev.ChatSender) ? ev.ChatSender : "?", id = ev.MessageId ?? ev.Uid;
+            var me = Me();
+            var news = new List<ChatMessage>();
+            lock (_lock)
+            {
+                if (!string.IsNullOrEmpty(id)) { if (!_ids.Add(id)) return false; _idOrder.Enqueue(id); }
+                var r = _groups.Apply(gm, sender, from, ev.Remarks, me.uid, (uid, name) =>
+                    IsMyUid(uid) || (!string.IsNullOrEmpty(uid) && uid == me.uid) || (!string.IsNullOrEmpty(name) && string.Equals(name, me.name, StringComparison.OrdinalIgnoreCase)));
+                string title = _groups.Find(gm.Id)?.Name ?? gm.Name;
+                if (r.Notice != null) news.Add(new ChatMessage { Conversation = gm.Id, From = from, Text = r.Notice, Time = DateTime.Now, Notice = true, Group = title });
+                if (r.Show) news.Add(new ChatMessage { Conversation = gm.Id, From = from, Text = ev.Remarks, Id = id, Time = DateTime.Now, Group = title });
+                _all.AddRange(news);
+                if (news.Count > 0) _unread[gm.Id] = (_unread.TryGetValue(gm.Id, out int n) ? n : 0) + 1;
+                Trim();
+                Version++;
+            }
+            foreach (var m in news) Received?.Invoke(m);
+            return news.Count > 0;
+        }
+
         public void AddOutgoing(string conv, string title, string from, string text, string id)
         {
             lock (_lock)
             {
-                _all.Add(new ChatMessage { Conversation = conv, From = from, Text = text, Id = id, Time = DateTime.Now, Outgoing = true });
+                _all.Add(new ChatMessage { Conversation = conv, From = from, Text = text, Id = id, Time = DateTime.Now, Outgoing = true, Group = _groups.Find(conv)?.Name });
                 if (id != null && _ids.Add(id)) _idOrder.Enqueue(id);
                 if (conv != CotWriter.AllChatRooms && title != null) _titles[conv] = title;
                 Trim();
@@ -308,13 +398,14 @@ namespace ArmaTakMap
             {
                 var ids = new List<string> { CotWriter.AllChatRooms };
                 ids.AddRange(_all.Select(m => m.Conversation).Where(c => c != CotWriter.AllChatRooms).Distinct().Reverse());
+                ids.AddRange(_groups.All.Where(g => !g.Left).Select(g => g.Id));   // also those without a message yet
                 return ids.Distinct().Select(c => (c, Title(c), _unread.TryGetValue(c, out int n) ? n : 0, _all.LastOrDefault(m => m.Conversation == c))).ToList();
             }
         }
 
         public string Title(string conv)
         {
-            lock (_lock) return conv == CotWriter.AllChatRooms ? CotWriter.AllChatRooms : _titles.TryGetValue(conv, out var t) ? t : conv;
+            lock (_lock) return conv == CotWriter.AllChatRooms ? CotWriter.AllChatRooms : _groups.Find(conv)?.Name ?? (_titles.TryGetValue(conv, out var t) ? t : conv);
         }
 
         public void SetTitle(string conv, string title) { lock (_lock) if (!_titles.ContainsKey(conv)) _titles[conv] = title; }

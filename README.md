@@ -18,7 +18,8 @@ A small Windows Cursor-on-Target (CoT) map client for Arma 3. It listens for the
   lines and **Go to**.
 - Drop markers and draw shapes (circle, rectangle, ellipse, polyline, free draw) that appear on the Arma map
   through ArmaTAK; range and bearing, true or magnetic.
-- Chat with other players through ArmaTAK's player chat relay (no cTab and nothing in Arma's chat).
+- Chat with other players through ArmaTAK's player chat relay (no cTab and nothing in Arma's chat): everyone, one player,
+  or a group you make, shared with ATAK and WinTAK.
 - TAK Server link with enrollment, streaming and Data Sync missions; ATAK data packages, KML/KMZ and `.cot` import
   and publishing.
 - CAS 9-line builder (to everyone, or to one aircraft with its chat reply shown on the 9-line), MEDEVAC/CASEVAC 9-line, Emergency/TIC alert.
@@ -217,6 +218,11 @@ go to*, default 17013). ArmaTAK passes it to the other players' ArmaTAK as a hid
 each sends it to that player's tablet or TAK device. All Chat Rooms reaches your side; a private
 chat reaches only that player. Everyone needs ArmaTAK's **Player chat** setting on (the default) and a
 connected tablet or TAK device. `Chat=false` in settings.ini hides chat.
+
+**New group…** makes a named group of chosen people, in the format ATAK and WinTAK use for their own chat groups. The
+group is kept in `chatgroups.xml` in TABTAK's data folder, without its messages. Its messages take the same route as
+other chat: on a TAK Server they reach the members on that server, and without one they go through ArmaTAK, which every
+member and the Arma server need in a version with chat groups.
 
 ## TAK Server
 
