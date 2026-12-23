@@ -24,7 +24,7 @@ PY=python3; [ $WIN -eq 1 ] && command -v python >/dev/null && PY=python   # pyth
 : > "$OUT/gate.log"
 
 log "== Build"
-for p in src tests tests/ReleaseCheck; do
+for p in src tests tests/ReleaseCheck tools/sign; do
   if dotnet build "$HERE/$p" -c Release -nologo -v q >"$OUT/build-$(basename "$p").log" 2>&1; then log "PASS  build $p"; else log "FAIL  build $p"; FAILS=$((FAILS+1)); fi
 done
 
@@ -63,6 +63,13 @@ SPASS=$(echo "$ST" | grep -c '^PASS' || true); SFAIL=$(echo "$ST" | grep -c '^FA
 log "plugin SDK: $SPASS passed, $SFAIL failed"; FAILS=$((FAILS+SFAIL))
 EXAMPLE="$OUT/sdk-example"; [ $WIN -eq 1 ] && EXAMPLE="$(cygpath -w "$EXAMPLE")"
 export TABTAK_GATE_EXAMPLE="$EXAMPLE"   # the feature checks turn it on in the running app
+
+log "== Release signing (tools/sign with throwaway keys)"
+GT="$($PY -I "$HERE/tests/test_sign_tool.py" "$OUT/next/TABTAK.exe" 2>&1)"; GRC=$?; echo "$GT" > "$OUT/sign-tool.log"
+GPASS=$(echo "$GT" | grep -c '^PASS' || true); GFAIL=$(echo "$GT" | grep -c '^FAIL' || true); GPASS=${GPASS:-0}; GFAIL=${GFAIL:-0}
+[ "$GPASS" -gt 0 ] || GFAIL=$((GFAIL+1))
+[ "$GRC" -eq 0 ] || [ "$GFAIL" -gt 0 ] || { GFAIL=1; log "FAIL  release signing checks stopped early (exit $GRC, see sign-tool.log)"; }
+log "release signing: $GPASS passed, $GFAIL failed"; FAILS=$((FAILS+GFAIL))
 
 [ -f "$HERE/tests/data/plain.mbtiles" ] || $PY -I "$HERE/tests/make_mbtiles.py" >/dev/null || { log "FAIL  tests/make_mbtiles.py"; FAILS=$((FAILS+1)); }
 rm -rf "$OUT/feature-check"   # never count, or send on, results of an earlier run
@@ -104,7 +111,7 @@ fi
   echo "Run $(date -u '+%Y-%m-%d %H:%M UTC'). Result: **$([ $FAILS -eq 0 ] && echo "PASSED" || echo "FAILED ($FAILS)")**"
   echo
   echo "## Build, version and unit tests"
-  echo '```'; grep -E '^(PASS|FAIL|SKIP)|unit tests|map tools|plugin SDK:' "$OUT/gate.log"; echo '```'
+  echo '```'; grep -E '^(PASS|FAIL|SKIP)|unit tests|map tools|plugin SDK:|release signing:' "$OUT/gate.log"; echo '```'
   echo
   echo "## Feature checks in the running app"
   echo "Every check below drives the real window: packets go over UDP, taps go through the map's own mouse handling, and pages are captured through WM_PRINT. Screenshots of each page are in feature-check/."

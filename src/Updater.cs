@@ -21,7 +21,7 @@ namespace ArmaTakMap
     /// download contains.
     ///
     /// 1. Download: https, from this project's GitHub releases only, and it must have the size and SHA-256 that
-    ///    latest.json gives.
+    ///    latest.json gives, which must be signed with a release key (UpdateSign.cs).
     /// 2. Stage: the files are unpacked to TABTAK-update beside TABTAK.exe, and the new TABTAK.exe is started once
     ///    with --version-check to see that it runs on this PC and is the version announced.
     /// 3. Apply: each old file is moved to TABTAK-previous and the new one takes its place, TABTAK.exe last (Windows
@@ -32,21 +32,9 @@ namespace ArmaTakMap
     public static class Updater
     {
         public const string WorkName = "TABTAK-update", PreviousName = "TABTAK-previous";
-        const string ReleaseRoot = "/Roborob1234/TABTAK-Public/releases/download/";
         const string ListName = "files.txt";
-        public const long MaxBytes = 200L * 1024 * 1024;
 
-        // ---------- what may be downloaded and written ----------
-
-        /// <summary>A zip of this project's GitHub release for that version. A test address on this PC is allowed only
-        /// when the version file came from this PC too.</summary>
-        public static bool SafeDownload(string url, string version, string source)
-        {
-            if (!Uri.TryCreate(url ?? "", UriKind.Absolute, out var u) || !u.AbsolutePath.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)) return false;
-            if (u.Scheme == Uri.UriSchemeHttps && u.IsDefaultPort && u.UserInfo.Length == 0 && u.Host.Equals("github.com", StringComparison.OrdinalIgnoreCase))
-                return u.AbsolutePath.StartsWith(ReleaseRoot + "v" + version + "/", StringComparison.OrdinalIgnoreCase);
-            return u.Scheme == Uri.UriSchemeHttp && u.IsLoopback && Uri.TryCreate(source ?? "", UriKind.Absolute, out var s) && s.Scheme == Uri.UriSchemeHttp && s.IsLoopback;
-        }
+        // ---------- what may be written ----------
 
         /// <summary>Where a file in the release zip goes, relative to TABTAK's folder, or null for a file the updater
         /// doesn't install. exeName is what this TABTAK.exe is called, so a renamed copy stays where it is.</summary>
@@ -78,7 +66,8 @@ namespace ArmaTakMap
         /// anything is off.</summary>
         public static void Download(UpdateInfo u, string toFile, Action<int> percent)
         {
-            if (!u.CanInstall) throw new InvalidOperationException("this version has no download TABTAK can check");
+            if (!u.HasDownload) throw new InvalidOperationException("this version has no download TABTAK can check");
+            if (!u.Signed) throw new InvalidOperationException("this version is not signed with TABTAK's release key");
             ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
             Directory.CreateDirectory(Path.GetDirectoryName(toFile));
             try
@@ -140,7 +129,7 @@ namespace ArmaTakMap
                             var buf = new byte[65536]; int n;
                             while ((n = i.Read(buf, 0, buf.Length)) > 0)
                             {
-                                if ((total += n) > 2 * MaxBytes) throw new InvalidDataException("the download unpacks to too much");
+                                if ((total += n) > 2 * UpdateCheck.MaxBytes) throw new InvalidDataException("the download unpacks to too much");
                                 o.Write(buf, 0, n);
                             }
                         }

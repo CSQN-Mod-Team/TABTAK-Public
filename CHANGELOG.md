@@ -19,6 +19,11 @@ What changed in each TABTAK version, newest first. Downloads are on the
 - While the tablet is docked (small over the game) the map stays on you, whatever was dragged before; zoom still
   works. At full size it goes back to where you were looking. Settings > Docked tablet turns this off.
 
+## 0.9.48 (2026-12-23)
+
+- Updates are signed. TABTAK installs an update only when it is signed with a release key that is kept off GitHub, and
+  warns you when a listed version isn't.
+
 ## 0.9.47 (2026-12-23)
 
 - TAK Server: TABTAK connects again after the link drops. With a built-in or plugin account, every retry failed

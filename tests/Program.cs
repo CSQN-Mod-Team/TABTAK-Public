@@ -830,7 +830,7 @@ static class T
         var repoLatest = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "latest.json");
         var rl = File.Exists(repoLatest) ? UpdateCheck.Parse(File.ReadAllText(repoLatest)) : null;
         Check(rl != null && UpdateCheck.SafePage(rl.Url), "update: repository latest.json readable (" + rl?.Version + ")");
-        Check(rl != null && (rl.CanInstall || !File.ReadAllText(repoLatest).Contains("\"download\"")), "update: a download in latest.json is one TABTAK accepts (right version, address, size and SHA-256)");
+        Check(rl != null && (rl.CanInstall || !File.ReadAllText(repoLatest).Contains("\"download\"")), "update: a download in latest.json is one TABTAK accepts (right version, address, size, SHA-256 and signature)");
 
         try { TakStandIn.Run(Check); }
         catch (Exception ex) { Check(false, "TAK Server stand-in: " + ex); }

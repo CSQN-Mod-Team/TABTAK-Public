@@ -46,9 +46,11 @@ Installed copies install whatever `latest.json` on `main` names, so the release 
 2. Build with `tools/public-build.sh <out> <ffmpeg-dir>` and zip the files, with `TABTAK.exe` at the top level.
 3. `tools/release-json.py <version> <zip>` writes the zip's address, size and SHA-256 into `latest.json`.
    Do not build the zip again after this.
-4. Upload that exact zip to a draft release `v<version>`.
-5. Push `main`, then publish the release straight after.
-6. `tools/release-json.py --check` downloads the published zip and compares it.
+4. Put `latest.json` and the zip in one folder and sign it with `TABTAK-Sign.exe` (`tools/sign/README.md`) on the PC
+   that has the release key. Commit the signed `latest.json`. From 0.9.48 on, TABTAK refuses a release without this.
+5. Upload that exact zip to a draft release `v<version>`.
+6. Push `main`, then publish the release straight after.
+7. `tools/release-json.py --check` downloads the published zip, compares it and checks the signature.
 
 The updater writes only the files it knows (`src/Updater.cs`). A release that adds a new file or folder beside
 `TABTAK.exe` needs the updater taught about it one version earlier.

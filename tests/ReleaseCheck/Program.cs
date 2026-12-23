@@ -2431,7 +2431,8 @@ static partial class Program
         // v0.9.37: update checker. A stand-in serves latest.json on this PC.
         {
             Call(Form, "ClosePanel"); Pump(200); Map.Toast = null;
-            string answer = "{\"version\":\"9.9.9\",\"url\":\"https://github.com/Roborob1234/TABTAK-Public/releases\",\"notes\":\"Stand-in release.\"}";
+            string[] shippedKeys = UpdateSign.Trusted; UpdateSign.Trusted = new[] { Pub(TestKey) };
+            string answer = SignJson("{\"version\":\"9.9.9\",\"url\":\"https://github.com/Roborob1234/TABTAK-Public/releases\",\"notes\":\"Stand-in release.\"}");
             int port; { var l = new TcpListener(IPAddress.Loopback, 0); l.Start(); port = ((IPEndPoint)l.LocalEndpoint).Port; l.Stop(); }
             var http = new HttpListener(); http.Prefixes.Add("http://127.0.0.1:" + port + "/"); http.Start();
             int hits = 0;
@@ -2478,7 +2479,7 @@ static partial class Program
             Check("updates", "the automatic toggle is saved (UpdateCheck=true)", () => Settings.LoadFrom(Cfg.Path).UpdateCheck && PanelButton("Check automatically: on") != null);
             Tap(PanelButton("Check automatically").Rect); Pump(300);
             Check("updates", "and off again", () => !Settings.LoadFrom(Cfg.Path).UpdateCheck);
-            http.Stop(); Cfg.UpdateUrl = savedUrl; Cfg.Save();
+            http.Stop(); Cfg.UpdateUrl = savedUrl; Cfg.Save(); UpdateSign.Trusted = shippedKeys;
             Call(Form, "ClosePanel"); Pump(200); Map.Toast = null;
         }
         UpdaterChecks();

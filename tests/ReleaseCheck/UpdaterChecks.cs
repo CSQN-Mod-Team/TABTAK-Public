@@ -61,6 +61,11 @@ static partial class Program
                 }
     }
 
+    /// <summary>A key made for this run. TABTAK is told to trust it, as the real key never leaves its owner's PC.</summary>
+    static readonly RSACryptoServiceProvider TestKey = new RSACryptoServiceProvider(3072) { PersistKeyInCsp = false }, OtherKey = new RSACryptoServiceProvider(3072) { PersistKeyInCsp = false };
+    static string Pub(RSA k) => Convert.ToBase64String(k.ExportParameters(false).Modulus);
+    static string SignJson(string json, string source = null, RSA key = null) => UpdateSign.Put(json, UpdateSign.Sign(UpdateCheck.Parse(json, source), key ?? TestKey));
+
     static string Fails(Action a) { try { a(); return null; } catch (Exception ex) { return ex.Message; } }
 
     static void Put(string dir, string rel, string text) { string f = Path.Combine(dir, rel); Directory.CreateDirectory(Path.GetDirectoryName(f)); File.WriteAllText(f, text); }
@@ -80,17 +85,34 @@ static partial class Program
         const string gh = "https://github.com/Roborob1234/TABTAK-Public/releases/download/";
         // ---- what it will download ----
         Check(Up, "only this project's own release for that version may be downloaded, over https", () =>
-            Updater.SafeDownload(gh + "v9.9.9/TABTAK-9.9.9-public.zip", "9.9.9", UpdateCheck.DefaultUrl)
-            && !Updater.SafeDownload(gh + "v9.9.8/TABTAK-9.9.8-public.zip", "9.9.9", null)
-            && !Updater.SafeDownload(gh + "v9.9.9/../../../../../evil/x/releases/download/v9.9.9/a.zip", "9.9.9", null)
-            && !Updater.SafeDownload("http://github.com/Roborob1234/TABTAK-Public/releases/download/v9.9.9/a.zip", "9.9.9", null)
-            && !Updater.SafeDownload("https://github.com.example.org/Roborob1234/TABTAK-Public/releases/download/v9.9.9/a.zip", "9.9.9", null)
-            && !Updater.SafeDownload("https://github.com@example.org/Roborob1234/TABTAK-Public/releases/download/v9.9.9/a.zip", "9.9.9", null)
-            && !Updater.SafeDownload("https://github.com/someone/TABTAK-Public/releases/download/v9.9.9/a.zip", "9.9.9", null)
-            && !Updater.SafeDownload(gh + "v9.9.9/TABTAK.exe", "9.9.9", null)
-            && !Updater.SafeDownload("http://127.0.0.1:1/a.zip", "9.9.9", UpdateCheck.DefaultUrl) && Updater.SafeDownload("http://127.0.0.1:1/a.zip", "9.9.9", "http://127.0.0.1:1/latest.json"));
+            UpdateCheck.SafeDownload(gh + "v9.9.9/TABTAK-9.9.9-public.zip", "9.9.9", UpdateCheck.DefaultUrl)
+            && !UpdateCheck.SafeDownload(gh + "v9.9.8/TABTAK-9.9.8-public.zip", "9.9.9", null)
+            && !UpdateCheck.SafeDownload(gh + "v9.9.9/../../../../../evil/x/releases/download/v9.9.9/a.zip", "9.9.9", null)
+            && !UpdateCheck.SafeDownload("http://github.com/Roborob1234/TABTAK-Public/releases/download/v9.9.9/a.zip", "9.9.9", null)
+            && !UpdateCheck.SafeDownload("https://github.com.example.org/Roborob1234/TABTAK-Public/releases/download/v9.9.9/a.zip", "9.9.9", null)
+            && !UpdateCheck.SafeDownload("https://github.com@example.org/Roborob1234/TABTAK-Public/releases/download/v9.9.9/a.zip", "9.9.9", null)
+            && !UpdateCheck.SafeDownload("https://github.com/someone/TABTAK-Public/releases/download/v9.9.9/a.zip", "9.9.9", null)
+            && !UpdateCheck.SafeDownload(gh + "v9.9.9/TABTAK.exe", "9.9.9", null)
+            && !UpdateCheck.SafeDownload("http://127.0.0.1:1/a.zip", "9.9.9", UpdateCheck.DefaultUrl) && UpdateCheck.SafeDownload("http://127.0.0.1:1/a.zip", "9.9.9", "http://127.0.0.1:1/latest.json"));
         string h64 = new string('a', 64);
-        string J(string down, string size, string sha) => "{\"version\":\"9.9.9\",\"url\":\"https://github.com/x\",\"download\":\"" + down + "\",\"size\":" + size + ",\"sha256\":\"" + sha + "\"}";
+        string[] shipped = UpdateSign.Trusted;
+        Check(Up, "this TABTAK carries a release key and a spare, both 3072 bits and different", () => shipped.Length == 2 && shipped.Distinct().Count() == 2 && shipped.All(k => Convert.FromBase64String(k).Length == 384));
+        UpdateSign.Trusted = new[] { Pub(TestKey) };
+        string J0(string down, string size, string sha) => "{\"version\":\"9.9.9\",\"url\":\"https://github.com/x\",\"download\":\"" + down + "\",\"size\":" + size + ",\"sha256\":\"" + sha + "\"}";
+        string J(string down, string size, string sha) => SignJson(J0(down, size, sha));
+        // ---- signatures ----
+        string plain = J0(gh + "v9.9.9/a.zip", "100", h64).Replace("}", ",\"notes\":\"Good things.\"}"), good = SignJson(plain);
+        Check(Up, "a release signed with the release key can be installed", () => UpdateCheck.Parse(good).Signed && UpdateCheck.Parse(good).CanInstall);
+        Check(Up, "an unsigned release, an empty or a garbled signature can't", () => !UpdateCheck.Parse(plain).CanInstall && !UpdateCheck.Parse(UpdateSign.Put(plain, "")).CanInstall
+            && !UpdateCheck.Parse(UpdateSign.Put(plain, "not base64!")).CanInstall && !UpdateCheck.Parse(UpdateSign.Put(plain, Convert.ToBase64String(new byte[384]))).CanInstall && !UpdateCheck.Parse(UpdateSign.Put(plain, Convert.ToBase64String(new byte[10]))).CanInstall);
+        Check(Up, "a release signed with another key can't", () => !UpdateCheck.Parse(SignJson(plain, null, OtherKey)).CanInstall);
+        Check(Up, "a signed release changed afterwards can't: version, size, SHA-256, page address or notes", () => new[] { new[] { "9.9.9", "9.9.10" }, new[] { "\"size\":100", "\"size\":101" }, new[] { "aaaa\"", "aaab\"" },
+            new[] { "github.com/x\"", "github.com/y\"" }, new[] { "Good things", "Bad things" } }.All(c => { string t = good.Replace(c[0], c[1]); var u = UpdateCheck.Parse(t); return t != good && u.HasDownload && !u.Signed && !u.CanInstall; }));
+        Check(Up, "an old signed release can't be announced as a newer one", () => { string old = SignJson(plain.Replace("9.9.9", "0.9.1")); return UpdateCheck.Parse(old).CanInstall && !UpdateCheck.IsNewer(UpdateCheck.Parse(old), Settings.AppVersion) && !UpdateCheck.Parse(old.Replace("0.9.1", "9.9.9")).CanInstall; });
+        Check(Up, "another program's release signed with the same key can't pass for TABTAK", () => { var u = UpdateCheck.Parse(plain); return !UpdateCheck.Parse(UpdateSign.Put(plain, UpdateSign.Sign(UpdateSign.Text("armatak-dcs-gateway", u.Version, u.Size, u.Sha256) + "url=" + u.Url + "\nnotes=" + u.Notes + "\n", TestKey))).CanInstall; });
+        Check(Up, "a release signed with the spare key can be installed", () => { UpdateSign.Trusted = new[] { Pub(TestKey), Pub(OtherKey) }; bool ok = UpdateCheck.Parse(SignJson(plain, null, OtherKey)).CanInstall; UpdateSign.Trusted = new[] { Pub(TestKey) }; return ok; });
+        Check(Up, "without any key nothing can be installed", () => { UpdateSign.Trusted = new string[0]; bool no = !UpdateCheck.Parse(good).CanInstall; UpdateSign.Trusted = new[] { Pub(TestKey) }; return no; });
+        Check(Up, "the download itself refuses an unsigned release too", () => (Fails(() => Updater.Download(UpdateCheck.Parse(plain), Path.Combine(Path.GetTempPath(), "tabtak-never.zip"), null)) ?? "").Contains("not signed"));
         Check(Up, "Update now needs an address, a size and a SHA-256; without them the page is still offered", () =>
             UpdateCheck.Parse(J(gh + "v9.9.9/a.zip", "100", h64)).CanInstall && !UpdateCheck.Parse(J(gh + "v9.9.9/a.zip", "100", "")).CanInstall
             && !UpdateCheck.Parse(J(gh + "v9.9.9/a.zip", "0", h64)).CanInstall && !UpdateCheck.Parse(J(gh + "v9.9.9/a.zip", "900000000", h64)).CanInstall
@@ -193,6 +215,7 @@ static partial class Program
         try { Directory.Delete(root, true); } catch { }
 
         if (Form != null) UpdateInAppChecks();
+        UpdateSign.Trusted = shipped;
     }
 
     /// <summary>The Updates page installs a release over the running app. TABTAK_GATE_NEXT is this TABTAK built as 9.9.9.</summary>
@@ -206,6 +229,7 @@ static partial class Program
         MakeZip(zip, "TABTAK.exe", "@" + next, "TABTAK.exe.config", File.ReadAllText(next + ".config"), "README.md", "# TABTAK (v9.9.9)", "video/ffmpeg-LICENSE.txt", "licence", "Plugins/x/plugin.json", "{}");
         byte[] release = File.ReadAllBytes(zip), served = release; string sha = Sha(zip);
         int port; { var l = new TcpListener(IPAddress.Loopback, 0); l.Start(); port = ((IPEndPoint)l.LocalEndpoint).Port; l.Stop(); }
+        string answer = SignJson("{\"version\":\"9.9.9\",\"url\":\"https://github.com/Roborob1234/TABTAK-Public/releases\",\"notes\":\"Stand-in release.\",\"download\":\"http://127.0.0.1:" + port + "/TABTAK-9.9.9-public.zip\",\"size\":" + release.Length + ",\"sha256\":\"" + sha + "\"}", "http://127.0.0.1:" + port + "/latest.json"), signed = answer;
         var http = new HttpListener(); http.Prefixes.Add("http://127.0.0.1:" + port + "/"); http.Start();
         new Thread(() =>
         {
@@ -214,7 +238,7 @@ static partial class Program
                 while (http.IsListening)
                 {
                     var ctx = http.GetContext();
-                    var b = ctx.Request.Url.AbsolutePath.EndsWith(".zip") ? served : Encoding.UTF8.GetBytes("{\"version\":\"9.9.9\",\"url\":\"https://github.com/Roborob1234/TABTAK-Public/releases\",\"notes\":\"Stand-in release.\",\"download\":\"http://127.0.0.1:" + port + "/TABTAK-9.9.9-public.zip\",\"size\":" + release.Length + ",\"sha256\":\"" + sha + "\"}");
+                    var b = ctx.Request.Url.AbsolutePath.EndsWith(".zip") ? served : Encoding.UTF8.GetBytes(answer);
                     ctx.Response.OutputStream.Write(b, 0, b.Length); ctx.Response.Close();
                 }
             }
@@ -228,6 +252,16 @@ static partial class Program
         bool Says(string t) => Map.Side.Items.OfType<TextItem>().Any(i => i.Text.Contains(t));
         bool Done() => WaitFor(() => !(bool)Field(Form, "_installing"), 60000);
 
+        // Somebody got into the GitHub account and lists a release of their own: right size and SHA-256, but no key.
+        answer = signed.Replace("Stand-in release.", "Get it from example.org.");
+        Map.Toast = null; ShowPageNow("update"); Tap(PanelButton("Check now").Rect);
+        WaitFor(() => !(bool)Field(Form, "_updateChecking"), 5000); Pump(200);
+        Check(Up, "a release that isn't signed is not offered: no Update now, a warning, and none of its notes", () => !Map.Side.Items.OfType<ButtonItem>().Any(b => b.Text.StartsWith("Update now")) && Says("it isn't signed") && Says("Don't install it by hand") && !Says("example.org") && (Map.Toast ?? "").Contains("isn't signed"));
+        Call(Form, "InstallUpdate"); Pump(300);
+        Check(Up, "and can't be installed any other way", () => !(bool)Field(Form, "_installing") && Sha(exe) == exeBefore);
+        CheckPageRender("update-unsigned"); Shot("update-unsigned");
+
+        answer = signed;
         Map.Toast = null; ShowPageNow("update"); Tap(PanelButton("Check now").Rect);
         WaitFor(() => !(bool)Field(Form, "_updateChecking"), 5000); Pump(200);
         Check(Up, "the Updates page offers Update now with the size, and still the download page", () => PanelButton("Update now (") != null && PanelButton("Open the download page") != null && Says("plugins are not touched"));
