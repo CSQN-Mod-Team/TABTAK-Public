@@ -23,6 +23,10 @@ __pycache__/
 /sdk/**/*.cer
 /sdk/**/*.crt
 /sdk/**/dist/
+# Release signing keys never belong here (tools/sign keeps them in the user folder).
+release-key.txt
+spare-key.txt
+PUBLIC-KEYS.txt
 # Local tools and scratch output.
 .dotnet/
 test-out/

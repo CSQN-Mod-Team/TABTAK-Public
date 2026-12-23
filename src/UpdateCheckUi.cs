@@ -64,7 +64,9 @@ namespace ArmaTakMap
             if (newer && _installed == null && !_installing && (manual || !_updateToastShown))
             {
                 _updateToastShown = true;
-                _map.Toast = "TABTAK " + _update.Version + " is out (you have " + Settings.AppVersion + "). Tap here to see it.";
+                _map.Toast = _update.Signed ? "TABTAK " + _update.Version + " is out (you have " + Settings.AppVersion + "). Tap here to see it."
+                    : "TABTAK " + _update.Version + " is listed but isn't signed. Tap here to see what that means.";
+                if (!_update.Signed) AppLog.Add("Update check: TABTAK " + _update.Version + " is not signed with TABTAK's release key, so it is not offered.");
                 _map.ToastUntil = DateTime.UtcNow.AddSeconds(manual ? 8 : 30);
                 _map.ToastClicked = () => ShowPage("update");
                 _map.Invalidate();
@@ -76,7 +78,7 @@ namespace ArmaTakMap
         /// <summary>Update now: download, check and unpack on a worker thread, then swap the files here in one go.</summary>
         void InstallUpdate()
         {
-            if (_installing || _installed != null || _update == null || !_update.CanInstall) return;
+            if (_installing || _installed != null || _update == null || !_update.CanInstall || !UpdateCheck.IsNewer(_update, Settings.AppVersion)) return;
             var u = _update; string exe = Settings.ExePath;
             _installing = true; _installErr = null; _installPercent = _installShown = 0; _goBackAsked = false;
             _settings.Save();
@@ -131,6 +133,7 @@ namespace ArmaTakMap
             if (_installed != null) return "TABTAK " + _installed + " is installed and runs from the next start.";
             if (_installing) return _installPercent < 100 ? "Downloading TABTAK " + _update.Version + "… " + _installPercent + "%" : "Checking the download…";
             if (_updateChecking) return "Checking for a newer version…";
+            if (UpdateCheck.IsNewer(_update, Settings.AppVersion) && !_update.Signed) return "TABTAK " + _update.Version + " is listed, but it isn't signed (you have " + Settings.AppVersion + ").";
             if (UpdateCheck.IsNewer(_update, Settings.AppVersion)) return "TABTAK " + _update.Version + " is available (you have " + Settings.AppVersion + ").";
             if (_updateErr != null) return "Could not check for updates (" + _updateErr + ").";
             if (_update != null) return "This is the latest version (checked " + _updateCheckedAt.ToString("HH:mm") + ").";
@@ -158,8 +161,11 @@ namespace ArmaTakMap
             }
             if (newer)
             {
-                if (!string.IsNullOrWhiteSpace(_update.Notes)) Side.Text("What's new: " + _update.Notes, Color.Gainsboro, 12);
-                string page = UpdateCheck.SafePage(_update.Url) ? _update.Url : UpdateCheck.DefaultPage;
+                // Nothing in an unsigned answer is repeated here but its version: the notes and the address could be anybody's.
+                bool signed = _update.Signed;
+                if (!signed) Side.Text("TABTAK can't tell who made this version, so it won't install it. Don't install it by hand either until you have asked whoever gave you TABTAK. You can keep using this version.", Color.Orange, 12.5f);
+                if (signed && !string.IsNullOrWhiteSpace(_update.Notes)) Side.Text("What's new: " + _update.ShortNotes, Color.Gainsboro, 12);
+                string page = signed && UpdateCheck.SafePage(_update.Url) ? _update.Url : UpdateCheck.DefaultPage;
                 if (_update.CanInstall)
                 {
                     Side.Button("Update now (" + (_update.Size / 1048576.0).ToString("0.0") + " MB)", InstallUpdate, accent: true);
@@ -170,9 +176,9 @@ namespace ArmaTakMap
                 {
                     try { System.Diagnostics.Process.Start(page); }
                     catch (Exception ex) { Toast("Could not open " + page + ": " + ex.Message); }
-                }, accent: !_update.CanInstall);
+                }, accent: signed && !_update.CanInstall);
                 Side.Text(page, Color.Gray, 11);
-                if (!_update.CanInstall || _installErr != null) Side.Text("By hand: close TABTAK, copy the files from the zip over the old ones, and start it again. Your settings, markers, maps and plugins are kept.", Color.Gray, 12);
+                if (signed && (!_update.CanInstall || _installErr != null)) Side.Text("By hand: close TABTAK, copy the files from the zip over the old ones, and start it again. Your settings, markers, maps and plugins are kept.", Color.Gray, 12);
             }
             Side.Button(_updateChecking ? "Checking…" : "Check now", () => { CheckForUpdate(true); ShowPageNow("update"); });
             Side.Button("Check automatically: " + (_settings.UpdateCheck ? "on" : "off"), () =>

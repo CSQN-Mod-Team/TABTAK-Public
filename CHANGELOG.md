@@ -8,6 +8,11 @@ What changed in each TABTAK version, newest first. Downloads are on the
 - No GPS? **Set my position** at the bottom right lets you tap or type where you are. It ends when GPS arrives, when
   you cancel it or when TABTAK closes. On a TAK Server others see it marked as entered by hand.
 
+## 0.9.48 (2026-12-23)
+
+- Updates are signed. TABTAK installs an update only when it is signed with a release key that is kept off GitHub, and
+  warns you when a listed version isn't.
+
 ## 0.9.47 (2026-12-23)
 
 - TAK Server: TABTAK connects again after the link drops. With a built-in or plugin account, every retry failed

@@ -1,8 +1,8 @@
 {
-  "version": "0.9.47",
+  "version": "0.9.48",
   "url": "https://github.com/Roborob1234/TABTAK-Public/releases",
-  "notes": "Fixes the TAK Server link: TABTAK connects again after the link drops. Before, every retry failed with 'A call to SSPI failed' until TABTAK was restarted. If a secure connection fails, the TAK Server page now says why.",
-  "download": "https://github.com/Roborob1234/TABTAK-Public/releases/download/v0.9.47/TABTAK-0.9.47-public.zip",
-  "size": 11632119,
-  "sha256": "1b8ff4e8e2cfe5a80bb4a724fee9f204f99905432e22622829935bbebbefc0df"
+  "notes": "Updates are signed: TABTAK now installs an update only when it is signed with a release key that is kept off GitHub, and warns you when a listed version isn't.",
+  "download": "https://github.com/Roborob1234/TABTAK-Public/releases/download/v0.9.48/TABTAK-0.9.48-public.zip",
+  "size": 11636024,
+  "sha256": "178872edad0b419eea9713de80a2667e58e90f7f7ec29dbe1006e7c0990d28ee"
 }
