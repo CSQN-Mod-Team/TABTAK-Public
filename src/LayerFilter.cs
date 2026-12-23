@@ -12,7 +12,7 @@ namespace ArmaTakMap
     /// settings.ini (HiddenLayers=), and a pill on the map says how much is hidden so nobody is lost behind a
     /// forgotten filter.
     ///
-    /// Every item on the map has exactly one kind (players, AI units, my marks, others' markers, drawings, Arma map
+    /// Every item on the map has exactly one kind (players, DCS aircraft, AI units, my marks, others' markers, drawings, Arma map
     /// markers, other mods' markers, SPIs) and, when it has one, a side (friendly, hostile, neutral, unknown, from its
     /// CoT type or 2525C symbol). It is drawn only when both its kind and its side are shown. You yourself are always
     /// drawn, and so is whatever is selected (opening a contact from a list still shows it).
@@ -35,6 +35,7 @@ namespace ArmaTakMap
             new Layer("neutral", "Neutral", SideGroup),
             new Layer("unknown", "Unknown", SideGroup),
             new Layer("players", "Players (ATAK, WinTAK, tablets)", KindGroup),
+            new Layer("dcs", "DCS pilots' aircraft", KindGroup),
             new Layer("units", "AI units and vehicles", KindGroup),
             new Layer("mine", "My markers and drawings", KindGroup),
             new Layer("markers", "Others' markers and 9-lines", KindGroup),
@@ -100,13 +101,14 @@ namespace ArmaTakMap
             }
         }
 
-        /// <summary>The kind of map item: players, units, mine, markers, drawings, arma, api, spi.</summary>
+        /// <summary>The kind of map item: players, dcs, units, mine, markers, drawings, arma, api, spi.</summary>
         public static string KindOf(Track t, string ownPackage)
         {
             var e = t.Event;
             if (e.IsSpi || e.Type.StartsWith("b-m-p-s-p-loc", StringComparison.Ordinal)) return "spi";
             if (ownPackage != null && t.Package == ownPackage) return "mine";
             if (!string.IsNullOrEmpty(e.ApiSource)) return "api";
+            if (e.IsDcsAircraft) return "dcs";
             if (e.IsLive) return string.IsNullOrEmpty(e.Endpoint) ? "units" : "players";
             if (!string.IsNullOrEmpty(e.ArmaMarker) || (e.IconsetPath ?? "").StartsWith(ArmaIcons.IconsetUid + "/", StringComparison.OrdinalIgnoreCase)) return "arma";
             if (e.IsDrawing || (!string.IsNullOrEmpty(e.Sidc) && e.Sidc[0] == 'G')) return "drawings";

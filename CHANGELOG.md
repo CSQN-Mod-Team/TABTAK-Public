@@ -3,6 +3,14 @@
 What changed in each TABTAK version, newest first. Downloads are on the
 [Releases page](https://github.com/Roborob1234/TABTAK-Public/releases). Add a section here with every version bump.
 
+## 0.9.51 (not released yet)
+
+- Aircraft flown in DCS World show once, also when both the TAK Server and ArmaTAK report the same jet. If one of the
+  two stops, the other takes over.
+- They move smoothly between reports instead of jumping.
+- Layer filter has a switch for them, **DCS pilots' aircraft**. They were counted as AI units, or as players.
+- Their details say which aircraft it is, when the DCS gateway names it.
+
 ## 0.9.50 (2026-12-23)
 
 - Drag a plugin's zip or folder onto TABTAK to install it, or to update the copy you have. TABTAK then shows the

@@ -3401,6 +3401,7 @@ static partial class Program
         SpiChecks();
         MarkStaleChecks();
         LayerFilterChecks();
+        DcsChecks();   // v0.9.51
         NineLineChecks();
         EmergencyChecks();
         MedevacChecks();

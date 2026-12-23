@@ -278,6 +278,7 @@ static class T
         Check(store.Snapshot().Count == 1 && store.Snapshot()[0].Event.Uid == "ANDROID-abc", "delete removes rectangle");
 
         ManualPosition();
+        DcsAircraftTests();
 
         // --- v0.9.23: marks never go stale; only users/units do ---
         {
@@ -878,6 +879,76 @@ static class T
         Check(!st.ManualActive && back == 2 && st.Self.Event.Lat == 34 && st.Self.Trail.Count == 1, "manual position: GPS with the same uid replaces it, and no trail joins the two");
         var gone = new TrackStore(); gone.SetManual(1, 2, double.NaN, "TABTAK-PC", "Tablet"); gone.CancelManual();
         Check(gone.Self == null && gone.SelfUid == null && gone.Snapshot().Count == 0, "manual position: cancelled with no GPS before, there is no own position");
+    }
+
+    // --- v0.9.51: DCS aircraft ---
+    static CotEvent Dcs(bool own, double lat, double lon, double speed = 200, string extra = "", int life = 10)
+    {
+        string z(DateTime d) => d.ToString("yyyy-MM-ddTHH:mm:ss.fffZ", System.Globalization.CultureInfo.InvariantCulture);
+        var n = DateTime.UtcNow;
+        string F(double d) => d.ToString("0.0000000", System.Globalization.CultureInfo.InvariantCulture);
+        return CotParser.Parse($"<event version=\"2.0\" uid=\"DCS-Hog_1-1\" type=\"a-f-A-M-F-A\" how=\"m-g\" time=\"{z(n)}\" start=\"{z(n)}\" stale=\"{z(n.AddSeconds(life))}\"><point lat=\"{F(lat)}\" lon=\"{F(lon)}\" hae=\"3000\" ce=\"10\" le=\"10\"/><detail><contact callsign=\"HOG11\"{(own ? " endpoint=\"*:-1:stcp\"" : "")}/><track course=\"90\" speed=\"{F(speed)}\"/>"
+            + (own ? "<takv platform=\"DCS World\" device=\"A-10C II\" os=\"1\" version=\"1\"/>" : "<takv platform=\"ARMATAK\" device=\"x\" os=\"1\" version=\"1\"/>") + extra + "</detail></event>").Single();
+    }
+
+    static void DcsAircraftTests()
+    {
+        const string uid = "DCS-Hog_1-1"; const FeedRole T = FeedRole.Team;
+        var own = Dcs(true, 32, 36); var stand = Dcs(false, 32, 36.01, life: 360);
+        Check(own.FromDcs && own.IsDcsAircraft && own.DcsAirframe == "A-10C II" && own.IsLive, "DCS: a jet's own report is read");
+        Check(!stand.FromDcs && stand.IsDcsAircraft && stand.IsLive, "DCS: so is ArmaTAK's stand-in");
+        var spi = own.Copy(); spi.Uid += ".SPI"; spi.Type = "b-m-p-s-p-i";
+        var arma = stand.Copy(); arma.Uid = "3:14";
+        Check(!spi.IsDcsAircraft && !arma.IsDcsAircraft, "DCS: a jet's sensor point and Arma's own aircraft are not DCS aircraft");
+
+        TrackStore Both() { var s = new TrackStore(); s.Apply(Dcs(false, 32, 36.01, life: 360), T); s.Apply(Dcs(true, 32, 36), T, true); return s; }
+        Track Jet(TrackStore s) => s.Snapshot().SingleOrDefault(t => t.Event.Uid == uid);
+        var st = Both();
+        Check(st.Snapshot().Count == 1 && Jet(st).Event.FromDcs, "DCS: both reports are one contact, its own report shown");
+        st.Apply(Dcs(false, 32, 36.02, life: 360, extra: "<__video url=\"rtsp://example.invalid:8554/hog\"/>"), T);
+        Check(Jet(st).Event.FromDcs && Jet(st).Event.Lon == 36 && Jet(st).Trail.Count == 2, "DCS: the stand-in doesn't pull it back");
+        st.Apply(Dcs(true, 32, 36.001), T, true);
+        Check(Jet(st).Event.Video != null && Jet(st).Event.Lon == 36.001, "DCS: the stand-in's video goes with it");
+
+        st.Apply(new CotEvent { Uid = uid, Type = "t-x-d-d", DeleteTarget = uid }, T, true);
+        Check(Jet(st)?.Event.FromDcs == false && Jet(st).Event.Endpoint == null, "DCS: its server link closing leaves the stand-in");
+        st.Apply(new CotEvent { Uid = uid, Type = "t-x-d-d", DeleteTarget = uid }, T);
+        Check(Jet(st) == null, "DCS: gone from Arma too, it is gone");
+        st = Both(); st.Apply(new CotEvent { Uid = uid, Type = "t-x-d-d", DeleteTarget = uid }, T);
+        Check(Jet(st)?.Event.FromDcs == true, "DCS: the stand-in's delete leaves the jet's own report");
+        st = new TrackStore(); st.Apply(Dcs(true, 32, 36), T, true); st.Apply(new CotEvent { Uid = uid, Type = "t-x-d-d", DeleteTarget = uid }, T, true);
+        Check(Jet(st) == null, "DCS: a jet with one report goes with its delete");
+
+        st = new TrackStore(); st.Apply(Dcs(false, 32, 36, life: 360), T); st.Apply(Dcs(true, 32, 36, life: 1), T, true);
+        Check(Jet(st).Event.FromDcs, "DCS: own report first");
+        Thread.Sleep(1100);
+        Check(st.Expire() && Jet(st)?.Event.FromDcs == false && !st.Expire(), "DCS: when its own report goes stale the stand-in shows");
+        st.Clear(); Check(Jet(st) == null && !st.Expire(), "DCS: cleared with the rest");
+
+        st = Both(); st.Apply(Dcs(false, 35, 40, life: 360), T);
+        Check(!Jet(st).Event.FromDcs && Jet(st).Event.Lat == 35, "DCS: placed elsewhere in Arma, the place in the mission counts");
+        st.Apply(Dcs(true, 32, 36), T, true);
+        Check(Jet(st).Event.Lat == 35, "DCS: and stays shown there");
+
+        var rep = new DcsReports(); var t0 = DateTime.UtcNow;
+        rep.Add(own, t0, TimeSpan.FromSeconds(10), true); rep.Add(stand, t0, TimeSpan.FromSeconds(360), false);
+        Check(rep.Choose(t0.AddSeconds(5)) == rep.Own && rep.Choose(t0.AddSeconds(7)) == rep.StandIn && rep.Choose(t0.AddSeconds(400)) == null, "DCS: its own report wins for 6 seconds, then the stand-in");
+
+        // Between reports: 200 m/s due east.
+        var mo = new DcsMotion();
+        GeoPoint At(CotEvent e, double got, double at) { var p = mo.Place(new System.Collections.Generic.List<Track> { new Track { Event = e, ReceivedUtc = t0.AddSeconds(got) } }, t0.AddSeconds(at))[0].Event; return new GeoPoint(p.Lat, p.Lon); }
+        double East(GeoPoint p) => GeoMath.Distance(32, 36, p.Lat, p.Lon);
+        Check(East(At(own, 0, 0)) < 1 && Near(East(At(own, 0, 1)), 200, 3) && Near(East(At(own, 0, 5)), 1000, 10) && Near(East(At(own, 0, 60)), 1000, 10), "DCS: flies on along its course, 5 seconds at most");
+        Check(own.Lon == 36, "DCS: the report itself is not changed");
+        mo = new DcsMotion(); At(own, 0, 0); double before = East(At(own, 0, 2));
+        var next = Dcs(true, 32, 36.003);   // about 283 m on, where it was drawn at 400 m
+        double joined = East(At(next, 2, 2)), later = East(At(next, 2, 3.01));
+        Check(Near(joined, before, 1) && Near(later, 283 + 202, 8), $"DCS: a new report is steered to, not jumped to ({before:0} {joined:0} {later:0})");
+        var same = Dcs(true, 32, 36.003);
+        Check(Near(East(At(same, 4, 4)), 283 + 400, 8), "DCS: a repeated position doesn't pull it back");
+        Check(Near(East(At(Dcs(true, 33, 36), 5, 5)), GeoMath.Distance(32, 36, 33, 36), 30), "DCS: moved far away, it is there at once");
+        mo = new DcsMotion(); var parked = Dcs(true, 32, 36, 0);
+        At(parked, 0, 0); Check(East(At(parked, 0, 4)) < 0.1, "DCS: parked, it stands still");
     }
 
     static int FreePort() { var l = new TcpListener(IPAddress.Loopback, 0); l.Start(); int p = ((IPEndPoint)l.LocalEndpoint).Port; l.Stop(); return p; }

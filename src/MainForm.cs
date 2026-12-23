@@ -2076,7 +2076,7 @@ namespace ArmaTakMap
             // No terrain name from ArmaTAK: pick the terrain's elevation by our position, now and then.
             if (CurrentWorld == null && _settings.Elevation == TerrainElevation.Mode && DateTime.UtcNow - _elevChecked > TimeSpan.FromSeconds(2))
             { _elevChecked = DateTime.UtcNow; FollowElevation(false); }
-            if (_dirty || _store.Version != _drawnVersion || _map.FollowSelf)
+            if (_dirty || _store.Version != _drawnVersion || _map.FollowSelf || _map.DcsMoved())
             {
                 _dirty = false;
                 _drawnVersion = _store.Version;

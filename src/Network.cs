@@ -211,6 +211,7 @@ namespace ArmaTakMap
     {
         readonly object _lock = new object();
         readonly Dictionary<string, Track> _tracks = new Dictionary<string, Track>();
+        readonly Dictionary<string, DcsReports> _dcs = new Dictionary<string, DcsReports>();   // both reports of each DCS aircraft
         public string SelfUid { get; private set; }
         /// <summary>The terrain ArmaTAK says is loaded (Arma's worldName, lower case), or null until it says.</summary>
         public string World { get; private set; }
@@ -322,7 +323,8 @@ namespace ArmaTakMap
 
         DateTime _newMinute = DateTime.MinValue; int _newCount;
 
-        public void Apply(CotEvent ev, FeedRole source)
+        /// <param name="fromServer">It came through the TAK Server, not from ArmaTAK on this PC.</param>
+        public void Apply(CotEvent ev, FeedRole source, bool fromServer = false)
         {
             if (ev == null || !CotParser.OnEarth(ev.Lat, ev.Lon)) return;   // NMEA and plugins come this way too
             if (ev.Type == "y-a-t-s") { AppLog.Info("TAK Server account offered by ArmaTAK (" + source + ")"); TakServerAccount?.Invoke(ev); return; }
@@ -341,6 +343,11 @@ namespace ArmaTakMap
                 else if (ManualActive && (ev.Uid == SelfUid || ev.DeleteTarget == SelfUid)) return;
                 if (ev.IsDelete)
                 {
+                    if (ev.DeleteTarget != null && _dcs.TryGetValue(ev.DeleteTarget, out var dcs))
+                    {
+                        dcs.Drop(fromServer);
+                        if (ShowOtherDcsReport(ev.DeleteTarget, dcs)) { Version++; goto done; }
+                    }
                     if (ev.DeleteTarget != null && _tracks.TryGetValue(ev.DeleteTarget, out var gone))
                     {
                         _tracks.Remove(ev.DeleteTarget);
@@ -363,6 +370,15 @@ namespace ArmaTakMap
                     if (ev.Stale > DateTime.MinValue && ev.Time > DateTime.MinValue && ev.Stale > ev.Time)
                         life = ev.Stale - ev.Time;
                     if (life > TimeSpan.FromHours(24)) life = TimeSpan.FromHours(24);
+
+                    if (source == FeedRole.Team && ev.IsDcsAircraft)
+                    {
+                        if (!_dcs.TryGetValue(ev.Uid, out var both)) _dcs[ev.Uid] = both = new DcsReports();
+                        both.Add(ev, now, life, fromServer);
+                        var show = both.Choose(now) ?? (ev.FromDcs ? both.Own : both.StandIn);
+                        if (show.Event != ev && _tracks.ContainsKey(ev.Uid)) return;   // the other report is the one on the map
+                        ev = both.Merged(show); life = show.Expires - now;
+                    }
 
                     if (!_tracks.TryGetValue(ev.Uid, out var t))
                     {
@@ -401,11 +417,21 @@ namespace ArmaTakMap
                     if (source == FeedRole.Self && !string.IsNullOrEmpty(ev.World)) World = ev.World;
                     Version++;
                 }
+                done:;
             }
             if (logLine != null) AppLog.Info(logLine);
             if (ownDeleted != null) OwnDeleted?.Invoke(ownDeleted);
             if (gpsBack) ManualReplaced?.Invoke();
             Changed?.Invoke();
+        }
+
+        /// <summary>Puts the report of a DCS aircraft that is still good on its track. False when there is none.</summary>
+        bool ShowOtherDcsReport(string uid, DcsReports both)
+        {
+            var show = both.Choose(DateTime.UtcNow);
+            if (show == null || !_tracks.TryGetValue(uid, out var t)) { _dcs.Remove(uid); return false; }
+            t.Event = both.Merged(show); t.ReceivedUtc = show.At; t.ExpiresUtc = show.Expires;
+            return true;
         }
 
         /// <summary>Removes expired tracks; returns true if anything changed.</summary>
@@ -415,11 +441,17 @@ namespace ArmaTakMap
             {
                 var now = DateTime.UtcNow;
                 var dead = _tracks.Where(kv => kv.Value.ExpiresUtc < now).Select(kv => kv.Key).ToList();
+                int stale = dead.Count;
+                if (_dcs.Count > 0)
+                {
+                    dead.RemoveAll(k => _dcs.TryGetValue(k, out var both) && ShowOtherDcsReport(k, both));
+                    foreach (var k in _dcs.Keys.Where(k => !_tracks.ContainsKey(k)).ToList()) _dcs.Remove(k);
+                }
                 if (dead.Count > 0)
                     AppLog.Info($"Went stale ({dead.Count}): " + string.Join(", ", dead.Take(10).Select(k => _tracks[k].Event?.Callsign ?? k)) + (dead.Count > 10 ? ", …" : ""));
                 foreach (var k in dead) _tracks.Remove(k);
-                if (dead.Count > 0) Version++;
-                return dead.Count > 0;
+                if (stale > 0) Version++;
+                return stale > 0;
             }
         }
 
@@ -429,6 +461,7 @@ namespace ArmaTakMap
             lock (_lock)
             {
                 foreach (var k in _tracks.Where(kv => kv.Value.Package == null && !(ManualActive && kv.Key == SelfUid)).Select(kv => kv.Key).ToList()) _tracks.Remove(k);
+                _dcs.Clear();
                 if (ManualActive) _beforeManual = null; else SelfUid = null;
                 Version++;
             }
@@ -474,7 +507,7 @@ namespace ArmaTakMap
 
         public void Remove(string uid)
         {
-            lock (_lock) { _tracks.Remove(uid); Version++; }
+            lock (_lock) { _tracks.Remove(uid); _dcs.Remove(uid); Version++; }
             Changed?.Invoke();
         }
 
