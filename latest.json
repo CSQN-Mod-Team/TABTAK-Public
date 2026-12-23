@@ -4,5 +4,6 @@
   "notes": "Updates are signed: TABTAK now installs an update only when it is signed with a release key that is kept off GitHub, and warns you when a listed version isn't.",
   "download": "https://github.com/Roborob1234/TABTAK-Public/releases/download/v0.9.48/TABTAK-0.9.48-public.zip",
   "size": 11636024,
-  "sha256": "178872edad0b419eea9713de80a2667e58e90f7f7ec29dbe1006e7c0990d28ee"
+  "sha256": "178872edad0b419eea9713de80a2667e58e90f7f7ec29dbe1006e7c0990d28ee",
+  "signature": "ZIEXWgSGw9Lzzxc2Nli6nTTcvx32g748gTDewBnj4iadtdTE5Ulv3t90nHwVfc6wPFimPubElTNahpZSt3ALb5rr/bJ85xNZZKJ6kjXTcJI5Z4QIKzuMw91dPc2LhpEvjY31UD67aX5swdhLSFGVF0wzmBAV6/gezIgqYea9fk9sjtOc26WRxa1aRQn+aDH1TkZo1SoehapA9BLInUShDIStfaVY6YCUoDdzNxVwqCK2qlAHy9fw+rU37/6d+W2aZyMmVXEp8tbng9/TijOBdv6lAgWcoGZiqy+l3fbsl1IdCducxYLYWc2CJTsb7ej0o6IftVWqoGaMWWxiCN8cUtzAxcIveQ3T0RRuglJjjNqzr+Jfx6TivqNCKaNw1iBbw9jAgKmZiD0LFkDh57T650K5QbCI4gtXavozDXVNxWFZn/dJ0W5K02IBV6/btU1FfgB0wq5Mkn1hj2qEzXV3byiY3BG9qlRrH7Eo4if9SNSokGgqdGz6WRFo7RbInNbZ"
 }
