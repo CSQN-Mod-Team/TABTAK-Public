@@ -3134,6 +3134,8 @@ static partial class Program
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "updater") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); UpdaterChecks(); return; }
         // TABTAK_GATE_ONLY=plugins runs just the plugin checks.
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "plugins") { TakeEnv("TABTAK_GATE_ONLY"); Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); PluginChecks(); return; }
+        // TABTAK_GATE_ONLY=install runs just the checks of plugins dropped onto the window (TABTAK_GATE_PLUGIN_ZIP names a real one).
+        if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "install") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); InstallChecks(); return; }
         // TABTAK_GATE_ONLY=packs runs just the checks of a plugin that provides things (TABTAK_GATE_PLUGIN names its folder).
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "packs") { PackChecks(); SdkExampleChecks(); return; }
         // TABTAK_GATE_MAP=<world>,<lat>,<lon> runs just this: that terrain's maps come up from the real map server.
@@ -3553,6 +3555,7 @@ static partial class Program
         IconPackChecks();
         PluginChecks();
         PackChecks();
+        InstallChecks();   // v0.9.50
         PointerChecks();
         RangeBearingChecks();
         MgrsChecks();

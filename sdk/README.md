@@ -37,6 +37,8 @@ A TABTAK plugin is a small separate program. TABTAK starts it, talks to it over 
    ```
 4. In TABTAK: **Settings > Plugins > Reload plugins**, tap **Hello**, then **Turn on**. Its tile is now in the ≡ menu.
 
+To give it to others, zip the folder. They drag the zip onto TABTAK (0.9.50 or later), which installs it or updates their copy, and press **Turn on**.
+
 ## Quick start (C#)
 
 Reference `TABTAK.PluginSdk.dll`, build an .exe, and put it with its `plugin.json` in a folder under `Plugins`:

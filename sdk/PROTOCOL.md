@@ -4,7 +4,7 @@ This is the full contract between TABTAK (0.9.28 and later) and a plugin. The C#
 
 ## The plugin folder
 
-A plugin is one folder under `Plugins\` beside `TABTAK.exe` (or under the folder set by `PluginFolder=` in `settings.ini`). It holds a `plugin.json`:
+A plugin is one folder under `Plugins\` beside `TABTAK.exe` (or under the folder set by `PluginFolder=` in `settings.ini`). From 0.9.50 players can drag a plugin's zip or folder onto TABTAK instead of unzipping it there: one plugin per zip, with `plugin.json` at the top, in a folder, or in `Plugins\<folder>`. It replaces an installed plugin with the same `id`, so keep the `id` and raise `version` for an update. Keep nothing the plugin writes in its own folder; use the data folder. The folder holds a `plugin.json`:
 
 ```json
 {

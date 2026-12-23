@@ -528,10 +528,11 @@ code { font: 9.5pt "DejaVu Sans Mono", monospace; background: #f1f1f1; padding: 
 <div class="two">
 <div class="fig"><img src="{{SHOTS}}/plugins-crop.png"></div>
 <div><p>Plugins are small programs, written by other people, that add to TABTAK's screen the way ATAK plugins add to ATAK: tiles in the ≡ menu, pages in the side panel, things drawn on the map, entries in the right-click menu and buttons on a marker's page. TABTAK draws everything a plugin shows, so plugins work on the Field Tablet too. A plugin is a folder in the <b>Plugins</b> folder beside TABTAK.exe (on most PCs <code>C:\TABTAK\Plugins</code>; <code>PluginFolder=</code> in settings.ini moves it). Settings &gt; <b>Plugins</b> lists them.</p>
+<p><b>To install or update a plugin, drag its zip (or its folder) onto TABTAK's map.</b> There is no need to unzip it. TABTAK puts it in the Plugins folder, in place of an older copy, and opens its page so you can read what it does and press <b>Turn on</b>. After an update press <b>Turn on again</b>. Do this with TABTAK open as a normal window, not on the Field Tablet in the game. If nothing happens when you drop, TABTAK may be running as administrator: Windows blocks drops from Explorer then.</p>
 <table>
 <tr><th>Button</th><th>What it does</th></tr>
 <tr><td class="b">● / ○ a plugin</td><td>Opens that plugin's page. ● means it is on, ○ that it is off.</td></tr>
-<tr><td class="b">Reload plugins</td><td>Reads the folder again after you add, update or remove a plugin.</td></tr>
+<tr><td class="b">Reload plugins</td><td>Reads the folder again after you change it by hand.</td></tr>
 <tr><td class="b">Open the plugins folder</td><td>Opens the folder in Explorer (and makes it if it isn't there).</td></tr>
 </table>
 <p>A plugin can also bring <b>maps, elevation, a map server certificate and a TAK Server account</b> (v0.9.39), such as a unit's own. Such a plugin may have no program at all.</p>

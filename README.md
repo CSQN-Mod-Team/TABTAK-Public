@@ -26,7 +26,7 @@ A small Windows Cursor-on-Target (CoT) map client for Arma 3. It listens for the
 - Radios: a Harris KDU-style panel for ACRE2 radios and an MPU-5 / Wave Relay remote (see THIRD-PARTY-NOTICES.md).
 - Every map on the map server, kept in step by itself (Maps → Map server), and a tool that keeps the same maps in
   one data package on a TAK Server for ATAK and WinTAK users.
-- Layer filter, plugins for other modders (see `sdk/`; a plugin can also bring maps, elevation and a TAK Server account), ATAK-format icon packs, Report a bug, and updates from inside the app.
+- Layer filter, plugins for other modders (see `sdk/`; a plugin can also bring maps, elevation and a TAK Server account; drag its zip onto TABTAK to install it), ATAK-format icon packs, Report a bug, and updates from inside the app.
 
 ## Updates
 

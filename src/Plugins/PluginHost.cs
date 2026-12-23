@@ -386,6 +386,14 @@ namespace ArmaTakMap.Plugins
             _ui.Changed();
         }
 
+        /// <summary>v0.9.50: stops a plugin and everything it provides, so that its folder can be replaced. Load follows.</summary>
+        public void LetGo(Plugin p)
+        {
+            Stop(p, "being replaced");
+            Plugins.Remove(p);
+            Provide();
+        }
+
         void EnsureListener()
         {
             if (_listener != null) return;

@@ -5,6 +5,8 @@ What changed in each TABTAK version, newest first. Downloads are on the
 
 ## Next version
 
+- Drag a plugin's zip or folder onto TABTAK to install it, or to update the copy you have. TABTAK then shows the
+  plugin's page, where you turn it on.
 - TABTAK no longer comes with map imagery sources or a map server address. Maps come with a plugin (Settings >
   Plugins), or you add your own. The built-in world map stays.
 - Updating removes the maps that came from the old built-in map server, unless a plugin brings them. Maps you added

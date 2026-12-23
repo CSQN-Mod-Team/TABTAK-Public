@@ -1797,6 +1797,7 @@ namespace ArmaTakMap
 
         void AskImport(IEnumerable<string> files)
         {
+            files = InstallPlugins(files);   // v0.9.50: plugins go to the Plugins folder, the rest is imported
             _pendingImport = files.ToList();
             if (_pendingImport.Count == 0) return;
             ShowPage("import-choice");

@@ -571,6 +571,47 @@ namespace ArmaTakMap
             return on + " on of " + _plugins.Plugins.Count;
         }
 
+        // ---------- installing by drag and drop (v0.9.50) ----------
+
+        /// <summary>What the last install said about a plugin, shown on its page until it is turned on.</summary>
+        readonly Dictionary<string, string> _pluginNews = new Dictionary<string, string>();
+        string _pluginInstallErrors;
+
+        /// <summary>Installs the plugins among these files and folders, and returns the rest.</summary>
+        List<string> InstallPlugins(IEnumerable<string> files)
+        {
+            var rest = new List<string>();
+            var found = new List<PluginInstall.Source>();
+            foreach (var f in files)
+            {
+                var s = PluginInstall.Find(f);
+                if (s.Count == 0) rest.Add(f); else found.AddRange(s);
+            }
+            if (found.Count == 0 || _plugins == null) return rest;
+            _pluginNews.Clear();
+            string folder = _plugins.Folder;
+            Toast(found.Count == 1 ? "Installing " + found[0].Label + "…" : "Installing " + found.Count + " plugins…");
+            // Copying can take a while, and Explorer waits for the drop to be over.
+            System.Threading.ThreadPool.QueueUserWorkItem(_ =>
+            {
+                var ready = found.Select(s => PluginInstall.Prepare(s, folder)).ToList();
+                new Bridge(this).Post(() => PluginsInstalled(PluginInstall.Finish(_plugins, ready), rest.Count > 0));
+            });
+            return rest;
+        }
+
+        void PluginsInstalled(List<PluginInstall.Done> done, bool importing)
+        {
+            var good = done.Where(d => !d.Failed).ToList();
+            _pluginInstallErrors = string.Join("\n", done.Where(d => d.Failed).Select(d => d.Text));
+            foreach (var d in good)
+                _pluginNews[d.Id] = d.Text + (PluginById(d.Id) is Plugin p && !p.Enabled && p.Manifest.Error == null && !(_plugins.ApprovedOnly && !p.OnUnitList) ? " Press Turn on to use it." : "");
+            Toast(done.Count == 1 ? good.Count == 1 ? _pluginNews[good[0].Id] : done[0].Text
+                : good.Count + " of " + done.Count + " plugins installed. Turn them on in Settings > Plugins.");
+            if (importing) return;   // the import question is on the panel
+            ShowPage(done.Count == 1 && good.Count == 1 ? "plugin:" + good[0].Id : "plugins");
+        }
+
         void BuildPluginsPage()
         {
             Side.Title = "Plugins";
@@ -578,6 +619,7 @@ namespace ArmaTakMap
             Side.Text("Plugins are made by other people and add tools, maps or accounts to TABTAK. Only turn on a plugin from someone you trust: its program runs on this PC.", Color.Silver, 12);
             if (_settings.PluginDevMode) Side.Text("Developer mode is on: a plugin that is on stays on when its files change (PluginDevMode in settings.ini).", Color.Orange, 12);
             if (_settings.PluginsApprovedOnly) Side.Text("Only plugins on the unit's approved list (plugins-approved.txt) can be turned on.", Color.Silver, 12);
+            if (!string.IsNullOrEmpty(_pluginInstallErrors)) Side.Text(_pluginInstallErrors, Color.Orange, 13);
             Side.Heading(list.Count == 0 ? "None installed" : "Installed");
             foreach (var p in list)
             {
@@ -586,8 +628,8 @@ namespace ArmaTakMap
                 Side.Text(p.Status, p.Manifest.Error != null || p.LastError != null ? Color.Orange : Color.Gray, 12);
             }
             string folder = _plugins?.Folder ?? PluginHost.DefaultFolder(_settings);
-            if (list.Count == 0) Side.Text("Unzip a plugin into its own folder in " + folder + " (the folder has a plugin.json) and press Reload.", Color.Gray, 12);
-            Side.Button("Reload plugins", () => { _plugins.Load(PluginHost.DefaultFolder(_settings)); ShowPageNow("plugins"); }, half: true);
+            Side.Text("To install or update a plugin, drag its zip or folder onto TABTAK.", Color.Gray, 12);
+            Side.Button("Reload plugins", () => { _pluginInstallErrors = null; _plugins.Load(PluginHost.DefaultFolder(_settings)); ShowPageNow("plugins"); }, half: true);
             Side.Button("Open the plugins folder", () =>
             {
                 try { Directory.CreateDirectory(folder); System.Diagnostics.Process.Start("explorer.exe", "\"" + folder + "\""); }
@@ -603,6 +645,7 @@ namespace ArmaTakMap
             var m = p.Manifest;
             Side.Title = m.Name;
             Side.Text((m.Version.Length > 0 ? "Version " + m.Version : "") + (m.Author.Length > 0 ? "  ·  by " + m.Author : ""), Color.Silver, 13);
+            if (_pluginNews.TryGetValue(id, out var news)) Side.Text(news, SidePanel.Accent, 13);
             if (m.Description.Length > 0) Side.Text(m.Description, Color.Gainsboro, 13);
             Side.Text(p.Status, m.Error != null || p.LastError != null ? Color.Orange : p.On ? SidePanel.Accent : Color.Gray, 13);
             if (m.Provides != null)
@@ -624,7 +667,7 @@ namespace ArmaTakMap
                 if (p.Approved == null || p.Approved != p.Fingerprint)
                 {
                     bool blocked = _plugins.ApprovedOnly && !p.OnUnitList && !_plugins.DevMode;
-                    if (!blocked) Side.Button(p.Approved == null ? "Turn on" : "Turn on again (files changed)", () => { _plugins.Enable(p); ShowPageNow("plugin:" + id); }, true);
+                    if (!blocked) Side.Button(p.Approved == null ? "Turn on" : "Turn on again (files changed)", () => { _pluginNews.Remove(id); _plugins.Enable(p); ShowPageNow("plugin:" + id); }, true);
                 }
                 if (p.Approved != null)
                 {
