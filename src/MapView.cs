@@ -125,6 +125,8 @@ namespace ArmaTakMap
         public RectangleF RbLabelRect;
         public static Func<Point> RealCursor = () => Control.MousePosition;
         public static Func<bool> GameHasFocus = ArmaInForeground;
+        /// <summary>v0.9.51: the Windows cursor can be seen over this window (the newer tablet lets the real mouse through).</summary>
+        public static Func<IntPtr, bool> RealCursorOver = CursorShownOver;
         public bool PointerShown => _ptrShown;
         public Point PointerAt => _ptr;
         Point _ptr; bool _ptrShown;
@@ -332,7 +334,12 @@ namespace ArmaTakMap
 
         protected override void OnKeyPress(KeyPressEventArgs e)
         {
-            if (Side.Open && Side.KeyChar(e.KeyChar)) { e.Handled = true; Invalidate(); return; }
+            if (Side.Open && Side.KeyChar(e.KeyChar))
+            {
+                // The tablet gives the keyboard back to Arma on Enter, so the box must not look ready for more.
+                if (e.KeyChar == '\r' && TabletHost.GameKeepsFocus(this)) Side.Focused = null;
+                e.Handled = true; Invalidate(); return;
+            }
             base.OnKeyPress(e);
         }
 
@@ -364,8 +371,10 @@ namespace ArmaTakMap
         protected override void OnMouseDown(MouseEventArgs e)
         {
             TrackPointer(e.Location);
-            Focus();
-            _sideDrag = Side.Contains(e.Location);
+            bool gameTypes = TabletHost.GameKeepsFocus(this);
+            if (!gameTypes) Focus();
+            _sideDrag = Side.Contains(e.Location) && !OnPopup(e.Location);
+            if (gameTypes && !_sideDrag) Side.Focused = null;   // the tablet gives the keyboard back to Arma: show it
             _videoDown = !_sideDrag && OnVideo(e.Location); _videoDrag = false;
             _down = _last = e.Location; _dragging = false; _mouseDown = true; _downUtc = DateTime.UtcNow;
             _holdButton = e.Button; if (HoldToPoint && !OnPopup(e.Location)) HoldWatch(true);
@@ -380,7 +389,7 @@ namespace ArmaTakMap
                 try
                 {
                     var real = PointToClient(RealCursor());
-                    show = Math.Abs(real.X - p.X) > 3 || Math.Abs(real.Y - p.Y) > 3 || GameHasFocus();
+                    show = Math.Abs(real.X - p.X) > 3 || Math.Abs(real.Y - p.Y) > 3 || GameHasFocus() && !RealCursorOver(Handle);
                 }
                 catch { show = false; }
             }
@@ -480,6 +489,22 @@ namespace ArmaTakMap
             catch { return false; }
         }
 
+        [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+        struct CURSORINFO { public int Size, Flags; public IntPtr Cursor; public Point At; }
+        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool GetCursorInfo(ref CURSORINFO info);
+        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr WindowFromPoint(Point p);
+
+        static bool CursorShownOver(IntPtr window)
+        {
+            try
+            {
+                var c = new CURSORINFO { Size = System.Runtime.InteropServices.Marshal.SizeOf(typeof(CURSORINFO)) };
+                return GetCursorInfo(ref c) && c.Flags == 1 /* CURSOR_SHOWING */ && WindowFromPoint(c.At) == window;
+            }
+            catch { return false; }
+        }
+
+        const int WM_MOUSEACTIVATE = 0x0021, MA_NOACTIVATE = 3;
         const int WM_MOUSEMOVE = 0x0200, MK_LBUTTON = 0x0001, MK_RBUTTON = 0x0002;
         int _moveKeys;
 
@@ -491,6 +516,8 @@ namespace ArmaTakMap
         protected override void WndProc(ref Message m)
         {
             if (m.Msg == WM_MOUSEMOVE) _moveKeys = (int)(m.WParam.ToInt64() & 0xFFFF);
+            // v0.9.51: over the game a click works without bringing the tablet to the front.
+            if (m.Msg == WM_MOUSEACTIVATE && TabletHost.GameKeepsFocus(this)) { m.Result = new IntPtr(MA_NOACTIVATE); return; }
             base.WndProc(ref m);
         }
 
@@ -612,8 +639,9 @@ namespace ArmaTakMap
 
         protected override void OnMouseDoubleClick(MouseEventArgs e)
         {
+            if (OnPopup(e.Location)) return;
             if (Side.Contains(e.Location)) { Side.Click(e.Location); Invalidate(); return; }
-            if (OnVideo(e.Location) || OnPopup(e.Location)) return;
+            if (OnVideo(e.Location)) return;
             if (_buttons.Any(b => b.rect.Contains(e.Location))) return;
             FollowSelf = false;
             ZoomBy(1, e.Location);
@@ -920,7 +948,7 @@ namespace ArmaTakMap
                     g.DrawString(banner, f, Brushes.White, new RectangleF(r.X + S(10), r.Y + S(5), sz.Width + S(2), sz.Height));
                     popupTop = r.Bottom + S(6);
                 }
-            DrawPopup(g, popupTop);
+            if (!PopupOverPanel) DrawPopup(g, popupTop);
             DrawContextMenu(g);
             g.Restore(mapState);
             if (Side.Open)
@@ -928,6 +956,7 @@ namespace ArmaTakMap
                 Side.Dpi = _dpi;
                 Side.Paint(g, new Rectangle(UW, 0, Width - UW, Height));
             }
+            if (PopupOverPanel) DrawPopup(g, S(8));
             if (_ptrShown) DrawPointer(g);   // last, over the map and the panel
         }
 

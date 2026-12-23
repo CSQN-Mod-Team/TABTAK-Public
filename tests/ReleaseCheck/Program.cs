@@ -432,8 +432,9 @@ static partial class Program
     {
         string fx = Path.Combine(Repo, "tests", "data", "field-tablet");
         string exe = typeof(Settings).Assembly.Location;
-        Check("tablet", "the entry format is byte-for-byte what the tablet's Add Windows app wrote on a real Windows PC",
-            () => FieldTablet.ManifestJson("C:\\TABTAK\\TABTAK.exe") == File.ReadAllText(Path.Combine(fx, "tablet-added-tabtak.json")));
+        Check("tablet", "the entry format is what the tablet's Add Windows app wrote on a real Windows PC, byte for byte but for reuseExisting",
+            () => FieldTablet.ManifestJson("C:\\TABTAK\\TABTAK.exe") == File.ReadAllText(Path.Combine(fx, "tablet-added-tabtak.json")).Replace("\"reuseExisting\":null", "\"reuseExisting\":true"));
+        Check("tablet", "an entry from before 0.9.51 is seen as old", () => FieldTablet.EntryIsOld(exe));
         Check("tablet", "the EXE can live anywhere (D:\\Games\\TABTAK, C:\\TABTAK, a Unix path)",
             () => FieldTablet.ManifestJson("D:\\Games\\TABTAK\\TABTAK.exe").Contains("\"locations\":[\"D:\\\\Games\\\\TABTAK\\\\TABTAK.exe\"]")
                && FieldTablet.ManifestJson(exe).Contains("\"executable\":\"TABTAK.exe\""));
@@ -444,6 +445,7 @@ static partial class Program
         Check("tablet", "Add to Field Tablet reuses the tablet's existing TABTAK entry and its id (" + Path.GetFileName(entry) + ")",
             () => Path.GetFileName(entry) == "custom_ab79261df66215cd1ac559c2.json");
         Check("tablet", "that entry now points at this TABTAK.exe, in the tablet's format", () => File.ReadAllText(entry) == FieldTablet.ManifestJson(exe));
+        Check("tablet", "the updated entry lets the tablet take in a running TABTAK, and is not old any more", () => File.ReadAllText(entry).Contains("\"reuseExisting\":true") && !FieldTablet.EntryIsOld(exe));
         Check("tablet", "the entry is UTF-8 without a BOM", () => File.ReadAllBytes(entry)[0] == (byte)'{');
         Check("tablet", "v0.8's tabtak.json (same EXE, never launched) is removed, so TABTAK has one entry",
             () => !after.ContainsKey("tabtak.json") && after.Count(kv => kv.Value.Contains("\"executable\":\"TABTAK.exe\"") || kv.Value.Contains("\"TABTAK.exe\"")) == 1);
@@ -454,6 +456,7 @@ static partial class Program
         // Fresh tablet: no TABTAK entry yet.
         foreach (var f in Directory.GetFiles(dir, "*.json")) File.Delete(f);
         File.WriteAllText(Path.Combine(dir, "firefox.json"), before["firefox.json"]);
+        Check("tablet", "without an entry there is nothing old to update", () => !FieldTablet.EntryIsOld(exe));
         string made = FieldTablet.Register();
         string id = Path.GetFileNameWithoutExtension(made);
         Check("tablet", "with no entry it creates one named like the tablet's own (" + Path.GetFileName(made) + ")",
@@ -2571,6 +2574,7 @@ static partial class Program
     static void PointerChecks()
     {
         var realWas = MapView.RealCursor; var gameWas = MapView.GameHasFocus; string modeWas = Map.PointerMode;
+        var overWas = MapView.RealCursorOver; MapView.RealCursorOver = _ => false;
         Check("pointer", "the default is auto", () => new Settings().Pointer == "auto" && modeWas == "auto");
         try
         {
@@ -2605,6 +2609,10 @@ static partial class Program
             MapView.RealCursor = () => Map.PointToScreen(q);
             Hover(q);
             Check("pointer", "with Arma in front (mission bridge) the pointer is drawn and follows the mouse", () => Map.PointerShown && Map.PointerAt == q);
+
+            MapView.RealCursorOver = _ => true; Hover(q);
+            Check("pointer", "with Arma in front and the Windows pointer showing over TABTAK, no second one is drawn (v0.9.51)", () => !Map.PointerShown);
+            MapView.RealCursorOver = _ => false; Hover(q);
 
             OpenMenu();
             var r = new Point(Map.Width - Map.SideWidth / 2, Map.Height / 2);
@@ -2651,7 +2659,7 @@ static partial class Program
             Check("pointer", "tapping it cycles always, off, auto (" + string.Join(", ", seen) + ")", () => seen.SequenceEqual(new[] { "on", "off", "auto" }));
             Call(Form, "ClosePanel"); Pump(200);
         }
-        finally { MapView.RealCursor = realWas; MapView.GameHasFocus = gameWas; Map.PointerMode = modeWas; Map.HidePointer(); }
+        finally { MapView.RealCursor = realWas; MapView.RealCursorOver = overWas; MapView.GameHasFocus = gameWas; Map.PointerMode = modeWas; Map.HidePointer(); }
     }
 
     /// <summary>
@@ -3164,6 +3172,8 @@ static partial class Program
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "manual") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); ManualPositionChecks(); return; }
         // TABTAK_GATE_ONLY=docked runs just the docked tablet checks.
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "docked") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); DockedChecks(); return; }
+        // TABTAK_GATE_ONLY=tablethost runs just the checks of what TABTAK does inside the Field Tablet's windows.
+        if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "tablethost") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); TabletHostChecks(); return; }
         // TABTAK_GATE_ONLY=buttons runs just the checks of the map screen's button sizes.
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "buttons") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); ButtonChecks(); return; }
         // TABTAK_GATE_ONLY=groups runs just the group chat checks.
@@ -3596,6 +3606,7 @@ static partial class Program
         RepaintChecks();
         ManualPositionChecks();
         DockedChecks();
+        TabletHostChecks();
         ButtonChecks();
         ImageryViewChecks();
         VersionChecks();

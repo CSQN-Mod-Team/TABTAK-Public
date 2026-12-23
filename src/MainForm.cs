@@ -127,7 +127,23 @@ namespace ArmaTakMap
         public static Action<IWin32Window, string, string> Notifier =
             (owner, text, title) => MessageBox.Show(owner, text, title, MessageBoxButtons.OK, MessageBoxIcon.Information);
 
-        void Notify(string text, string title) { AppLog.Info("Message box \"" + title + "\": " + text); Notifier(this, text, title); }
+        /// <summary>A message on the map, waiting for OK (v0.9.51).</summary>
+        MapPopup _notice;
+
+        /// <summary>Says something the user must see. Over the game a Windows message box would take the keyboard from
+        /// Arma, so there it is a card on the map.</summary>
+        void Notify(string text, string title)
+        {
+            AppLog.Info("Message \"" + title + "\": " + text);
+            if (TabletHost.Around(this) != TabletHost.Kind.Overlay) { Notifier(this, text, title); return; }
+            _notice = new MapPopup
+            {
+                Title = title, Text = text, OverPanel = true,
+                Buttons = new[] { new PopupButton { Text = "OK", Run = () => { _notice = null; _map.Popup = null; _dirty = true; } } },
+            };
+            _map.Popup = _notice;
+            _dirty = true; _map.Invalidate();
+        }
 
         /// <summary>
         /// Places the map and side panel from the window's real client size. Field Tablet re-parents and
@@ -742,6 +758,7 @@ namespace ArmaTakMap
             Side.Button("Open tile folder…", () => { OpenTileFolder(); ShowPage("mapsadvanced"); });
             Side.Button("Open elevation…", () => { OpenElevation(); ShowPage("mapsadvanced"); });
             Side.Button("Choose elevation folder (DTED per terrain)…", () => { ChooseElevationFolder(); ShowPage("mapsadvanced"); });
+            TabletFileButtons(f => TabletFiles.IsMap(f) || TabletFiles.IsElevation(f), OpenTabletMap);
             Side.Text("Name a map <terrain>_<layer> (for example altis_Sat.xml or Salkhad_Topo.mbtiles) and it is shown automatically on that terrain. The terrain is Arma's worldName, which ArmaTAK sends.", Color.Gray, 12);
 
             Side.Heading("More");
@@ -853,7 +870,7 @@ namespace ArmaTakMap
                 StartFeeds();
                 ShowPage("network");
             }, true);
-            Side.Text("Tap a box, then type. If typing doesn't reach the app inside the tablet, choose Start > Use tablet keyboard.", Color.Gray, 12);
+            Side.Text(TypingHint, Color.Gray, 12);
             Side.Heading("Display");
             Side.Button("Choose top-bar tools…", () => { _editToolbar = true; ShowPage("menu"); });
             Side.Button((_map.ShowPanPad ? "Hide" : "Show") + " pan buttons", () => { _map.ShowPanPad = !_map.ShowPanPad; ShowPage("settings"); });
@@ -872,7 +889,7 @@ namespace ArmaTakMap
                 if (_map.PointerMode == "off") _map.HidePointer();
                 _dirty = true; ShowPage("settings");
             });
-            Side.Text("TABTAK draws the pointer itself, because the tablet's own pointer is hidden behind Windows apps. Auto shows it while Arma has focus.", Color.Gray, 12);
+            Side.Text("TABTAK draws the pointer itself, because the tablet's own pointer is hidden behind Windows apps. Auto shows it only where you can't see the Windows pointer.", Color.Gray, 12);
             Side.Heading("Docked tablet");
             Side.Button("Stay on me when docked: " + (_settings.DockedFollow ? "on" : "off"), () =>
             {
@@ -904,6 +921,8 @@ namespace ArmaTakMap
                 : "Off: markers and shapes you place go out live only. Press Publish on one to put it into your side's Data Sync mission.", Color.Gray, 12);
             Side.Heading("Rabbit Field Tablet");
             Side.Button("Add to Field Tablet", () => RegisterTablet());
+            if (FieldTablet.EntryIsOld(Settings.ExePath))
+                Side.Text("TABTAK's entry in the tablet is an old one. Press the button to update it: the tablet can then take in a TABTAK that already runs on the desktop.", Color.Orange, 12);
             Side.Heading("About");
             Side.Text(Settings.AppTitle + " (TABTAK.exe version " + Settings.AppVersion + ")", Color.White, 13);
             Side.Text("Program: " + Application.ExecutablePath, Color.Gray, 12);
@@ -914,7 +933,7 @@ namespace ArmaTakMap
             Side.Heading("Help");
             Side.Button("User manual", () => OpenDoc(true), half: true);
             Side.Button("Button guide", () => OpenDoc(false), half: true);
-            Side.Text(_docNote ?? "Both are PDFs and open in your PDF reader, in a window of its own. Inside the Field Tablet that window opens behind Arma: press Alt+Tab to read it.", _docNoteBad ? Color.Orange : Color.Gray, 12);
+            Side.Text(_docNote ?? "Both are PDFs and open in your PDF reader, in a window of its own. In the tablet over the game they are put on the tablet's desktop, and the tablet shows them itself.", _docNoteBad ? Color.Orange : Color.Gray, 12);
             Side.Button("Open the log folder", () =>
             {
                 try { System.Diagnostics.Process.Start("explorer.exe", "\"" + AppLog.Dir + "\""); }
@@ -941,10 +960,13 @@ namespace ArmaTakMap
                     _docNoteBad = true;
                     _docNote = "The button guide (TABTAK-" + Settings.AppVersion + "-Guide.pdf) is not beside TABTAK.exe. It is in the release zip: copy it into " + Path.GetDirectoryName(Application.ExecutablePath) + ".";
                 }
+                else if (TabletHost.Around(this) == TabletHost.Kind.Overlay)
+                    _docNote = "The " + what + " is on the tablet's desktop now, as " + TabletFiles.PutOnDesktop(path) + ". Open it there.";
                 else
                 {
                     Docs.Open(path);
-                    _docNote = "Opened the " + what + " in your PDF reader: " + path + ". Inside the Field Tablet it opens behind Arma: press Alt+Tab to read it.";
+                    _docNote = "Opened the " + what + " in your PDF reader: " + path + "."
+                        + (TabletHost.Around(this) == TabletHost.Kind.Other ? " If it opened behind Arma, press Alt+Tab to read it." : "");
                 }
             }
             catch (Exception ex)
@@ -1366,7 +1388,7 @@ namespace ArmaTakMap
                 string q = QuickReplies[i];
                 Side.Button(q, () => { if (SendChat(conv, q) == null) { _forceLatest = true; ShowPageNow("conv:" + conv); } }, half: true);
             }
-            Side.Text("Tap the box to type. Inside the tablet you may need Start > Use tablet keyboard.", Color.Gray, 12);
+            Side.Text(TypingHint, Color.Gray, 12);
             if (_stickToLatest) Side.Scroll = float.MaxValue; // newest at the bottom
             if (_focusDraft == conv) Side.Focused = field;
             int version = _store.Chat.Version;
@@ -1423,7 +1445,7 @@ namespace ArmaTakMap
             var field = Side.Add(new FieldItem { Value = _gotoText, FreeText = true, MaxLength = 48 });
             field.Changed = () => _gotoText = field.Value;
             field.OnEnter = () => { _gotoText = field.Value; RunGoto(); };
-            Side.Focused = field;
+            if (!TabletHost.GameKeepsFocus(this)) Side.Focused = field;   // in the tablet, typing starts with a tap on the box
             Side.Button("Go", () => { _gotoText = field.Value; RunGoto(); }, true);
             if (!string.IsNullOrEmpty(_gotoMsg)) Side.Text(_gotoMsg, Color.Orange, 13);
             if (_gotoMatches != null && _gotoMatches.Count > 0)
@@ -1458,7 +1480,7 @@ namespace ArmaTakMap
             }
             Side.Heading("Examples");
             Side.Text("37S FS 123 456   a full grid (2 to 10 figures)\nFS 1234 5678   the 100 km square nearest you\n123 456   the square nearest you\n32.4512, 36.6012   decimal degrees\n32°27'04\"N 36°36'04\"E   degrees, minutes, seconds\nAlpha 1-1   a callsign or marker name", Color.Gray, 12);
-            Side.Text("Tap the grid readout at the bottom left to open this page. Inside the tablet you may need Start > Use tablet keyboard.", Color.Gray, 12);
+            Side.Text("Tap the grid readout at the bottom left to open this page. " + TypingHint, Color.Gray, 12);
         }
 
         void RunGoto()
@@ -1975,6 +1997,7 @@ namespace ArmaTakMap
                 Side.Heading("Last import");
                 Side.Text(_lastImportReport, Color.Gainsboro);
             }
+            TabletFileButtons(TabletFiles.IsPackage, f => AskImport(new[] { f }));
             Side.Heading("On the map");
             if (_packages.Count == 0) Side.Text("None yet.");
             foreach (var (file, pkg) in _packages.ToList())
@@ -2003,6 +2026,29 @@ namespace ArmaTakMap
                     Side.Button("Publish to " + m, () => PublishPackage(f2, p2, m2));
                 }
             }
+        }
+
+        const string TypingHint = "Tap a box, then type. Tap the map when you are done. If the tablet doesn't pass your typing on, choose Start > Use tablet keyboard.";
+
+        /// <summary>v0.9.51: a button for each file in the tablet's My Files that this page can open. Nothing when there is none.</summary>
+        void TabletFileButtons(Func<string, bool> want, Action<string> open)
+        {
+            var files = TabletFiles.List(want);
+            if (files.Count == 0) return;
+            Side.Heading("In the tablet's My Files");
+            foreach (var (path, name) in files)
+            {
+                string p = path;
+                Side.Button(name, () => open(p));
+            }
+        }
+
+        void OpenTabletMap(string f)
+        {
+            if (TabletFiles.IsElevation(f)) UseElevationFile(f);
+            else if (TabletFiles.IsMapSource(f)) AddMapSources(new[] { f });
+            else UseImagery(f);
+            ShowPage("mapsadvanced");
         }
 
         // ---------- lifecycle ----------
@@ -2042,8 +2088,19 @@ namespace ArmaTakMap
                 _map.ToastUntil = DateTime.UtcNow.AddSeconds(30);
                 _map.ToastClicked = OpenBugReport;
             }
+            else if (string.IsNullOrEmpty(StartupNote)) NoteOldTabletEntry();
             _opened = true;
             _timer.Start();
+        }
+
+        /// <summary>v0.9.51: says once that TABTAK's tablet entry can be updated. The entry changes only when the user taps.</summary>
+        void NoteOldTabletEntry()
+        {
+            if (_settings.TabletEntryNote || !FieldTablet.EntryIsOld(Settings.ExePath)) return;
+            _settings.TabletEntryNote = true; _settings.Save();
+            _map.Toast = "The tablet can now take in a TABTAK that already runs on the desktop. Tap here to update TABTAK's tablet entry.";
+            _map.ToastUntil = DateTime.UtcNow.AddSeconds(30);
+            _map.ToastClicked = RegisterTablet;
         }
 
         void StartFeeds()
@@ -2175,41 +2232,53 @@ namespace ArmaTakMap
         void AddMapSource()
         {
             using (var dlg = new OpenFileDialog { Title = "Add online map source", Filter = "ATAK map sources|*.xml|All files|*.*", Multiselect = true })
+                if (dlg.ShowDialog(this) == DialogResult.OK) AddMapSources(dlg.FileNames);
+        }
+
+        void AddMapSources(IEnumerable<string> files)
+        {
+            string dir = Path.Combine(Settings.UserDir, "mapsources");
+            string first = null;
+            foreach (var f in files)
             {
-                if (dlg.ShowDialog(this) != DialogResult.OK) return;
-                string dir = Path.Combine(Settings.UserDir, "mapsources");
-                string first = null;
-                foreach (var f in dlg.FileNames)
+                try
                 {
-                    try
-                    {
-                        CustomMapSource.Load(f); // validate before keeping it
-                        Directory.CreateDirectory(dir);
-                        string dest = Path.Combine(dir, Path.GetFileName(f));
-                        if (!string.Equals(Path.GetFullPath(f), Path.GetFullPath(dest), StringComparison.OrdinalIgnoreCase)) File.Copy(f, dest, true);
-                        first = first ?? dest;
-                    }
-                    catch (Exception ex)
-                    {
-                        Notify(Path.GetFileName(f) + ": " + ex.Message, "Not a map source");
-                    }
+                    CustomMapSource.Load(f); // validate before keeping it
+                    Directory.CreateDirectory(dir);
+                    string dest = Path.Combine(dir, Path.GetFileName(f));
+                    if (!string.Equals(Path.GetFullPath(f), Path.GetFullPath(dest), StringComparison.OrdinalIgnoreCase)) File.Copy(f, dest, true);
+                    first = first ?? dest;
                 }
-                if (first != null && TryLoadImagery(first, false)) _settings.Imagery = first;
+                catch (Exception ex)
+                {
+                    Notify(Path.GetFileName(f) + ": " + ex.Message, "Not a map source");
+                }
             }
+            if (first != null && TryLoadImagery(first, false)) _settings.Imagery = first;
+        }
+
+        void UseImagery(string path)
+        {
+            if (!TryLoadImagery(path, false)) return;
+            _settings.Imagery = path; AddMyMap(path);
+        }
+
+        void UseElevationFile(string path)
+        {
+            if (!TryLoadElevation(path, false)) return;
+            _settings.Elevation = path; _settings.Save(); _elevKey = null; _elevNote = null;
         }
 
         void OpenImagery()
         {
             using (var dlg = new OpenFileDialog { Title = "Open basemap imagery", Filter = "Georeferenced images and MBTiles|*.tif;*.tiff;*.png;*.jpg;*.jpeg;*.mbtiles|All files|*.*" })
-                if (dlg.ShowDialog(this) == DialogResult.OK && TryLoadImagery(dlg.FileName, false))
-                { _settings.Imagery = dlg.FileName; AddMyMap(dlg.FileName); }
+                if (dlg.ShowDialog(this) == DialogResult.OK) UseImagery(dlg.FileName);
         }
 
         void OpenMbTiles()
         {
             using (var dlg = new OpenFileDialog { Title = "Open MBTiles", Filter = "MBTiles|*.mbtiles|All files|*.*" })
-                if (dlg.ShowDialog(this) == DialogResult.OK && TryLoadImagery(dlg.FileName, false))
-                { _settings.Imagery = dlg.FileName; AddMyMap(dlg.FileName); }
+                if (dlg.ShowDialog(this) == DialogResult.OK) UseImagery(dlg.FileName);
         }
 
         void OpenTileFolder()
@@ -2268,8 +2337,7 @@ namespace ArmaTakMap
         void OpenElevation()
         {
             using (var dlg = new OpenFileDialog { Title = "Open elevation", Filter = "Elevation (DTED, GeoTIFF, ASCII grid)|*.dt0;*.dt1;*.dt2;*.tif;*.tiff;*.asc|All files|*.*" })
-                if (dlg.ShowDialog(this) == DialogResult.OK && TryLoadElevation(dlg.FileName, false))
-                { _settings.Elevation = dlg.FileName; _settings.Save(); _elevKey = null; _elevNote = null; }
+                if (dlg.ShowDialog(this) == DialogResult.OK) UseElevationFile(dlg.FileName);
         }
 
         void ChooseElevationFolder()
@@ -2353,6 +2421,9 @@ namespace ArmaTakMap
 
         public void BringToFront2()
         {
+            // v0.9.51: inside the tablet it is on screen already, and coming to the front would take the keyboard from Arma.
+            var kind = TabletHost.Around(this);
+            if (kind == TabletHost.Kind.Overlay || kind == TabletHost.Kind.PopOut) { Toast("TABTAK is open here, in the tablet."); return; }
             if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
             Activate();
         }

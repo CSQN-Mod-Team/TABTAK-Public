@@ -140,6 +140,8 @@ namespace ArmaTakMap
         public bool HoldToPoint = false;
         /// <summary>While the tablet is docked (small over the game) the map stays on yourself; see DockWatch.</summary>
         public bool DockedFollow = true;
+        /// <summary>v0.9.51: the banner about TABTAK's old tablet entry has been shown. It shows once.</summary>
+        public bool TabletEntryNote = false;
         /// <summary>v0.9.37: look for a newer TABTAK at start and once a day (UpdateCheck=), from UpdateUrl=
         /// (a latest.json, or a GitHub releases/latest answer).</summary>
         public bool UpdateCheck = true;
@@ -320,6 +322,7 @@ namespace ArmaTakMap
             s.AutoPublish = B("AutoPublish", s.AutoPublish);
             s.HoldToPoint = B("HoldToPoint", s.HoldToPoint);
             s.DockedFollow = B("DockedFollow", s.DockedFollow);
+            s.TabletEntryNote = B("TabletEntryNote", s.TabletEntryNote);
             s.UpdateCheck = B("UpdateCheck", s.UpdateCheck);
             s.MapSync = B("MapSync", s.MapSync);
             if (d.TryGetValue("MapSyncHours", out var msh) && int.TryParse(msh, out var mshv)) s.MapSyncHours = Math.Max(1, Math.Min(168, mshv));
@@ -485,6 +488,7 @@ namespace ArmaTakMap
                     "# Press and hold on an empty spot of the map to point there for everyone (digital pointer) until you let go",
                     "HoldToPoint=" + (HoldToPoint ? "true" : "false"),
                     "DockedFollow=" + (DockedFollow ? "true" : "false"),
+                    "TabletEntryNote=" + (TabletEntryNote ? "true" : "false"),
                     "# Look for a newer TABTAK at start and once a day (installs one only when you press Update now)",
                     "UpdateCheck=" + (UpdateCheck ? "true" : "false"),
                     "UpdateUrl=" + UpdateUrl,
@@ -559,13 +563,26 @@ namespace ArmaTakMap
             return Prefix + string.Concat(b.Select(x => x.ToString("x2")));
         }
 
-        /// <summary>The tablet's own format: one line, every key, nulls for unset values.</summary>
+        /// <summary>The tablet's own format: one line, every key, nulls for unset values. reuseExisting (v0.9.51) lets the
+        /// tablet take in a TABTAK that already runs on the desktop. Without it the tablet starts a second one, which
+        /// hands over to the first and ends, and the tablet waits for a window that never comes.</summary>
         public static string ManifestJson(string exePath)
         {
             string Esc(string v) => v.Replace("\\", "\\\\").Replace("\"", "\\\"");
             return "{\"name\":\"" + Settings.AppName + "\",\"executable\":\"" + Esc(FileName(exePath)) +
                 "\",\"locations\":[\"" + Esc(exePath) + "\"],\"arguments\":null,\"windowClass\":null,\"packageFamily\":null," +
-                "\"reuseExisting\":null,\"sharedInput\":null,\"shellOpen\":null}";
+                "\"reuseExisting\":true,\"sharedInput\":null,\"shellOpen\":null}";
+        }
+
+        /// <summary>TABTAK's entry is from before v0.9.51, so the tablet can't take in a TABTAK that already runs. Only looks.</summary>
+        public static bool EntryIsOld(string exe)
+        {
+            try
+            {
+                var plan = Check(exe);
+                return !plan.Create && Regex.IsMatch(Read(plan.Keep), "\"reuseExisting\"\\s*:\\s*null");
+            }
+            catch { return false; }
         }
 
         public static string Register() => Register(Assembly.GetExecutingAssembly().Location);

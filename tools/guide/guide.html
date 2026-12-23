@@ -87,7 +87,7 @@ code { font: 9.5pt "DejaVu Sans Mono", monospace; background: #f1f1f1; padding: 
 <tr><td class="b">Labels</td><td>Turns callsign and marker names on or off. Labels that would overlap are moved or hidden, so your own label always wins.</td></tr>
 <tr><td class="b">Trails</td><td>Turns the breadcrumb trail behind moving contacts on or off.</td></tr>
 <tr><td class="b">Layer filter</td><td>Shows or hides kinds of map content: sides, players, AI, markers, drawings, Arma map markers, other mods' markers, SPIs, trails, labels and plugin layers. The tile is green while anything is hidden. See <i>Layer filter</i>.</td></tr>
-<tr><td class="b">Data packages</td><td>Opens the data package panel.</td></tr>
+<tr><td class="b">Data packages</td><td>Opens the data package panel. Packages in the tablet's My Files are listed there: tap one to import it.</td></tr>
 <tr><td class="b">Elevation</td><td>Opens a file picker for an elevation file (GeoTIFF or ESRI ASCII grid).</td></tr>
 <tr><td class="b">Show all</td><td>Zooms out to fit every contact and drawing, and stops following you.</td></tr>
 <tr><td class="b">Network</td><td>Opens the feed status panel.</td></tr>
@@ -95,7 +95,7 @@ code { font: 9.5pt "DejaVu Sans Mono", monospace; background: #f1f1f1; padding: 
 <tr><td class="b">Emergency</td><td>Red ⚠ button. Sends a troops in contact (TIC), 911 or Ring the bell alert after a second tap, and cancels it. Flashes red while your alert is out. See <i>Emergency and TIC alerts</i>.</td></tr>
 <tr><td class="b">MEDEVAC</td><td>Builds a 9-line MEDEVAC or CASEVAC request with ZMIST casualty cards, marks the pick-up site and sends it to ATAK, WinTAK and other TABTAKs. See <i>MEDEVAC / CASEVAC requests</i>.</td></tr>
 <tr><td class="b">Report a bug</td><td>Fills out a bug report with the version, connections, log and a picture of the map, saves it and opens it on GitHub. See <i>Reporting a bug</i>.</td></tr>
-<tr><td class="b">Field Tablet</td><td>Adds TABTAK to Rabbit Field Tablet in the same form as the tablet's own Add Windows app, pointing at wherever TABTAK.exe is. It reuses TABTAK's existing tablet entry and never changes other apps' entries. Then install TABTAK from the tablet's App Library.</td></tr>
+<tr><td class="b">Field Tablet</td><td>Adds TABTAK to Rabbit Field Tablet in the same form as the tablet's own Add Windows app, pointing at wherever TABTAK.exe is. It reuses TABTAK's existing tablet entry and never changes other apps' entries. Then install TABTAK from the tablet's App Library. The tablet can also take in a TABTAK that already runs on the desktop. An entry made before v0.9.51 doesn't allow that yet: press this once to update it.</td></tr>
 <tr><td class="b">Clear contacts</td><td>Removes every live contact, and every mark and drawing received from others (marks never go stale, so this is how to clear them all). Your own markers and data package items stay.</td></tr>
 <tr><td class="b">Pan buttons</td><td>Shows or hides the four pan arrows.</td></tr>
 </table></div></div>
@@ -146,7 +146,7 @@ code { font: 9.5pt "DejaVu Sans Mono", monospace; background: #f1f1f1; padding: 
 <tr><td class="b">● MGRS grid lines</td><td>The same as the MGRS grid tool. Below it, <b>White</b>, <b>Black</b>, <b>Yellow</b> and <b>Cyan</b> set the colour of the lines and labels (white by default; black shows best on snow and desert, yellow and cyan on dark imagery).</td></tr>
 <tr><td class="b">○ GARS grid lines</td><td>The same as the GARS grid tool. One grid shows at a time, and both use the colour picked here.</td></tr>
 <tr><td class="b">Go to a grid…</td><td>Opens <b>Go to</b>.</td></tr>
-<tr><td class="b">Advanced settings…</td><td>At the bottom: your own imagery and every map on this PC (below).</td></tr>
+<tr><td class="b">Advanced settings…</td><td>At the bottom: your own imagery and every map on this PC (below), and the maps in the tablet's My Files.</td></tr>
 </table></div></div>
 
 <h2>Maps: advanced settings</h2>
@@ -188,7 +188,7 @@ code { font: 9.5pt "DejaVu Sans Mono", monospace; background: #f1f1f1; padding: 
 <tr><td class="b">Alpha 1-1</td><td>A callsign or marker name on the map, any case. One match opens its details; several are listed to pick from.</td></tr>
 </table>
 <p>Press <b>Enter</b> or <b>Go</b>. The map stops following you, centres on the middle of the square the grid names and zooms so the whole square shows; the square is outlined in pink and its middle marked with a pink ring. The page shows the grid, lat/lon, elevation (ft MSL) and range and bearing from you. <b>Show it again</b> goes back there, <b>Drop a marker here</b> puts a marker on its middle (and on the Arma map), <b>Clear</b> takes the pink mark away. A grid that can't be right says why (for example <i>AJ is not a 100 km square in zone 35</i>).</p>
-<p>Inside the tablet you may need Start &gt; Use tablet keyboard to type.</p></div></div>
+<p>In the tablet, tap the box before you type. If the tablet doesn't pass your typing on, choose Start &gt; Use tablet keyboard.</p></div></div>
 
 <h2 class="page">GARS grid</h2>
 <div class="fig"><img src="{{SHOTS}}/gars-grid.png"></div>
@@ -423,7 +423,7 @@ code { font: 9.5pt "DejaVu Sans Mono", monospace; background: #f1f1f1; padding: 
 <div class="fig"><img src="{{SHOTS}}/conversation-crop.png"></div>
 <div>{{CHAT}}
 <p>The Chat page lists <b>All Chat Rooms</b> and each conversation, with unread counts, and a button for every player on your team to start a private chat. Contact details also have a <b>Message …</b> button. A new message shows as a banner on the map; tap it to open the conversation.</p>
-<p>In a conversation, tap the box and type, then tap <b>Send</b> or press Enter. The quick buttons (Roger, Wilco, Say again, Standing by, On my way, Contact) send at once, which helps when the tablet keyboard is awkward. Inside the tablet you may need <b>Start → Use tablet keyboard</b> to type. Only the messages scroll: the box, Send and the quick buttons stay at the bottom. Scroll with the wheel, by dragging, or with the round ▲ ▼ buttons, and tap <b>Latest ↓</b> to jump back to the newest message.</p></div></div>
+<p>In a conversation, tap the box and type, then tap <b>Send</b> or press Enter. The quick buttons (Roger, Wilco, Say again, Standing by, On my way, Contact) send at once, which helps when the tablet keyboard is awkward. In the tablet, typing goes back to Arma after Enter or a tap on the map; tap the box again to write more. Only the messages scroll: the box, Send and the quick buttons stay at the bottom. Scroll with the wheel, by dragging, or with the round ▲ ▼ buttons, and tap <b>Latest ↓</b> to jump back to the newest message.</p></div></div>
 <h3>Groups</h3>
 <div class="two">
 <div class="fig"><img src="{{SHOTS}}/group-edit-crop.png"></div>
@@ -514,11 +514,11 @@ code { font: 9.5pt "DejaVu Sans Mono", monospace; background: #f1f1f1; padding: 
 <tr><td class="b">Bearings</td><td>True (°T, the default) or magnetic (°M), see <i>Bearings: true or magnetic</i> below.</td></tr>
 <tr><td class="b">Icon packs</td><td>Icon packs installed in the Iconsets folder, and whether their 2525C symbols are used, see <i>Icon packs</i> below.</td></tr>
 <tr><td class="b">Plugins</td><td>Plugins installed in the Plugins folder, and which are on, see <i>Plugins</i> below.</td></tr>
-<tr><td class="b">Stay on me when docked</td><td>On by default. While the tablet is docked (small over the game) the map stays on you and only zoom moves it. At full size it goes back to where you were looking, or keeps following you if it did before. TABTAK knows it is docked by its size, so it must have been at full size once since it started.</td></tr>
+<tr><td class="b">Stay on me when docked</td><td>On by default. While the tablet is docked (small over the game) the map stays on you and only zoom moves it. At full size it goes back to where you were looking, or keeps following you if it did before. TABTAK looks at where the tablet docks. If that doesn't settle it, it goes by the size, and then it must have been at full size once since it started. A tablet in its own window is never docked.</td></tr>
 <tr><td class="b">Hold to point</td><td>Off by default. On: press and hold on an empty spot of the map to show a digital pointer there on everyone's map until you let go. See <i>Digital pointer</i>.</td></tr>
-<tr><td class="b">User manual, Button guide</td><td>Under <b>Help</b> at the bottom. <b>User manual</b> opens the manual, which explains how to do each job; it is kept inside TABTAK.exe and written to TABTAK's data folder when you ask for it. <b>Button guide</b> opens this guide from beside TABTAK.exe. Both open in your PDF reader, in a window of its own, and the page then shows where the file is. Inside the Field Tablet that window opens behind Arma: press Alt+Tab to read it.</td></tr>
+<tr><td class="b">User manual, Button guide</td><td>Under <b>Help</b> at the bottom. <b>User manual</b> opens the manual, which explains how to do each job; it is kept inside TABTAK.exe and written to TABTAK's data folder when you ask for it. <b>Button guide</b> opens this guide from beside TABTAK.exe. Both open in your PDF reader, in a window of its own, and the page then shows where the file is. In the tablet over the game, TABTAK puts the PDF on the tablet's desktop instead. Open it there, and the tablet shows it itself.</td></tr>
 <tr><td class="b">Auto-publish markers</td><td>On (the default): every marker and shape you place also goes into your side's Data Sync mission on the TAK Server, so people who join later get it. Off: they go out live only, and one goes into the mission when you press <b>Publish</b> on its page. A mark already in the mission stays updated when you move, rename or recolour it, and deleting it takes it out.</td></tr>
-<tr><td class="b">Tablet pointer</td><td>Auto, always or off: the pointer TABTAK draws itself inside the tablet, where the tablet's own pointer is hidden behind Windows apps. Over the map it is a small black + crosshair (so is the Windows cursor); over buttons and panels it is an arrow.</td></tr>
+<tr><td class="b">Tablet pointer</td><td>Auto, always or off: the pointer TABTAK draws itself inside the tablet, where the tablet's own pointer is hidden behind Windows apps. Over the map it is a small black + crosshair (so is the Windows cursor); over buttons and panels it is an arrow. Auto leaves it out where you can see the Windows pointer.</td></tr>
 <tr><td class="b">Add to Field Tablet</td><td>Same as the Field Tablet tool.</td></tr>
 </table>
 <p>To change a port, tap its box and type. If typing does not reach the app inside the tablet, choose <b>Start → Use tablet keyboard</b> in the tablet first. The path at the bottom is the settings file. A <code>settings.ini</code> next to the EXE takes priority (portable mode).</p></div></div>

@@ -64,7 +64,8 @@ TABTAK must be in a folder you may write to; otherwise it says so and offers the
    **Add Windows app** (`custom_` and 24 hex digits, pointing at wherever this `TABTAK.exe` is). If TABTAK
    already has an entry there, it is reused and pointed at this copy. Entries for other programs are never
    changed. You can also add TABTAK with the tablet's own **Add Windows app**. In the tablet, reopen Start
-   or the app folder and install **TABTAK** from the App Library. (Or run `TABTAK.exe --register`.)
+   or the app folder and install **TABTAK** from the App Library. (Or run `TABTAK.exe --register`.) An entry
+   written by TABTAK 0.9.51 or newer also lets the tablet take in a TABTAK that already runs on the desktop.
 3. Start a mission with ArmaTAK loaded. ArmaTAK sends to TABTAK by itself once the briefing ends
    (ArmaTAK setting *Tablet map > Connect at mission start*, on by default). Picking **Connect to
    EUD** in ArmaTAK's ACE menu moves the feed to a phone; **Disconnect from EUD** brings it back.
@@ -127,7 +128,7 @@ Keyboard: drag or arrow keys pan, wheel or +/- zoom, double-click zooms in, **F7
 
 ## Data packages
 
-The **Data packages** tool (download-tray icon) imports these:
+The **Data packages** tool (download-tray icon) imports these. It also lists the ones in the Field Tablet's My Files:
 - ATAK data packages (`.zip`, with or without `MANIFEST/manifest.xml`)
 - KML and KMZ overlays
 - loose `.cot` files
