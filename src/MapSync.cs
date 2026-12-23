@@ -138,7 +138,7 @@ namespace ArmaTakMap
         }
 
         /// <summary>
-        /// v0.9.49: removes the files that came from map lists not in use: the one built in up to v0.9.48, or one taken
+        /// v0.9.50: removes the files that came from map lists not in use: the one built in up to v0.9.48, or one taken
         /// out of the settings or a plugin while TABTAK was closed. Your own files are not in the record, so they stay.
         /// </summary>
         public static int ForgetUnused(string dir, ICollection<string> inUse)

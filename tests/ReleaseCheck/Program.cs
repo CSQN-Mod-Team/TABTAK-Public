@@ -1961,7 +1961,7 @@ static partial class Program
         Tap(PanelButton("● Keep every map from the map server").Rect); Pump(200);
         Check("map sync", "the toggle turns it off and saves MapSync=false", () => !Live.MapSync && !Settings.LoadFrom(Cfg.Path).MapSync);
 
-        // v0.9.49: no map list and no maps of its own; what the old built-in list left goes, your own maps stay.
+        // v0.9.50: no map list and no maps of its own; what the old built-in list left goes, your own maps stay.
         Check("map sync", "TABTAK has no map list built in, and its settings file names none", () => new Settings().TerrainCatalog == "" && Settings.LoadFrom(Path.Combine(Out, "no-such-settings.ini")).TerrainCatalog == ""
             && !typeof(Settings).Assembly.GetManifestResourceNames().Any(n => n.StartsWith("ArmaTakMap.catalogmaps.", StringComparison.Ordinal)));
         Check("map sync", "map lists you set yourself are kept when settings are read", () => Settings.WithoutOldBuiltInList("https://maps.example.org/terrains.json | https://b.example/t.json") == "https://maps.example.org/terrains.json|https://b.example/t.json");

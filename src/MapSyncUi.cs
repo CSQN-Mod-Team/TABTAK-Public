@@ -104,7 +104,7 @@ namespace ArmaTakMap
             return last;
         }
 
-        /// <summary>v0.9.49: there is a map server to ask only while a plugin (or TerrainCatalog=) names one.</summary>
+        /// <summary>v0.9.50: there is a map server to ask only while a plugin (or TerrainCatalog=) names one.</summary>
         bool HasMapList => Terrain.CatalogUrls(_settings.TerrainCatalog).Count > 0;
 
         const string MapsFromPlugins = "Maps come with a plugin (Settings > Plugins), or add your own under Advanced settings.";

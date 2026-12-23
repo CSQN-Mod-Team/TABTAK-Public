@@ -36,11 +36,11 @@ namespace ArmaTakMap
             return u > 0 ? n.Substring(0, u).ToLowerInvariant() : "";
         }
 
-        /// <summary>A map for this terrain: named for it, or a plugin's default map that covers it (v0.9.49).</summary>
+        /// <summary>A map for this terrain: named for it, or a plugin's default map that covers it (v0.9.50).</summary>
         public static bool IsFor(Tileset t, string world) => !string.IsNullOrEmpty(world)
             && (t.World == world || (IsDefault(t) && Plugins.PluginPacks.DefaultMap.DefaultMapTerrains.Contains(world)));
 
-        /// <summary>v0.9.49: the map a plugin asks TABTAK to open on.</summary>
+        /// <summary>v0.9.50: the map a plugin asks TABTAK to open on.</summary>
         public static bool IsDefault(Tileset t)
         {
             var d = Plugins.PluginPacks.DefaultMap;
