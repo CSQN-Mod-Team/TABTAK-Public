@@ -19,6 +19,8 @@ What changed in each TABTAK version, newest first. Downloads are on the
 - Picking another map keeps your view: the place, the zoom and following yourself stay as they were. Before, the map
   jumped to the area of the new map you had looked at earlier. **Zoom to imagery** goes to a map when you want that, and a
   new terrain in Arma still brings the map to it.
+- The buttons on the map screen are 10% smaller: the top bar, the buttons on the left, the "hidden" button of the layer
+  filter and **Set my position**. The area you can tap is as big as before, and a narrow window fits more tools.
 
 ## 0.9.49 (2026-12-23)
 
