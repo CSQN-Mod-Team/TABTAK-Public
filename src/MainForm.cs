@@ -1309,6 +1309,7 @@ namespace ArmaTakMap
             var field = Side.Add(new FieldItem { Value = draft ?? "", FreeText = true });
             Action send = () =>
             {
+                if (string.IsNullOrWhiteSpace(field.Value)) return; // nothing typed: nothing to send, and nothing to say about it
                 string err = SendChat(conv, field.Value);
                 if (err == null) { _drafts[conv] = ""; field.Value = ""; _forceLatest = true; ShowPageNow("conv:" + conv); }
                 else Notify(err, "Chat not sent");
