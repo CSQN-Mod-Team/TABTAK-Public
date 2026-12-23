@@ -187,6 +187,11 @@ namespace ArmaTakMap
                     g.DrawLine(p, P(r, 0.37f, 0.1f), P(r, 0.37f, 0.9f)); g.DrawLine(p, P(r, 0.63f, 0.1f), P(r, 0.63f, 0.9f));
                     g.DrawLine(p, P(r, 0.1f, 0.37f), P(r, 0.9f, 0.37f)); g.DrawLine(p, P(r, 0.1f, 0.63f), P(r, 0.9f, 0.63f));
                     break;
+                case "gars": // GARS grid: a cell in four quadrants, one of them split like a keypad
+                    g.DrawRectangle(p, r.X + r.Width * 0.1f, r.Y + r.Height * 0.1f, r.Width * 0.8f, r.Height * 0.8f);
+                    g.DrawLine(p, P(r, 0.5f, 0.1f), P(r, 0.5f, 0.9f)); g.DrawLine(p, P(r, 0.1f, 0.5f), P(r, 0.9f, 0.5f));
+                    g.DrawLine(p, P(r, 0.7f, 0.1f), P(r, 0.7f, 0.5f)); g.DrawLine(p, P(r, 0.5f, 0.3f), P(r, 0.9f, 0.3f));
+                    break;
                 case "measure": // v0.9.46 Measure: a ring with a spoke from its centre to an arrowhead on the edge
                     g.DrawEllipse(p, r.X + r.Width * 0.1f, r.Y + r.Height * 0.1f, r.Width * 0.8f, r.Height * 0.8f);
                     g.DrawLine(p, P(r, 0.5f, 0.5f), P(r, 0.78f, 0.22f));

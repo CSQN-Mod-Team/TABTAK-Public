@@ -9,6 +9,7 @@
     <Compile Remove="ReleaseCheck/**" />
     <Compile Include="../src/Geo.cs" />
     <Compile Include="../src/MgrsGrid.cs" />
+    <Compile Include="../src/GarsGrid.cs" />
     <Compile Include="../src/Cot.cs" />
     <Compile Include="../src/GeoRaster.cs" />
     <Compile Include="../src/Network.cs" />
