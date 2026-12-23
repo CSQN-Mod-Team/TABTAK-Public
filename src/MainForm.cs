@@ -472,7 +472,7 @@ namespace ArmaTakMap
             var all = AllMaps();
             string world = CurrentWorld ?? all.FirstOrDefault(IsCurrent)?.World;
             if (string.IsNullOrEmpty(world)) world = null;
-            // v0.9.49: a plugin's default map comes first, until ArmaTAK reports a terrain it does not cover.
+            // v0.9.50: a plugin's default map comes first, until ArmaTAK reports a terrain it does not cover.
             var sat = all.FirstOrDefault(t => Terrain.IsDefault(t) && (_store.World == null || Terrain.IsFor(t, _store.World)))
                       ?? Terrain.Satellite(all, world, _settings.Imagery);
             if (sat == null) return false;

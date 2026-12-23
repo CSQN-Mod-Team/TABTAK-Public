@@ -45,7 +45,7 @@ static partial class Program
         else PackChecks("SDK certs", GateExample, "certs-example");
     }
 
-    /// <summary>v0.9.49: a plugin's default map: where TABTAK opens, and on the terrains it covers.</summary>
+    /// <summary>v0.9.50: a plugin's default map: where TABTAK opens, and on the terrains it covers.</summary>
     static void DefaultMapChecks(string A, PluginHost host, string dir, string pack, string maps)
     {
         string json = Path.Combine(pack, "plugin.json"), plain = File.ReadAllText(json), src = File.ReadAllText(Path.Combine(maps, "TestIsland_Sat.xml"));

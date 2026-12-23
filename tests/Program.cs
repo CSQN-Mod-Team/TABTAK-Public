@@ -849,10 +849,10 @@ static class T
         Check(st.SetManual(32.5, 36.7, double.NaN, "other", "Tablet") && st.Self.Event.Lat == 32.5 && st.SelfUid == "TABTAK-PC" && st.Snapshot().Count == 1, "manual position: moved");
 
         // What goes to the TAK Server: marked as entered by hand, and read back as a user that goes stale.
-        string rep = TakFraming.SelfReport(st.Self.Event, "Alpha 1", "0.9.49");
+        string rep = TakFraming.SelfReport(st.Self.Event, "Alpha 1", "0.9.50");
         var read = CotParser.Parse(rep).Single();
         Check(rep.Contains("how=\"h-e\"") && rep.Contains("geopointsrc=\"USER\"") && read.Remarks == TrackStore.ManualRemark && read.ManualFix && read.IsLive && !rep.Contains("<track"), "manual position: reported as entered by hand, still a live user");
-        string gpsRep = TakFraming.SelfReport(Me("S", 32), "Hawg 1", "0.9.49");
+        string gpsRep = TakFraming.SelfReport(Me("S", 32), "Hawg 1", "0.9.50");
         Check(gpsRep.Contains("how=\"m-g\"") && !gpsRep.Contains("precisionlocation") && !gpsRep.Contains("<remarks"), "manual position: a GPS report is unchanged");
         Check(!CotParser.Parse(rep.Replace("<takv", "<x")).Single().IsLive, "manual position: a hand-placed marker (no takv) is still a mark");
         st.Apply(read, FeedRole.Team);

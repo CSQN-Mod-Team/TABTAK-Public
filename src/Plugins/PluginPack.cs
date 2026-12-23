@@ -25,7 +25,7 @@ namespace ArmaTakMap.Plugins
         // folders in the plugin
         public string MapSources, Elevation;
         public string[] MapLists = new string[0];
-        /// <summary>v0.9.49: the map TABTAK opens on (a file in map_sources), and the Arma terrains it covers.</summary>
+        /// <summary>v0.9.50: the map TABTAK opens on (a file in map_sources), and the Arma terrains it covers.</summary>
         public string DefaultMap;
         public string[] DefaultMapTerrains = new string[0];
 
@@ -76,7 +76,7 @@ namespace ArmaTakMap.Plugins
         }
 
         /// <summary>
-        /// v0.9.49: "default_map". It stands beside "provides", not in it: older TABTAKs refuse a plugin with a
+        /// v0.9.50: "default_map". It stands beside "provides", not in it: older TABTAKs refuse a plugin with a
         /// "provides" entry they don't know, and ignore this.
         /// </summary>
         public void ReadDefaultMap(object o)
@@ -150,7 +150,7 @@ namespace ArmaTakMap.Plugins
         public static string[] MapLists => _mapLists;
         public static string[] ElevationRoots => _elevation;
         static volatile PluginProvides _default;
-        /// <summary>v0.9.49: the plugin content whose default map TABTAK opens on (the first by folder name), or null.</summary>
+        /// <summary>v0.9.50: the plugin content whose default map TABTAK opens on (the first by folder name), or null.</summary>
         public static PluginProvides DefaultMap => _default;
 
         /// <summary>

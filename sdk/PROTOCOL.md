@@ -62,7 +62,7 @@ Since TABTAK 0.9.39 a plugin can bring files that TABTAK uses itself while the p
 * `map_lists`: `https` addresses of map lists, kept in step like TABTAK's own.
 * `elevation`: a folder of DTED per terrain (`<worldName>/DTED/e036/n32.dt2`, also `.dt2.gz`), with an optional `index.json`.
 
-Since TABTAK 0.9.49 a plugin can also name the map TABTAK opens on. This goes beside `provides`, not in it, so that older versions ignore it instead of refusing the plugin:
+Since TABTAK 0.9.50 a plugin can also name the map TABTAK opens on. This goes beside `provides`, not in it, so that older versions ignore it instead of refusing the plugin:
 
 ```json
 "default_map": { "file": "Mission_Sat.xml", "terrains": ["altis", "stratis"] }

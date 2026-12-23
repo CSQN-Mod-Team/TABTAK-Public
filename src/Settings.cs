@@ -66,7 +66,7 @@ namespace ArmaTakMap
         public string Terrain = "";
         public bool TerrainMaps = true;
         /// <summary>
-        /// Map lists (terrains.json) set by hand, separated by |. Empty by default (v0.9.49): TABTAK comes with no map
+        /// Map lists (terrains.json) set by hand, separated by |. Empty by default (v0.9.50): TABTAK comes with no map
         /// list of its own, a plugin brings one ("map_lists").
         /// </summary>
         public string TerrainCatalog = "";
