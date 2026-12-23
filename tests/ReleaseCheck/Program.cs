@@ -2370,13 +2370,16 @@ static partial class Program
             Check("bug report", "report.md has what was typed, the version, Windows, feeds, TAK Server and the map",
                 () => md.StartsWith(BugReport.Marker) && md.Contains("I deleted a hostile marker in ATAK but it stayed on TABTAK.") && md.Contains("Version: TABTAK " + Ver)
                       && md.Contains("- Windows: ") && md.Contains("- Feed: ") && md.Contains("- TAK Server: ") && md.Contains("- Items on the map: "));
+            // The report shows the last 300 log lines. This run logs more than that by now, so the start line may only be in the attached file.
+            int recent = System.Text.RegularExpressions.Regex.Matches(md, @"(?m)^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{3}Z ").Count;
+            Results.Add("NOTE  bug report: " + recent + " lines of recent log in report.md");
             Check("bug report", "report.md has the recent log (start, toasts) and the settings with the TAK password taken out",
-                () => md.Contains("### Recent log") && md.Contains(" window open, settings ") && md.Contains("Say what happened first") && md.Contains("TakPassword=(removed)") && !md.Contains("hunter2-secret"));
+                () => md.Contains("### Recent log") && (md.Contains(" window open, settings ") || recent >= 300) && md.Contains("Say what happened first") && md.Contains("TakPassword=(removed)") && !md.Contains("hunter2-secret"));
             string logTxt = "";
             try { using (var za = System.IO.Compression.ZipFile.OpenRead(zip)) logTxt = za.GetEntry("logs/tabtak.log") == null ? "" : new StreamReader(za.GetEntry("logs/tabtak.log").Open()).ReadToEnd(); }
             catch (Exception ex) { logTxt = "ERROR " + ex.Message; }
             Check("bug report", $"the log file is attached by itself (logs/tabtak.log, {logTxt.Length / 1024} KB) and names the version",
-                () => logTxt.Contains(" log started.") && logTxt.Contains("TABTAK " + Ver) && md.Contains("- Log files: logs/tabtak.log"));
+                () => logTxt.Contains(" log started.") && logTxt.Contains(" window open, settings ") && logTxt.Contains("TABTAK " + Ver) && md.Contains("- Log files: logs/tabtak.log"));
             Check("bug report", "the log records feeds, new and deleted items, what was sent to ArmaTAK, banners and the bug report itself",
                 () => logTxt.Contains("INFO  Listening: UDP ") && logTxt.Contains("INFO  New on the map: ") && logTxt.Contains("INFO  Deleted by sender: ")
                       && logTxt.Contains("INFO  Sent to 127.0.0.1:") && logTxt.Contains("INFO  Say what happened first") && logTxt.Contains("INFO  Saving bug report: [Bug] Hostile icon stays after delete"));
