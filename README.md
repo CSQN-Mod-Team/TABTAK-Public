@@ -1,4 +1,4 @@
-# TABTAK (v0.9.48)
+# TABTAK (v0.9.50)
 
 A small Windows Cursor-on-Target (CoT) map client for Arma 3. It listens for the CoT that the
 **ArmaTAK** mod sends and draws it on a map, and it runs as an app inside **Rabbit Field Tablet**.
@@ -234,6 +234,11 @@ While connected, your position, markers, drawings and chat go to the TAK Server,
 Arma (ArmaTAK's TAK Server sync) and everyone else; what the server sends is drawn on the map. Without a
 connection everything goes to ArmaTAK as before. `TakServer=false` in settings.ini turns the link off.
 
+A warning comes up over the map when the link doesn't work: no connection for 15 seconds (or one that keeps
+dropping), a server that takes the login but then sends nothing for 45 seconds, Data Sync timing out three times in a
+row, or a mission where ArmaTAK hands out no account for 90 seconds while TABTAK holds its ready-made one back. It says why, and goes away by itself when the server works again. **Close** keeps it away until the next
+outage.
+
 ## Markers on the Arma map
 
 Tap **Drop marker**, then tap the map. The marker goes to ArmaTAK's *TAK chat input port* (Addon
@@ -307,7 +312,7 @@ TABTAK installs what `latest.json` on `main` names, so the release and `latest.j
 
 The release check saves the guide's screenshots in `<out>/feature-check/guide/`:
 
-    node tools/guide/build.js out/feature-check/guide 0.9.48 TABTAK-0.9.48-Guide.pdf tools/guide/changes-0.9.48.html
+    node tools/guide/build.js out/feature-check/guide 0.9.50 TABTAK-0.9.50-Guide.pdf tools/guide/changes-0.9.50.html
 
 
 ## Licence and third-party code

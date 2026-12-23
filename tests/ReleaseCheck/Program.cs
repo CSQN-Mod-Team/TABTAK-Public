@@ -2212,6 +2212,19 @@ static partial class Program
         Tap(QuickButtons().First(b => b.Text == "Standing by").Rect); Pump(400); Repaint();
         Check("chat scroll", "a quick message works while scrolled up, and the view goes to the newest", () => (LastSent("b-t-f") ?? "").Contains(">Standing by</remarks>") && side.AtBottom);
 
+        // Send and Enter with nothing typed: no message box, nothing sent, and the page stays as it was.
+        foreach (string blank in new[] { "", "   " })
+        {
+            lock (Sent) Sent.Clear();
+            Notes.Clear(); Box().Value = blank;
+            Tap(PanelButton("Send").Rect); Pump(200);
+            side.Focused = Box(); Type("\r"); Pump(200);
+            string what = blank == "" ? "an empty box" : "only spaces typed";
+            Check("chat send", "Send and Enter with " + what + " show no message box", () => Notes.Count == 0);
+            Check("chat send", "Send and Enter with " + what + " send nothing", () => { lock (Sent) return !Sent.Any(x => x.Contains("type=\"b-t-f\"")) && Page == "conv:T-LONG"; });
+        }
+        side.Focused = null; Box().Value = "";
+
         Send(TeamPort, GeoChatFrom("T-LONG", "Charlie 3", "s32", "Message number 32"));
         WaitFor(() => Store.Chat.Messages("T-LONG").Count == 33); Pump(700); Repaint();
         Check("chat scroll", "at the bottom, a new message scrolls into view", () => side.AtBottom && Visible(Msg(32)));
@@ -3028,6 +3041,7 @@ static partial class Program
         }
         m.Dispose(); mb.Dispose(); relief.Dispose();
         ZoomChecks();
+        PanChecks();
     }
 
     /// <summary>Fast zooming (0.9.44): the last basemap is stretched while the wheel turns, and drawn sharp when it stops.</summary>
@@ -3150,6 +3164,8 @@ static partial class Program
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "manual") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); ManualPositionChecks(); return; }
         // TABTAK_GATE_ONLY=docked runs just the docked tablet checks.
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "docked") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); DockedChecks(); return; }
+        // TABTAK_GATE_ONLY=takwarning runs just the TAK Server warning checks.
+        if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "takwarning") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); TakWarningChecks(); return; }
         // TABTAK_GATE_ONLY=navmeasure runs just the Navigate and measure checks.
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "navmeasure") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); NavMeasureChecks(); return; }
 
@@ -3161,6 +3177,9 @@ static partial class Program
                 () => WaitFor(() => link0.Profile != null && link0.Profile.BuiltIn && !string.IsNullOrEmpty(link0.Profile.Username) && !string.IsNullOrEmpty(link0.Profile.Host) && link0.Profile.RoleLabel == "BLUFOR"));
             Check("takserver", "the built-in account needs no password (certificate built into the EXE)", () => link0.Profile != null && link0.Profile.Password == "" && link0.Profile.Cert != null && link0.Profile.Cert.HasPrivateKey && link0.Profile.Ca != null);
         }
+
+        // TABTAK_GATE_ONLY=repaint runs just the checks that a drawing error can't leave the red X.
+        if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "repaint") { Pump(500); RepaintChecks(); return; }
 
         // --- Tablet hosting rule: v0.4's panel was built from Windows child controls and came out blank in
         // Rabbit Field Tablet while the map (one custom-drawn control) showed. Everything must be drawn by the map.
@@ -3385,6 +3404,7 @@ static partial class Program
         VideoWindowChecks();
         RadioChecks();
         TakServerPageChecks();
+        TakWarningChecks();
 
         // --- Chat: GeoChat in and out.
         Send(TeamPort, "<?xml version=\"1.0\"?><event version=\"2.0\" uid=\"GeoChat.T-A11.T-A11.m1\" type=\"b-t-f\" time=\"2026-12-06T06:00:00.000Z\" start=\"2026-12-06T06:00:00.000Z\" stale=\"2026-12-07T06:00:00.000Z\" how=\"h-g-i-g-o\"><point lat=\"39.85\" lon=\"25.2\" hae=\"0\" ce=\"1\" le=\"1\"/><detail><__chat parent=\"RootContactGroup\" groupOwner=\"false\" messageId=\"m1\" chatroom=\"Alpha 1-1\" id=\"T-A11\" senderCallsign=\"Alpha 1-1\"><chatgrp uid0=\"T-A11\" uid1=\"T-A11\" id=\"T-A11\"/></__chat><link uid=\"T-A11\" type=\"a-f-G-U-C\" relation=\"p-p\"/><remarks source=\"ARMATAK.T-A11\" to=\"T-A11\">Moving to OBJ Iron</remarks></detail></event>");
@@ -3561,6 +3581,7 @@ static partial class Program
         RangeBearingChecks();
         MgrsChecks();
         NavMeasureChecks();
+        RepaintChecks();
         ManualPositionChecks();
         DockedChecks();
         VersionChecks();
@@ -3568,6 +3589,7 @@ static partial class Program
         PerformanceChecks();
         SecurityInputChecks();
         SdkExampleChecks();   // last: its log lines would push the start out of the bug report's recent log
+        Check("repaint", "no drawing failed in the whole run, but for the one failed on purpose" + (Map.PaintErrors == 1 ? "" : " (" + Map.PaintErrors + ", last: " + Map.LastPaintError + ")"), () => Map.PaintErrors == 1);
         Capture("final");
         try { GuideShots(); } catch (Exception ex) { Results.Add("NOTE  guide shots failed: " + ex.Message); }
     }

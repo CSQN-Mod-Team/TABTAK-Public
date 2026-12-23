@@ -11,6 +11,7 @@ for (const n of ['menu', 'edit', 'maps', 'packages', 'import-choice', 'contacts'
   execFileSync('convert', [path.join(S, n + '.png'), '-crop', '432x760+768+0', '+repage', path.join(S, n + '-crop.png')]);
 // Map close-ups.
 execFileSync('convert', [path.join(S, 'manual-position.png'), '-crop', '700x300+500+460', '+repage', path.join(S, 'manual-position-crop.png')]);
+execFileSync('convert', [path.join(S, 'tak-warning.png'), '-crop', '520x320+340+0', '+repage', path.join(S, 'tak-warning-crop.png')]);
 execFileSync('convert', [path.join(S, 'emergency-alert.png'), '-crop', '768x380+0+0', '+repage', path.join(S, 'emergency-alert-crop.png')]);
 execFileSync('convert', [path.join(S, '..', 'tactical-graphics.png'), '-crop', '560x620+340+90', '+repage', path.join(S, 'graphics-crop.png')]);
 execFileSync('convert', [path.join(S, 'spi.png'), '-crop', '640x400+280+180', '+repage', path.join(S, 'spi-crop.png')]);

@@ -155,6 +155,7 @@ static class TakStandIn
         var deadline = DateTime.UtcNow.AddSeconds(10);
         while (DateTime.UtcNow < deadline && !link.Status.Contains("wrong username")) Thread.Sleep(50);
         check(link.Status.Contains("wrong username or password") && !link.Connected, "TAK Server: wrong password reported (" + link.Status + ")");
+        check(link.LastError == "wrong username or password", "TAK Server: the reason alone is kept for the warning");
 
         link.Use(new TakServerProfile { Host = "localhost", EnrollPort = enrollPort, StreamPort = streamPort, MissionPort = enrollPort, Username = "blue", Password = "secret", Role = "west" });
         deadline = DateTime.UtcNow.AddSeconds(30);
@@ -166,6 +167,7 @@ static class TakStandIn
         deadline = DateTime.UtcNow.AddSeconds(10);
         while (DateTime.UtcNow < deadline && store.Snapshot().Find(t => t.Event.Uid == "far-marker") == null) Thread.Sleep(50);
         check(store.Snapshot().Find(t => t.Event.Uid == "far-marker") != null, "TAK Server: marker from the server drawn");
+        check(link.HeardAt >= link.ConnectedAt, "TAK Server: when the server was last heard is kept");
 
         var self = new CotEvent { Uid = "player-1", Type = "a-f-G-U-C-I", Lat = 39.81, Lon = 25.21, Hae = 100, Course = 90, Speed = 1 };
         check(link.Send(TakFraming.SelfReport(self, "Alpha 1", "0.9.3")), "TAK Server: own position queued");
@@ -267,6 +269,33 @@ static class TakStandIn
             deadline = DateTime.UtcNow.AddSeconds(15);
             while (DateTime.UtcNow < deadline && clientCn == null) Thread.Sleep(50);
             check(clientCn == "builtin-blufor", "TAK Server: connects again after the certificate's key was lost (" + link.Status + ")");
+            link.Use(new TakServerProfile());
+
+            // The login works but the server says nothing (seen when it is out of memory): the link says connected, has
+            // heard nothing, and still pings on time while other traffic goes out.
+            string quietGot = "";
+            var t4 = new Thread(() =>
+            {
+                while (quietGot == "")   // a connection left waiting from the check above may come first
+                    try
+                    {
+                        using var c = stream2.AcceptTcpClient();
+                        using var ssl = new SslStream(c.GetStream(), false, (s, cert, chain, errors) => cert != null);
+                        ssl.AuthenticateAsServer(srvCert, true, SslProtocols.Tls12, false);
+                        var buf = new byte[8192]; int n;
+                        while ((n = ssl.Read(buf, 0, buf.Length)) > 0) quietGot += Encoding.UTF8.GetString(buf, 0, n);
+                    }
+                    catch (SocketException) { return; }
+                    catch { }
+            }) { IsBackground = true };
+            t4.Start();
+            link.Use(BuiltInTak.Load(p12, info));
+            deadline = DateTime.UtcNow.AddSeconds(20);
+            while (DateTime.UtcNow < deadline && !link.Connected) Thread.Sleep(50);
+            deadline = DateTime.UtcNow.AddSeconds(18);
+            while (DateTime.UtcNow < deadline && !quietGot.Contains("t-x-c-t")) { link.Send("<event uid=\"busy\"/>"); Thread.Sleep(200); }
+            check(link.Connected && link.ConnectedAt > DateTime.UtcNow.AddMinutes(-1) && link.HeardAt < link.ConnectedAt, "TAK Server: a server that accepts the login and says nothing is told from one that answers (" + link.Status + ")");
+            check(quietGot.Contains("t-x-c-t") && quietGot.Contains("busy"), "TAK Server: pinged on time while other traffic goes out");
             link.Use(new TakServerProfile());
             stream2.Stop();
             check(TakServerLink.Explain(new AuthenticationException("A call to SSPI failed, see inner exception.", new Exception("the real reason."))) == "the secure connection failed (the real reason)"

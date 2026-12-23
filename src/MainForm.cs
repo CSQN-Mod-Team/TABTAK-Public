@@ -108,6 +108,7 @@ namespace ArmaTakMap
                 if (IsHandleCreated && !IsDisposed && InvokeRequired) BeginInvoke(apply); else apply();
             };
             _timer.Tick += OnTick;
+            _map.PaintFailing = OnAppError;
             AllowDrop = true;
             _map.AllowDrop = true;
             DragEventHandler enter = (s, e) => e.Effect = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None;
@@ -1186,6 +1187,7 @@ namespace ArmaTakMap
                     : $"\nAccount: {_tak.Profile.Username}, from ArmaTAK for your slot ({_tak.Profile.RoleLabel})";
                 status.Text = (!_settings.TakServer ? "TAK Server link is off." : _tak.Status) + who
                     + (_tak.Connected ? $"\n{_tak.Received} received, {_tak.Sent} sent" : "")
+                    + ((_tak.Connected || _takHealth.Current == TakHealth.Fault.NoAccount) && _takHealth.Current != TakHealth.Fault.None ? "\n" + _takHealth.Title + ". " + TakFault : "")
                     + (_tak.Connected && _tak.MissionStatus != "" ? "\n" + _tak.MissionStatus : "");
             };
             _refreshPage();
@@ -1322,6 +1324,7 @@ namespace ArmaTakMap
             var field = Side.Add(new FieldItem { Value = draft ?? "", FreeText = true });
             Action send = () =>
             {
+                if (string.IsNullOrWhiteSpace(field.Value)) return; // nothing typed: nothing to send, and nothing to say about it
                 string err = SendChat(conv, field.Value);
                 if (err == null) { _drafts[conv] = ""; field.Value = ""; _forceLatest = true; ShowPageNow("conv:" + conv); }
                 else Notify(err, "Chat not sent");
@@ -2038,6 +2041,7 @@ namespace ArmaTakMap
             if (_store.Expire()) _dirty = true;
             DockTick();
             EmergencyTick();
+            TakHealthTick();
             PointerTick();
             ManualPositionTick();
             MedevacTick();

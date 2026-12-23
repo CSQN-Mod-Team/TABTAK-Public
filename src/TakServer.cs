@@ -94,6 +94,14 @@ namespace ArmaTakMap
         public volatile bool Connected;
         public TakServerProfile Profile { get; private set; }
         public long Received, Sent;
+        long _connectedAt, _heardAt;
+        /// <summary>When this connection was made, and when the server last sent anything at all (pings count).</summary>
+        public DateTime ConnectedAt => new DateTime(Interlocked.Read(ref _connectedAt), DateTimeKind.Utc);
+        public DateTime HeardAt => new DateTime(Interlocked.Read(ref _heardAt), DateTimeKind.Utc);
+        /// <summary>Why the last connection failed or ended ("" before the first failure).</summary>
+        public volatile string LastError = "";
+        /// <summary>Data Sync calls in a row that got no answer. A refusal is an answer: the server works.</summary>
+        public volatile int DataSyncTimeouts;
         /// <summary>Data Sync missions this account can see (each side sees only its own), and the one our markers go into.</summary>
         public volatile string[] Missions = new string[0];
         public volatile string PublishMission;
@@ -125,7 +133,7 @@ namespace ArmaTakMap
             if (p == null) return;
             if (Profile != null && p.Key == Profile.Key && (_running || p.IsEmpty)) return;
             Stop();
-            Profile = p;
+            Profile = p; LastError = ""; DataSyncTimeouts = 0;
             if (p.IsEmpty) { Status = string.IsNullOrEmpty(p.Role) ? "Not connected" : "Not connected (no account for this slot)"; return; }
             _running = true;
             _thread = new Thread(Run) { IsBackground = true, Name = "takserver" };
@@ -179,6 +187,8 @@ namespace ArmaTakMap
                     offered = true;
                     ssl.AuthenticateAsClient(p.Host, new X509CertificateCollection { client }, SslProtocols.Tls12, false);
                     _stream = ssl;
+                    DataSyncTimeouts = 0;
+                    Interlocked.Exchange(ref _connectedAt, DateTime.UtcNow.Ticks);
                     Connected = true;
                     backoff = 2;
                     Status = $"Connected to {p.Host} as {p.Username} ({p.RoleLabel})";
@@ -195,7 +205,8 @@ namespace ArmaTakMap
                     // Turned away with this certificate: its temporary key may be gone (Windows can drop it), so the next try
                     // opens the .p12 again.
                     if (offered && !_heard && p.Reopen != null) try { p.Cert = p.Reopen(); } catch { }
-                    Status = $"TAK Server {p.Host}: {Explain(ex)} (retrying in {backoff} s)";
+                    LastError = Explain(ex);
+                    Status = $"TAK Server {p.Host}: {LastError} (retrying in {backoff} s)";
                 }
                 Connected = false;
                 _missionPoke.Set();
@@ -220,6 +231,7 @@ namespace ArmaTakMap
                 int n = s.Read(buf, 0, buf.Length);
                 if (n <= 0) throw new IOException("the server closed the connection");
                 _heard = true;
+                Interlocked.Exchange(ref _heardAt, DateTime.UtcNow.Ticks);
                 for (int i = 0; i < n; i++) bytes.Add(buf[i]);
                 // Keep a multi-byte character split across reads whole.
                 int valid = Utf8Prefix(bytes);
@@ -243,12 +255,13 @@ namespace ArmaTakMap
             while (_running && Connected)
             {
                 string xml;
-                if (!_outbox.TryTake(out xml, 1000))
+                // Every 15 s, busy or not: an unanswered ping is how a server that has stopped working shows.
+                if ((DateTime.UtcNow - lastPing).TotalSeconds >= 15)
                 {
-                    if ((DateTime.UtcNow - lastPing).TotalSeconds < 15) continue;
                     xml = TakFraming.Ping(Profile.Username);
                     lastPing = DateTime.UtcNow;
                 }
+                else if (!_outbox.TryTake(out xml, 1000)) continue;
                 try
                 {
                     var b = Encoding.UTF8.GetBytes(xml);
@@ -289,6 +302,7 @@ namespace ArmaTakMap
                 try
                 {
                     var names = TakFraming.MissionNames(Marti("GET", baseUrl + "/missions", null));
+                    DataSyncTimeouts = 0;
                     Missions = names.ToArray();
                     PublishMission = TakFraming.PickMission(names, p.Role, p.RoleLabel);
                     int items = 0;
@@ -308,7 +322,12 @@ namespace ArmaTakMap
                     MissionStatus = names.Count == 0 ? "No Data Sync missions for this account."
                         : $"Data Sync: {string.Join(", ", names)} ({items} items)" + (PublishMission != null ? $"; your markers go into {PublishMission}" : "");
                 }
-                catch (Exception ex) { MissionStatus = "Data Sync: " + ex.Message; }
+                catch (Exception ex)
+                {
+                    MissionStatus = "Data Sync: " + ex.Message;
+                    if (ReferenceEquals(_stream, mine))
+                        if ((ex as WebException)?.Status == WebExceptionStatus.Timeout) DataSyncTimeouts++; else DataSyncTimeouts = 0;
+                }
                 _missionPoke.WaitOne(30000);
             }
         }

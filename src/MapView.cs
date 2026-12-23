@@ -348,7 +348,7 @@ namespace ArmaTakMap
             _sideDrag = Side.Contains(e.Location);
             _videoDown = !_sideDrag && OnVideo(e.Location); _videoDrag = false;
             _down = _last = e.Location; _dragging = false; _mouseDown = true; _downUtc = DateTime.UtcNow;
-            _holdButton = e.Button; if (HoldToPoint) HoldWatch(true);
+            _holdButton = e.Button; if (HoldToPoint && !OnPopup(e.Location)) HoldWatch(true);
             base.OnMouseDown(e);
         }
 
@@ -553,7 +553,7 @@ namespace ArmaTakMap
                 var items = _ctxItems; CloseContextMenu();
                 if (i >= 0 && i < items.Count) items[i].Run();
             }
-            else if (click && !_sideDrag && (e.Button == MouseButtons.Right || longPress) && OpenContextMenu(e.Location)) { }
+            else if (click && !_sideDrag && !OnPopup(e.Location) && (e.Button == MouseButtons.Right || longPress) && OpenContextMenu(e.Location)) { }
             else if (click && e.Button == MouseButtons.Left)
             {
                 if (_sideDrag) { Side.Click(e.Location); Invalidate(); }
@@ -593,7 +593,7 @@ namespace ArmaTakMap
         protected override void OnMouseDoubleClick(MouseEventArgs e)
         {
             if (Side.Contains(e.Location)) { Side.Click(e.Location); Invalidate(); return; }
-            if (OnVideo(e.Location)) return;
+            if (OnVideo(e.Location) || OnPopup(e.Location)) return;
             if (_buttons.Any(b => b.rect.Contains(e.Location))) return;
             FollowSelf = false;
             ZoomBy(1, e.Location);
@@ -608,6 +608,7 @@ namespace ArmaTakMap
 
         void HandleClick(Point p)
         {
+            if (PopupClick(p)) return;
             foreach (var (rect, id) in _buttons)
             {
                 if (!rect.Contains(p)) continue;
@@ -730,7 +731,78 @@ namespace ArmaTakMap
 
         // ---------- painting ----------
 
+        /// <summary>Drawings that failed since start, and the last failure (for the release check).</summary>
+        public int PaintErrors { get; private set; }
+        public Exception LastPaintError { get; private set; }
+        /// <summary>Paints that arrived in the middle of another one and were done after it (for the release check).</summary>
+        public int PaintsPutOff { get; private set; }
+        /// <summary>Told once when drawing keeps failing (the third time in a row).</summary>
+        public Action<Exception> PaintFailing;
+        bool _painting, _paintAgain;
+        int _paintFailures;   // in a row
+        System.Windows.Forms.Timer _repaintTimer;
+
+        /// <summary>
+        /// An error that leaves OnPaint makes Windows Forms show a white area with a red X until the program is restarted.
+        /// So a failed drawing is logged and tried again. A paint must not start in the middle of another either, as both
+        /// use the same basemap and tiles: waits while painting let no messages in (QuietWaits), and a paint that arrives
+        /// all the same is done after the first.
+        /// </summary>
         protected override void OnPaint(PaintEventArgs pe)
+        {
+            if (_painting) { _paintAgain = true; PaintsPutOff++; pe.Graphics.Clear(Bg); return; }
+            _painting = true;
+            var context = SynchronizationContext.Current;
+            SynchronizationContext.SetSynchronizationContext(QuietWaits.Shared);
+            try { PaintMap(pe); _paintFailures = 0; }
+            catch (Exception ex) { PaintFailed(pe.Graphics, ex); }
+            finally
+            {
+                SynchronizationContext.SetSynchronizationContext(context);
+                _painting = false;
+                if (_paintAgain) { _paintAgain = false; Invalidate(); }
+            }
+        }
+
+        /// <summary>
+        /// On the window's thread, .NET handles some window messages while it waits for a lock or for other threads
+        /// (Parallel.For in ScaleCanvas). A tablet changing the window's size could so start a second paint in the middle
+        /// of the first, on a tile still locked by it. While this context is set, waits just wait.
+        /// </summary>
+        sealed class QuietWaits : SynchronizationContext
+        {
+            public static readonly QuietWaits Shared = new QuietWaits();
+            QuietWaits() { SetWaitNotificationRequired(); }
+            public override int Wait(IntPtr[] handles, bool waitAll, int ms)
+            {
+                if (Environment.OSVersion.Platform != PlatformID.Win32NT) return WaitHelper(handles, waitAll, ms);
+                // Windows' own wait: WaitHelper lets messages in too (seen on Windows, .NET Framework 4.8).
+                int got = WaitForMultipleObjectsEx(handles.Length, handles, waitAll, ms, false);
+                if (got == -1) throw new System.ComponentModel.Win32Exception();
+                return got;
+            }
+            [System.Runtime.InteropServices.DllImport("kernel32.dll", SetLastError = true)]
+            static extern int WaitForMultipleObjectsEx(int count, IntPtr[] handles, bool waitAll, int ms, bool alertable);
+        }
+
+        void PaintFailed(Graphics g, Exception ex)
+        {
+            PaintErrors++; _paintFailures++; LastPaintError = ex;
+            AppLog.Warn("Drawing the map failed at " + Width + "x" + Height + ", trying again: " + ex);
+            // Draw the basemap afresh: it may be what is broken.
+            try { _base?.Dispose(); } catch { }
+            _base = null;
+            try { g.ResetClip(); g.CompositingMode = CompositingMode.SourceOver; g.Clear(Bg); } catch { }
+            if (_repaintTimer == null)
+            {
+                _repaintTimer = new System.Windows.Forms.Timer();
+                _repaintTimer.Tick += (o, e) => { _repaintTimer.Stop(); Invalidate(); };
+            }
+            _repaintTimer.Stop(); _repaintTimer.Interval = _paintFailures < 3 ? 50 : 1000; _repaintTimer.Start();
+            if (_paintFailures == 3) PaintFailing?.Invoke(ex);
+        }
+
+        void PaintMap(PaintEventArgs pe)
         {
             var g = pe.Graphics;
             if (PaintVideoOnly(g, pe.ClipRectangle)) return;
@@ -770,7 +842,7 @@ namespace ArmaTakMap
                 {
                     var pts = t.Trail.Select(p => View.ToScreen(p.Lat, p.Lon)).ToArray();
                     using (var pen = new Pen(Color.FromArgb(110, AffColor(t.Event.Affiliation)), S(1.5f)) { DashStyle = DashStyle.Dot })
-                        g.DrawLines(pen, pts);
+                        ViewClip.DrawDashed(g, pen, pts);
                 }
             DrawSpiLines(g, tracks);
             DrawNineLineLines(g, tracks);
@@ -811,6 +883,7 @@ namespace ArmaTakMap
                     using (var path = RoundRect(r, S(6))) using (var b = new SolidBrush(Color.FromArgb(200, 60, 30, 0))) g.FillPath(b, path);
                     using (var tb = new SolidBrush(Color.Orange)) g.DrawString(Warning, f, tb, new RectangleF(r.X + S(8), r.Y + S(3), sz.Width + S(2), sz.Height));
                 }
+            float popupTop = S(62) + alertsBottom + (string.IsNullOrEmpty(Warning) ? 0 : S(34));
             string banner = PlaceAt != null ? PlaceHint : Drawing != null ? Drawing.Hint : (Toast != null && DateTime.UtcNow < ToastUntil ? Toast : null);
             if (banner != null)
                 using (var f = new Font("Segoe UI", S(14), FontStyle.Bold, GraphicsUnit.Pixel))
@@ -822,7 +895,9 @@ namespace ArmaTakMap
                     using (var b = new SolidBrush(PlaceAt != null ? Color.FromArgb(220, 30, 90, 45) : Color.FromArgb(220, 30, 58, 95)))
                     using (var pen = new Pen(Chrome, S(1.5f))) { g.FillPath(b, path); g.DrawPath(pen, path); }
                     g.DrawString(banner, f, Brushes.White, new RectangleF(r.X + S(10), r.Y + S(5), sz.Width + S(2), sz.Height));
+                    popupTop = r.Bottom + S(6);
                 }
+            DrawPopup(g, popupTop);
             DrawContextMenu(g);
             g.Restore(mapState);
             if (Side.Open)
@@ -897,7 +972,7 @@ namespace ArmaTakMap
 
         protected override void Dispose(bool disposing)
         {
-            if (disposing) { _baseTimer?.Dispose(); _baseTimer = null; _holdTimer?.Dispose(); _holdTimer = null; SmoothZoom = false; }
+            if (disposing) { _baseTimer?.Dispose(); _baseTimer = null; _repaintTimer?.Dispose(); _repaintTimer = null; _holdTimer?.Dispose(); _holdTimer = null; SmoothZoom = false; }
             base.Dispose(disposing);
         }
 
@@ -952,7 +1027,7 @@ namespace ArmaTakMap
                 int bw = w + 2 * m, bh = h + 2 * m;
                 if (_base == null || _base.Width != bw || _base.Height != bh)
                 {
-                    _base?.Dispose();
+                    _base?.Dispose(); _base = null;   // stays empty if there is no memory for the new one
                     _base = new Bitmap(bw, bh, PixelFormat.Format32bppPArgb);
                 }
                 var vp = new Viewport { CenterLat = View.CenterLat, CenterLon = View.CenterLon, Zoom = View.Zoom, Width = bw, Height = bh };
@@ -1284,7 +1359,7 @@ namespace ArmaTakMap
                     using (var pen = new Pen(Color.FromArgb(230, 180, 20), S(1.8f)))
                     {
                         if (dashed) { halo.DashPattern = new[] { 4f, 3f }; pen.DashPattern = new[] { 4f, 3f }; }
-                        if (dashed) { g.DrawLine(halo, tp, pp); g.DrawLine(pen, tp, pp); }
+                        if (dashed) { ViewClip.DrawDashed(g, halo, new[] { tp, pp }); ViewClip.DrawDashed(g, pen, new[] { tp, pp }); }
                         else { g.DrawLine(halo, pp, tp); g.DrawLine(pen, pp, tp); }
                     }
                 }
@@ -1563,11 +1638,11 @@ namespace ArmaTakMap
                     if (closed)
                     {
                         if (fill.HasValue) using (var b = new SolidBrush(fill.Value)) g.FillPolygon(b, pts);
-                        g.DrawPolygon(pen, pts);
+                        ViewClip.DrawDashed(g, pen, pts, true);
                         if (e.HasEllipse && e.Rings != null)   // a drawn circle sent with inner rings
-                            foreach (double radius in e.Rings.Take(e.Rings.Count - 1)) g.DrawPolygon(pen, EllipsePoints(e.Lat, e.Lon, radius, radius, 0));
+                            foreach (double radius in e.Rings.Take(e.Rings.Count - 1)) ViewClip.DrawDashed(g, pen, EllipsePoints(e.Lat, e.Lon, radius, radius, 0), true);
                     }
-                    else g.DrawLines(pen, pts);
+                    else ViewClip.DrawDashed(g, pen, pts);
                 }
             }
             string label = graphic ? TacticalGraphics.Label(e) : e.Callsign;
