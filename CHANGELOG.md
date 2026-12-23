@@ -9,6 +9,8 @@ What changed in each TABTAK version, newest first. Downloads are on the
   fails for any other reason is written to the log and tried again.
 - No GPS? **Set my position** at the bottom right lets you tap or type where you are. It ends when GPS arrives, when
   you cancel it or when TABTAK closes. On a TAK Server others see it marked as entered by hand.
+- While the tablet is docked (small over the game) the map stays on you, whatever was dragged before; zoom still
+  works. At full size it goes back to where you were looking. Settings > Docked tablet turns this off.
 
 ## 0.9.48 (2026-12-23)
 

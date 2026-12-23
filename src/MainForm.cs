@@ -857,6 +857,14 @@ namespace ArmaTakMap
                 _dirty = true; ShowPage("settings");
             });
             Side.Text("TABTAK draws the pointer itself, because the tablet's own pointer is hidden behind Windows apps. Auto shows it while Arma has focus.", Color.Gray, 12);
+            Side.Heading("Docked tablet");
+            Side.Button("Stay on me when docked: " + (_settings.DockedFollow ? "on" : "off"), () =>
+            {
+                _settings.DockedFollow = !_settings.DockedFollow; _settings.Save();
+                AppLog.Info("DockedFollow " + (_settings.DockedFollow ? "on" : "off"));
+                ShowPage("settings");
+            }, _settings.DockedFollow);
+            Side.Text("While the tablet is small over the game, the map stays on you. At full size it goes back to where you were looking.", Color.Gray, 12);
             Side.Heading("Digital pointer");
             Side.Button("Hold to point: " + (_settings.HoldToPoint ? "on" : "off"), () =>
             {
@@ -2024,6 +2032,7 @@ namespace ArmaTakMap
             if (_tak.MissionStatus != _loggedMission) { _loggedMission = _tak.MissionStatus; if (!string.IsNullOrEmpty(_loggedMission)) AppLog.Info("TAK Data Sync: " + _loggedMission); }
             if (InArma != _loggedInArma) { _loggedInArma = InArma; AppLog.Info(_loggedInArma ? "In an Arma mission (own position arriving from ArmaTAK)." : "Not in an Arma mission (no own position from ArmaTAK for 60 s)."); }
             if (_store.Expire()) _dirty = true;
+            DockTick();
             EmergencyTick();
             PointerTick();
             ManualPositionTick();
