@@ -303,7 +303,7 @@ namespace ArmaTakMap
                     var a = View.ToScreen(me.Event.Lat, me.Event.Lon);
                     using (var halo = new Pen(Color.FromArgb(170, 0, 0, 0), S(4.2f)))
                     using (var pen = new Pen(NavColor, S(2.2f)) { DashPattern = new[] { 5f, 2.5f } })
-                    { g.DrawLine(halo, a, p); g.DrawLine(pen, a, p); }
+                    { g.DrawLine(halo, a, p); ViewClip.DrawDashed(g, pen, new[] { a, p }); }
                 }
                 bool onMap = p.X >= 0 && p.Y >= 0 && p.X <= VW && p.Y <= Height;
                 if (onMap)

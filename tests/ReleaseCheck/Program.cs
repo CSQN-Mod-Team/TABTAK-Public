@@ -3012,6 +3012,7 @@ static partial class Program
         }
         m.Dispose(); mb.Dispose(); relief.Dispose();
         ZoomChecks();
+        PanChecks();
     }
 
     /// <summary>Fast zooming (0.9.44): the last basemap is stretched while the wheel turns, and drawn sharp when it stops.</summary>

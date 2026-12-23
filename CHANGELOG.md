@@ -3,6 +3,11 @@
 What changed in each TABTAK version, newest first. Downloads are on the
 [Releases page](https://github.com/Roborob1234/TABTAK-Public/releases). Add a section here with every version bump.
 
+## Next version
+
+- Moving the map while zoomed far in is smooth again. The borders and coastlines of the built-in world map, and long
+  dashed lines such as trails and routes, were drawn far beyond the screen each time.
+
 ## 0.9.47 (2026-12-23)
 
 - TAK Server: TABTAK connects again after the link drops. With a built-in or plugin account, every retry failed

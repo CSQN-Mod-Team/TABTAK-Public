@@ -99,34 +99,44 @@ namespace ArmaTakMap
             {
                 float off = k * 256f;
                 using (var land = new SolidBrush(Land)) using (var coast = new Pen(Coast, 1f * dpi))
-                    Each(_land, view, off, scale, left, top, pts => { g.FillPolygon(land, pts); g.DrawPolygon(coast, pts); });
+                    Each(_land, view, off, scale, left, top, vp, dpi, true, (pts, start) => { g.FillPolygon(land, pts); g.DrawPolygon(coast, pts); });
                 using (var water = new SolidBrush(Water)) using (var coast = new Pen(Coast, 1f * dpi))
-                    Each(_lakes, view, off, scale, left, top, pts => { g.FillPolygon(water, pts); g.DrawPolygon(coast, pts); });
+                    Each(_lakes, view, off, scale, left, top, vp, dpi, true, (pts, start) => { g.FillPolygon(water, pts); g.DrawPolygon(coast, pts); });
                 using (var border = new Pen(BorderColor, 1.2f * dpi) { DashStyle = DashStyle.Dash })
-                    Each(_borders, view, off, scale, left, top, pts => g.DrawLines(border, pts));
+                    Each(_borders, view, off, scale, left, top, vp, dpi, false, (pts, start) =>
+                    {
+                        ViewClip.DashFrom(border, start);
+                        g.DrawLines(border, pts);
+                    });
             }
             DrawLabels(g, vp, dpi);
             g.Restore(st);
         }
 
-        static void Each(List<Ring> rings, RectangleF view, float off, double scale, double left, double top, Action<PointF[]> draw)
+        static void Each(List<Ring> rings, RectangleF view, float off, double scale, double left, double top, Viewport vp, float dpi, bool area, Action<PointF[], double> draw)
         {
-            var buf = new List<PointF>(1024);
+            // Only what is near the view goes to GDI+; the margin keeps the cut edges of an area out of sight.
+            float edge = 16 * dpi;
+            var near = new RectangleF(-edge, -edge, vp.Width + 2 * edge, vp.Height + 2 * edge);
+            var buf = new List<ViewClip.Pt>(1024);
             foreach (var r in rings)
             {
                 var box = r.Box; box.Offset(off, 0);
                 if (!box.IntersectsWith(view)) continue;
                 if (box.Width * scale < 1.5 && box.Height * scale < 1.5) continue; // smaller than a pixel
                 buf.Clear();
-                float lx = float.NaN, ly = float.NaN;
+                double lx = double.NaN, ly = double.NaN;
                 for (int i = 0; i < r.X.Length; i++)
                 {
-                    float x = (float)((r.X[i] + off - left) * scale), y = (float)((r.Y[i] - top) * scale);
+                    double x = (r.X[i] + off - left) * scale, y = (r.Y[i] - top) * scale;
                     // Drop points within a pixel of the last one: a whole continent at zoom 2 is a few hundred points.
                     if (i > 0 && i < r.X.Length - 1 && Math.Abs(x - lx) < 0.8f && Math.Abs(y - ly) < 0.8f) continue;
-                    buf.Add(new PointF(x, y)); lx = x; ly = y;
+                    buf.Add(new ViewClip.Pt(x, y)); lx = x; ly = y;
                 }
-                if (buf.Count >= 2) draw(buf.ToArray());
+                if (buf.Count < 2) continue;
+                if (near.Contains((float)((box.X - left) * scale), (float)((box.Y - top) * scale)) && near.Contains((float)((box.Right - left) * scale), (float)((box.Bottom - top) * scale))) draw(ViewClip.ToPoints(buf), 0);
+                else if (area) { var cut = ViewClip.Area(buf, near); if (cut != null) draw(cut, 0); }
+                else foreach (var piece in ViewClip.Line(buf, near)) draw(piece.Points, piece.Start);
             }
         }
 
