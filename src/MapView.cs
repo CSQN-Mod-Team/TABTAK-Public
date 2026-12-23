@@ -227,6 +227,23 @@ namespace ArmaTakMap
         }
 
         float S(float v) => v * _dpi;
+
+        /// <summary>Size of the buttons on the map screen against their first design (v0.9.50: 10% smaller).</summary>
+        const float ButtonScale = 0.9f;
+        float B(float v) => S(v * ButtonScale);
+
+        /// <summary>A button's tap area: what is drawn plus the edge the smaller size took off, so it is as easy to hit as before.</summary>
+        Rectangle TapArea(RectangleF r, float designSize)
+        {
+            float edge = S(designSize * (1 - ButtonScale) / 2);
+            return Rectangle.Round(RectangleF.Inflate(r, edge, edge));
+        }
+
+        // The left column, top to bottom: north, locate, zoom pill (2 high), then the pan pad.
+        float ZoomPillBottom => B(10 + 48 + 12 + 48 + 12 + 48 * 2);
+        float PanPadTop => B(10 + 48 * 4 + 24 + 20);
+        float PanPadBottom => PanPadTop + B(3 * 36 + 2 * 4);
+        bool PanPadFits => PanPadBottom <= Height - S(80);
         /// <summary>Screen pixels per unscaled pixel (96 dpi = 1).</summary>
         public float DpiScale => _dpi;
 
@@ -1710,15 +1727,15 @@ namespace ArmaTakMap
 
         void DrawTopBar(Graphics g)
         {
-            float size = S(46), gap = S(10), y = S(8);
-            float x = UW - size - S(8);
+            float size = B(46), gap = B(10), y = B(8);
+            float x = UW - size - B(8);
             // Menu button, far right.
             var menu = new RectangleF(x, y, size, size);
-            Icons.Draw(g, "menu", RectangleF.Inflate(menu, -S(8), -S(8)), Chrome, S(3.2f));
-            _buttons.Add((Rectangle.Round(menu), "menu"));
+            Icons.Draw(g, "menu", RectangleF.Inflate(menu, -B(8), -B(8)), Chrome, B(3.2f));
+            _buttons.Add((TapArea(menu, 46), "menu"));
             x -= size + gap;
             // Pinned tools right to left, in reverse so the first pinned is leftmost.
-            for (int i = TopTools.Count - 1; i >= 0 && x > S(80); i--)
+            for (int i = TopTools.Count - 1; i >= 0 && x > B(80); i--)
             {
                 var t = TopTools[i];
                 var r = new RectangleF(x, y, size, size);
@@ -1726,67 +1743,69 @@ namespace ArmaTakMap
                 bool sos = t.Glyph == "emergency";   // v0.9.32: the emergency tool is red, and fills red while an alert is out
                 if (on)
                     using (var b = new SolidBrush(sos ? Color.FromArgb(AlertPhase ? 230 : 140, 200, 30, 30) : Color.FromArgb(90, 40, 200, 70)))
-                    using (var path = RoundRect(r, S(8))) g.FillPath(b, path);
-                Icons.Draw(g, t.Glyph, RectangleF.Inflate(r, -S(7), -S(7)), sos && !on ? Color.FromArgb(255, 80, 80) : Chrome, S(2.6f));
+                    using (var path = RoundRect(r, B(8))) g.FillPath(b, path);
+                Icons.Draw(g, t.Glyph, RectangleF.Inflate(r, -B(7), -B(7)), sos && !on ? Color.FromArgb(255, 80, 80) : Chrome, B(2.6f));
                 int badge = t.Badge?.Invoke() ?? 0;
                 if (badge > 0)
-                    using (var f = new Font("Segoe UI", S(11), FontStyle.Bold, GraphicsUnit.Pixel))
+                    using (var f = new Font("Segoe UI", B(11), FontStyle.Bold, GraphicsUnit.Pixel))
                     {
                         string txt = badge > 99 ? "99+" : badge.ToString();
                         var bs = g.MeasureString(txt, f);
-                        float bw = Math.Max(S(18), bs.Width + S(6));
-                        var br = new RectangleF(r.Right - bw + S(4), r.Y - S(2), bw, S(18));
-                        using (var path = RoundRect(br, S(9))) using (var bb = new SolidBrush(Color.FromArgb(220, 40, 40))) g.FillPath(bb, path);
+                        float bw = Math.Max(B(18), bs.Width + B(6));
+                        var br = new RectangleF(r.Right - bw + B(4), r.Y - B(2), bw, B(18));
+                        using (var path = RoundRect(br, B(9))) using (var bb = new SolidBrush(Color.FromArgb(220, 40, 40))) g.FillPath(bb, path);
                         g.DrawString(txt, f, Brushes.White, br.X + (bw - bs.Width) / 2, br.Y + (br.Height - bs.Height) / 2);
                     }
-                _buttons.Add((Rectangle.Round(r), "tool:" + t.Id));
+                _buttons.Add((TapArea(r, 46), "tool:" + t.Id));
                 x -= size + gap;
             }
         }
 
         void DrawLeftControls(Graphics g)
         {
-            float d = S(48), x = S(10), y = S(10);
-            using (var ring = new Pen(Chrome, S(2.5f)))
-            using (var halo = new Pen(Color.FromArgb(150, 0, 0, 0), S(5)))
+            float d = B(48), x = B(10), y = B(10);
+            using (var ring = new Pen(Chrome, B(2.5f)))
+            using (var halo = new Pen(Color.FromArgb(150, 0, 0, 0), B(5)))
             using (var bg = new SolidBrush(Color.FromArgb(70, 0, 0, 0)))
             {
                 void Circle(RectangleF r) { g.FillEllipse(bg, r); g.DrawEllipse(halo, r); g.DrawEllipse(ring, r); }
                 var north = new RectangleF(x, y, d, d);
                 Circle(north);
-                Icons.Draw(g, "north", RectangleF.Inflate(north, -S(9), -S(9)), Color.FromArgb(230, 40, 40), S(2));
-                _buttons.Add((Rectangle.Round(north), "north"));
+                Icons.Draw(g, "north", RectangleF.Inflate(north, -B(9), -B(9)), Color.FromArgb(230, 40, 40), B(2));
+                _buttons.Add((TapArea(north, 48), "north"));
 
-                var loc = new RectangleF(x, y + d + S(12), d, d);
+                var loc = new RectangleF(x, y + d + B(12), d, d);
                 if (FollowSelf) using (var on = new SolidBrush(Color.FromArgb(120, 40, 200, 70))) g.FillEllipse(on, loc);
                 Circle(loc);
-                Icons.Draw(g, "locate", RectangleF.Inflate(loc, -S(10), -S(10)), Chrome, S(2.4f));
-                _buttons.Add((Rectangle.Round(loc), "self"));
+                Icons.Draw(g, "locate", RectangleF.Inflate(loc, -B(10), -B(10)), Chrome, B(2.4f));
+                _buttons.Add((TapArea(loc, 48), "self"));
 
                 // Zoom pill
-                var pill = new RectangleF(x, loc.Bottom + S(12), d, d * 2);
+                var pill = new RectangleF(x, loc.Bottom + B(12), d, d * 2);
                 using (var path = RoundRect(pill, d / 2))
                 {
                     g.FillPath(bg, path); g.DrawPath(halo, path); g.DrawPath(ring, path);
                 }
                 var zin = new RectangleF(pill.X, pill.Y, d, d);
                 var zout = new RectangleF(pill.X, pill.Y + d, d, d);
-                Icons.Draw(g, "plus", RectangleF.Inflate(zin, -S(12), -S(12)), Chrome, S(3.2f));
-                Icons.Draw(g, "minus", RectangleF.Inflate(zout, -S(12), -S(12)), Chrome, S(3.2f));
-                _buttons.Add((Rectangle.Round(zin), "in"));
-                _buttons.Add((Rectangle.Round(zout), "out"));
+                Icons.Draw(g, "plus", RectangleF.Inflate(zin, -B(12), -B(12)), Chrome, B(3.2f));
+                Icons.Draw(g, "minus", RectangleF.Inflate(zout, -B(12), -B(12)), Chrome, B(3.2f));
+                var tap = TapArea(pill, 48);   // split where + and - meet
+                int mid = (int)Math.Round(zout.Y);
+                _buttons.Add((Rectangle.FromLTRB(tap.Left, tap.Top, tap.Right, mid), "in"));
+                _buttons.Add((Rectangle.FromLTRB(tap.Left, mid, tap.Right, tap.Bottom), "out"));
             }
         }
 
         void DrawPanPad(Graphics g)
         {
             // Below the zoom pill. For when the tablet doesn't pass mouse drags through to a hosted Windows app.
-            float b = S(36), gap = S(4), x0 = S(4);
-            float y0 = S(10) + S(48) * 4 + S(24) + S(20);
-            if (y0 + 3 * b + 2 * gap > Height - S(80)) return;
+            float b = B(36), gap = B(4), x0 = B(4);
+            if (!PanPadFits) return;
+            float y0 = PanPadTop;
             using (var bg = new SolidBrush(Color.FromArgb(70, 0, 0, 0)))
-            using (var ring = new Pen(Color.FromArgb(160, 40, 200, 70), S(1.5f)))
-            using (var f = new Font("Segoe UI", S(12), FontStyle.Bold, GraphicsUnit.Pixel))
+            using (var ring = new Pen(Color.FromArgb(160, 40, 200, 70), B(1.5f)))
+            using (var f = new Font("Segoe UI", B(12), FontStyle.Bold, GraphicsUnit.Pixel))
             using (var tb = new SolidBrush(Chrome))
                 foreach (var (id, t, col, row) in new[] { ("up", "▲", 1, 0), ("left", "◀", 0, 1), ("right", "▶", 2, 1), ("down", "▼", 1, 2) })
                 {
@@ -1794,7 +1813,7 @@ namespace ArmaTakMap
                     g.FillEllipse(bg, r); g.DrawEllipse(ring, r);
                     var sz = g.MeasureString(t, f);
                     g.DrawString(t, f, tb, r.X + (r.Width - sz.Width) / 2, r.Y + (r.Height - sz.Height) / 2);
-                    _buttons.Add((Rectangle.Round(r), id));
+                    _buttons.Add((TapArea(r, 36), id));
                 }
         }
 
@@ -2023,22 +2042,20 @@ namespace ArmaTakMap
             FilterPillRect = RectangleF.Empty;
             if (FilterHiddenCount <= 0) return;
             string text = FilterHiddenCount + " hidden";
-            using (var f = new Font("Segoe UI", S(13), FontStyle.Bold, GraphicsUnit.Pixel))
+            using (var f = new Font("Segoe UI", B(13), FontStyle.Bold, GraphicsUnit.Pixel))
             {
                 var sz = g.MeasureString(text, f);
-                // Under the zoom pill, or under the pan pad when it is drawn (DrawPanPad's own sums).
-                float d = S(48), top = S(10) + d + S(12) + d + S(12) + d * 2 + S(14);
-                float padTop = S(10) + S(48) * 4 + S(24) + S(20), padBottom = padTop + 3 * S(36) + 2 * S(4);
-                if (ShowPanPad && padBottom <= Height - S(80)) top = padBottom + S(12);
-                var r = new RectangleF(S(10), top, S(24) + sz.Width + S(12), Math.Max(S(30), sz.Height + S(10)));
+                // Under the zoom pill, or under the pan pad when it is drawn.
+                float top = ShowPanPad && PanPadFits ? PanPadBottom + B(12) : ZoomPillBottom + B(14);
+                var r = new RectangleF(B(10), top, B(24) + sz.Width + B(12), Math.Max(B(30), sz.Height + B(10)));
                 using (var path = RoundRect(r, r.Height / 2))
                 using (var b = new SolidBrush(Color.FromArgb(215, 90, 60, 0)))
-                using (var pen = new Pen(Color.Orange, S(1.5f))) { g.FillPath(b, path); g.DrawPath(pen, path); }
-                Icons.Draw(g, "filter", new RectangleF(r.X + S(7), r.Y + (r.Height - S(16)) / 2, S(16), S(16)), Color.Orange, S(1.6f), halo: false);
+                using (var pen = new Pen(Color.Orange, B(1.5f))) { g.FillPath(b, path); g.DrawPath(pen, path); }
+                Icons.Draw(g, "filter", new RectangleF(r.X + B(7), r.Y + (r.Height - B(16)) / 2, B(16), B(16)), Color.Orange, B(1.6f), halo: false);
                 using (var tb = new SolidBrush(Color.White)) using (var fmt = new StringFormat { LineAlignment = StringAlignment.Center })
-                    g.DrawString(text, f, tb, new RectangleF(r.X + S(27), r.Y, r.Width - S(27), r.Height), fmt);
+                    g.DrawString(text, f, tb, new RectangleF(r.X + B(27), r.Y, r.Width - B(27), r.Height), fmt);
                 FilterPillRect = r;
-                _buttons.Add((Rectangle.Round(r), "filter"));
+                _buttons.Add((TapArea(r, 30), "filter"));
             }
         }
 
@@ -2115,19 +2132,19 @@ namespace ArmaTakMap
         void DrawManualButton(Graphics g, RectangleF box)
         {
             bool on = Store.ManualActive;
-            using (var f = new Font("Segoe UI", S(13), FontStyle.Bold, GraphicsUnit.Pixel))
+            using (var f = new Font("Segoe UI", B(13), FontStyle.Bold, GraphicsUnit.Pixel))
             {
                 string text = on ? "Move or cancel" : "Set my position";
                 var sz = g.MeasureString(text, f);
-                float w = sz.Width + S(22), h = Math.Max(S(32), sz.Height + S(10));
+                float w = sz.Width + B(22), h = Math.Max(B(32), sz.Height + B(10));
                 var r = new RectangleF(box.Right - w, box.Y - h - S(5), w, h);
-                using (var path = RoundRect(r, S(6)))
+                using (var path = RoundRect(r, B(6)))
                 using (var b = new SolidBrush(Color.FromArgb(225, 12, 24, 30)))
-                using (var pen = new Pen(on ? Color.Orange : Chrome, S(1.5f))) { g.FillPath(b, path); g.DrawPath(pen, path); }
+                using (var pen = new Pen(on ? Color.Orange : Chrome, B(1.5f))) { g.FillPath(b, path); g.DrawPath(pen, path); }
                 using (var fmt = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
                     g.DrawString(text, f, Brushes.White, r, fmt);
                 ManualRect = r;
-                _buttons.Add((Rectangle.Round(r), "manualpos"));
+                _buttons.Add((TapArea(r, 32), "manualpos"));
             }
         }
 
