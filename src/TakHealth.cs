@@ -18,6 +18,8 @@ namespace ArmaTakMap
             Silent,
             /// <summary>Logged in, but Data Sync times out again and again.</summary>
             NoDataSync,
+            /// <summary>In a mission whose ArmaTAK hands out no account, so the ready-made one is held back and nothing connects.</summary>
+            NoAccount,
         }
 
         /// <summary>A short drop mends itself: no warning before this many seconds without a connection.</summary>
@@ -28,6 +30,9 @@ namespace ArmaTakMap
         public const int SilentAfter = 45;
         /// <summary>Data Sync timeouts in a row. One or two happen while a server is still starting.</summary>
         public const int DataSyncTimeouts = 3;
+
+        /// <summary>ArmaTAK repeats a slot's account every minute, so by now it would have come.</summary>
+        public const int NoAccountAfter = 90;
 
         public Fault Current { get; private set; }
         /// <summary>The link has worked with this account, so a fault means it was lost.</summary>
@@ -43,10 +48,11 @@ namespace ArmaTakMap
         public void Dismiss() { _dismissed = true; }
 
         /// <summary>
-        /// Call a few times a second. <paramref name="account"/>: which account the link uses, null for none. Returns
-        /// true once when a fault that was reported is over.
+        /// Call a few times a second. <paramref name="account"/>: which account the link uses, null for none;
+        /// <paramref name="heldBack"/>: with none, there is a ready-made one that waits for ArmaTAK's. Returns true once
+        /// when a fault that was reported is over.
         /// </summary>
-        public bool Update(DateTime now, string account, bool connected, DateTime connectedAt, DateTime heardAt, int dataSyncTimeouts)
+        public bool Update(DateTime now, string account, bool connected, DateTime connectedAt, DateTime heardAt, int dataSyncTimeouts, bool heldBack = false)
         {
             // Another account, or the PC slept: the time before now says nothing about this link.
             bool slept = Current == Fault.None && (now - _last).TotalSeconds > 5;
@@ -56,7 +62,12 @@ namespace ArmaTakMap
                 _account = account; Current = Fault.None; Worked = _dismissed = _raised = false; _good = now;
             }
             else if (slept) _good = now;
-            if (account == null) return false;
+            if (account == null)
+            {
+                if (!heldBack) { Current = Fault.None; _dismissed = false; _good = now; }
+                else if ((now - _good).TotalSeconds >= NoAccountAfter) Current = Fault.NoAccount;
+                return false;
+            }
 
             bool heard = connected && heardAt >= connectedAt;
             double quiet = (now - (heard ? heardAt : connectedAt)).TotalSeconds;
@@ -79,6 +90,7 @@ namespace ArmaTakMap
         }
 
         public string Title => Current == Fault.Down ? "TAK Server not connected"
+            : Current == Fault.NoAccount ? "No TAK Server account in this mission"
             : Current == Fault.Silent ? "TAK Server not answering" : "TAK Server may not be working";
 
         /// <summary>What is wrong and what it means, for the warning and the TAK Server page.</summary>
@@ -97,6 +109,9 @@ namespace ArmaTakMap
                 case Fault.NoDataSync:
                     return $"TABTAK is logged in to {host}, but Data Sync on the server isn't answering."
                         + "\nMarkers and drawings kept on the server may be missing. If others have it too, tell whoever runs the server.";
+                case Fault.NoAccount:
+                    return $"ArmaTAK hasn't given TABTAK an account for your slot, so it isn't connecting to {host}."
+                        + "\nIf you play BLUFOR: open the TAK Server page and set 'Use it' to 'always'. On another side, ask whoever runs the mission.";
                 default: return "";
             }
         }

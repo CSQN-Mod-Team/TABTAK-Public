@@ -8,7 +8,7 @@ static class TakHealthTests
     {
         public TakHealth H = new TakHealth();
         public DateTime Now = new DateTime(2026, 1, 1, 12, 0, 0, DateTimeKind.Utc), ConnectedAt, HeardAt;
-        public bool Connected, Answers; public int Timeouts, Over; public string Account = "a";
+        public bool Connected, Answers; public int Timeouts, Over; public string Account = "a"; public bool HeldBack;
         public void Connect() { Connected = true; ConnectedAt = Now; Timeouts = 0; }
         public Sim Run(double seconds)
         {
@@ -16,7 +16,7 @@ static class TakHealthTests
             {
                 Now = Now.AddMilliseconds(250);
                 if (Connected && Answers) HeardAt = Now;
-                if (H.Update(Now, Account, Connected, ConnectedAt, HeardAt, Timeouts)) Over++;
+                if (H.Update(Now, Account, Connected, ConnectedAt, HeardAt, Timeouts, HeldBack)) Over++;
             }
             return this;
         }
@@ -67,6 +67,17 @@ static class TakHealthTests
         check(!s.H.Warn && s.H.Current == TakHealth.Fault.None, "TAK warning: none with the link off or no account");
         s.Account = "b"; s.Run(10);
         check(!s.H.Warn, "TAK warning: another account starts afresh");
+
+        s = new Sim { Account = null }; s.Run(300); s.HeldBack = true; s.Run(89);
+        check(!s.H.Warn, "TAK warning: ArmaTAK gets time to hand out the account");
+        s.Run(2);
+        check(s.H.Warn && s.H.Current == TakHealth.Fault.NoAccount && s.H.Describe("h", "").Contains("If you play BLUFOR"), "TAK warning: a mission that hands out no account");
+        s.H.Dismiss(); s.Run(300);
+        check(!s.H.Warn, "TAK warning: closed, it stays closed for that mission");
+        s.HeldBack = false; s.Run(1); s.HeldBack = true; s.Run(91);
+        check(s.H.Warn, "TAK warning: the next mission without an account warns again");
+        s.Account = "b"; s.Run(5);
+        check(!s.H.Warn && s.H.Current == TakHealth.Fault.None, "TAK warning: gone once an account arrives");
 
         s = Working(); s.Now = s.Now.AddHours(8); s.Connected = false; s.Run(10);
         check(!s.H.Warn, "TAK warning: not at once when the PC wakes from sleep");

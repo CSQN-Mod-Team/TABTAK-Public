@@ -88,5 +88,32 @@ static partial class Program
             SetField(Form, "_takChosenAt", DateTime.MinValue); Pump(500); Call(Form, "ClosePanel"); Pump(100);
         }
         Check(A, "and none for a slot without an account", () => link.Profile.IsEmpty && Map.Popup == null);
+
+        // In a mission with a ready-made account that waits for ArmaTAK's, which never comes (the 90 s are skipped).
+        string mode = Live.TakBuiltIn; var given = Field(Form, "_armaAccount");
+        try
+        {
+            Send(SelfPort, Ev("SELF-1", "a-f-G-U-C", 39.8533, 25.21, "Me")); Pump(500);
+            Live.TakBuiltIn = "outside";
+            BuiltInTak.SetPlugin("test", File.ReadAllBytes(Path.Combine(certs, "tak.p12")), System.Text.Encoding.UTF8.GetBytes("host = 127.0.0.1\nstream_port = " + closed + "\nrole = west\n"),
+                File.ReadAllBytes(Path.Combine(certs, "ca.cer")), "test");
+            SetField(health, "_good", DateTime.UtcNow.AddSeconds(-95)); Pump(600);
+            Check(A, "ArmaTAK said this slot has no account: that is an answer, no warning", () => link.Profile.IsEmpty && Map.Popup == null);
+            SetField(Form, "_armaAccount", null); Pump(600);
+            Check(A, "no account from ArmaTAK yet: it waits before it warns", () => link.Profile.IsEmpty && Map.Popup == null);
+            SetField(health, "_good", DateTime.UtcNow.AddSeconds(-95));
+            Check(A, "a mission that hands out no account: it says so and what to do", () => WaitFor(() => Map.Popup != null) && Map.Popup.Title == "No TAK Server account in this mission"
+                && Map.Popup.Text.Contains("127.0.0.1") && Map.Popup.Text.Contains("'Use it' to 'always'"));
+            Shot("tak-warning-no-account");
+            Tap(PopupButtonRect("TAK Server page")); Pump(300);
+            Check(A, "the TAK Server page says it too", () => Page == "takserver" && Map.Side.Items.OfType<TextItem>().First().Text.Contains("No TAK Server account in this mission"));
+            Live.TakBuiltIn = "always"; Call(Form, "UseTakServer"); Pump(600);
+            Check(A, "set to 'always' it uses the ready-made account and the warning is over", () => !link.Profile.IsEmpty && Map.Popup == null && health.Current == TakHealth.Fault.None);
+        }
+        finally
+        {
+            Live.TakBuiltIn = mode; BuiltInTak.SetPlugin(null, null, null, null, null); SetField(Form, "_armaAccount", given);
+            Call(Form, "UseTakServer"); Pump(300); Map.Toast = null; Call(Form, "ClosePanel"); Pump(100);
+        }
     }
 }
