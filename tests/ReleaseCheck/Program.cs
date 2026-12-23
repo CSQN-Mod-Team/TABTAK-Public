@@ -3124,6 +3124,8 @@ static partial class Program
         // TABTAK_GATE_ONLY=video runs just the video checks.
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "video") { Directory.CreateDirectory(Path.Combine(Out, "guide")); VideoChecks(); VideoWindowChecks(); return; }
 
+        // TABTAK_GATE_ONLY=manual runs just the manual position checks.
+        if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "manual") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); ManualPositionChecks(); return; }
         // TABTAK_GATE_ONLY=navmeasure runs just the Navigate and measure checks.
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "navmeasure") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); NavMeasureChecks(); return; }
 
@@ -3534,6 +3536,7 @@ static partial class Program
         RangeBearingChecks();
         MgrsChecks();
         NavMeasureChecks();
+        ManualPositionChecks();
         VersionChecks();
         RenameChecks();
         PerformanceChecks();

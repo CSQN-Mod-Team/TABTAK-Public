@@ -57,6 +57,9 @@ namespace ArmaTakMap
         public bool FromNmea;
         /// <summary>Sent by ArmaTAK (&lt;takv platform="ARMATAK"/&gt;): its course is the unit's facing, valid when standing still.</summary>
         public bool FromArmaTak;
+        /// <summary>A TAK user's own position they entered by hand instead of getting it from GPS: &lt;takv&gt; with
+        /// &lt;precisionlocation geopointsrc="USER"/&gt;. It is still a user, so it goes stale like one.</summary>
+        public bool ManualFix;
         /// <summary>
         /// Whether the course is worth drawing as a heading line. A real EUD's GPS course means nothing at a standstill,
         /// so it is hidden below 0.3 m/s; ArmaTAK sends the unit's facing (getDir), which turning in place changes.
@@ -119,7 +122,7 @@ namespace ArmaTakMap
         /// </summary>
         public bool IsLive => !IsDrawing && (!string.IsNullOrEmpty(Endpoint)
                                              || (HasTrack && How.StartsWith("m-", StringComparison.Ordinal))
-                                             || IsSpi || Type.StartsWith("b-m-p-s-p-loc", StringComparison.Ordinal) || FromNmea);
+                                             || IsSpi || Type.StartsWith("b-m-p-s-p-loc", StringComparison.Ordinal) || FromNmea || ManualFix);
 
         /// <summary>a-f / a-h / a-n / a-u ... the affiliation letter, or '\0' for non-atoms.</summary>
         public char Affiliation => Type.Length >= 3 && Type[0] == 'a' && Type[1] == '-' ? Type[2] : '\0';
@@ -244,6 +247,8 @@ namespace ArmaTakMap
                 if (t != null) { ev.HasTrack = true; ev.Course = D(t, "course"); ev.Speed = D(t, "speed"); }
                 var tv = det.Element("takv");
                 if (tv != null && string.Equals((string)tv.Attribute("platform"), "ARMATAK", StringComparison.OrdinalIgnoreCase)) ev.FromArmaTak = true;
+                ev.ManualFix = tv != null && !ev.FromArmaTak && ev.Type.StartsWith("a-", StringComparison.Ordinal)
+                               && string.Equals((string)det.Element("precisionlocation")?.Attribute("geopointsrc"), "USER", StringComparison.OrdinalIgnoreCase);
                 var r = det.Element("remarks");
                 if (r != null) { ev.Remarks = r.Value.Trim(); ev.RemarksSource = (string)r.Attribute("source"); }
                 var at = det.Element("__armatak");

@@ -244,6 +244,82 @@ namespace ArmaTakMap
         /// <summary>ArmaTAK's TAK Server account for this player's side or Zeus slot (y-a-t-s).</summary>
         public event Action<CotEvent> TakServerAccount;
 
+        // ---------- manual position ----------
+        // For a user who gets no GPS: a position entered by hand stands in as our own until real GPS arrives, the user
+        // cancels it or TABTAK closes. It lives only here, in memory: it is never written to the settings.
+
+        /// <summary>Our own position is one entered by hand.</summary>
+        public bool ManualActive { get; private set; }
+        /// <summary>Real GPS arrived and replaced the manual position (raised on the feed's thread).</summary>
+        public event Action ManualReplaced;
+        public const string ManualRemark = "Position entered by hand";
+        CotEvent _lastGps;       // the last own position from GPS: who we are, also after it went stale
+        Track _beforeManual;     // the own-position track the manual one covers
+        string _uidBeforeManual;
+
+        /// <summary>Own position from GPS in the last 10 seconds.</summary>
+        public bool GpsLive
+        {
+            get
+            {
+                lock (_lock)
+                    return !ManualActive && SelfUid != null && _tracks.TryGetValue(SelfUid, out var t) && (DateTime.UtcNow - t.ReceivedUtc).TotalSeconds <= 10;
+            }
+        }
+
+        /// <summary>The uid ArmaTAK knows us by, or null when no own position came from it (a manual one doesn't count).</summary>
+        public string GpsUid { get { lock (_lock) return ManualActive ? _uidBeforeManual : Self?.Event.Uid; } }
+
+        /// <summary>Makes a point entered by hand our own position. False when GPS is arriving or the point isn't on Earth.</summary>
+        public bool SetManual(double lat, double lon, double hae, string fallbackUid, string callsign)
+        {
+            if (!CotParser.OnEarth(lat, lon) || GpsLive) return false;
+            lock (_lock)
+            {
+                if (!ManualActive)
+                {
+                    _uidBeforeManual = SelfUid;
+                    _beforeManual = SelfUid != null && _tracks.TryGetValue(SelfUid, out var was) ? was : null;
+                }
+                var gps = SelfUid != null && _lastGps?.Uid == SelfUid ? _lastGps : null;
+                var now = DateTime.UtcNow;
+                string uid = SelfUid ?? fallbackUid;
+                _tracks[uid] = new Track
+                {
+                    Event = new CotEvent
+                    {
+                        Uid = uid, Type = gps?.Type ?? "a-f-G-U-C", How = "h-e", Callsign = string.IsNullOrEmpty(gps?.Callsign) ? callsign : gps.Callsign,
+                        GroupName = gps?.GroupName ?? "", GroupRole = gps?.GroupRole ?? "",
+                        Lat = lat, Lon = lon, Hae = hae, Time = now, Start = now, Stale = now.AddYears(1), Remarks = ManualRemark, ManualFix = true,
+                    },
+                    ReceivedUtc = now, ExpiresUtc = DateTime.MaxValue, Source = FeedRole.Self,
+                };
+                SelfUid = uid; ManualActive = true; Version++;
+            }
+            Changed?.Invoke();
+            return true;
+        }
+
+        /// <summary>Drops the manual position. The last GPS position shows again if it hasn't gone stale.</summary>
+        public void CancelManual()
+        {
+            lock (_lock)
+            {
+                if (!ManualActive) return;
+                EndManual();
+                if (_beforeManual != null && _beforeManual.ExpiresUtc > DateTime.UtcNow) _tracks[SelfUid] = _beforeManual;
+                _beforeManual = null; Version++;
+            }
+            Changed?.Invoke();
+        }
+
+        void EndManual()
+        {
+            _tracks.Remove(SelfUid);
+            SelfUid = _uidBeforeManual;
+            ManualActive = false;
+        }
+
         DateTime _newMinute = DateTime.MinValue; int _newCount;
 
         public void Apply(CotEvent ev, FeedRole source)
@@ -257,8 +333,12 @@ namespace ArmaTakMap
             if (Emergency.IsEmergency(ev) || ev.Type == Emergency.CancelType) { Emergencies.Apply(ev); Changed?.Invoke(); return; }
             if (ev.IsDelete && Emergencies.Remove(ev.DeleteTarget)) { Changed?.Invoke(); return; }
             string ownDeleted = null, logLine = null;
+            bool gpsBack = false;
             lock (_lock)
             {
+                if (ManualActive && source == FeedRole.Self && !ev.IsDelete) { EndManual(); _beforeManual = null; gpsBack = true; }
+                // The TAK Server can send our own report (or its removal) back to us: the manual position stays.
+                else if (ManualActive && (ev.Uid == SelfUid || ev.DeleteTarget == SelfUid)) return;
                 if (ev.IsDelete)
                 {
                     if (ev.DeleteTarget != null && _tracks.TryGetValue(ev.DeleteTarget, out var gone))
@@ -317,13 +397,14 @@ namespace ArmaTakMap
                         t.Trail.Add(new GeoPoint(ev.Lat, ev.Lon));
                         if (t.Trail.Count > TrailLength) t.Trail.RemoveAt(0);
                     }
-                    if (source == FeedRole.Self) SelfUid = ev.Uid;
+                    if (source == FeedRole.Self) { SelfUid = ev.Uid; _lastGps = ev; }
                     if (source == FeedRole.Self && !string.IsNullOrEmpty(ev.World)) World = ev.World;
                     Version++;
                 }
             }
             if (logLine != null) AppLog.Info(logLine);
             if (ownDeleted != null) OwnDeleted?.Invoke(ownDeleted);
+            if (gpsBack) ManualReplaced?.Invoke();
             Changed?.Invoke();
         }
 
@@ -342,13 +423,14 @@ namespace ArmaTakMap
             }
         }
 
-        /// <summary>Removes live tracks; imported data package items stay.</summary>
+        /// <summary>Removes live tracks; imported data package items stay, and so does a manual own position.</summary>
         public void Clear()
         {
             lock (_lock)
             {
-                foreach (var k in _tracks.Where(kv => kv.Value.Package == null).Select(kv => kv.Key).ToList()) _tracks.Remove(k);
-                SelfUid = null; Version++;
+                foreach (var k in _tracks.Where(kv => kv.Value.Package == null && !(ManualActive && kv.Key == SelfUid)).Select(kv => kv.Key).ToList()) _tracks.Remove(k);
+                if (ManualActive) _beforeManual = null; else SelfUid = null;
+                Version++;
             }
             Changed?.Invoke();
         }

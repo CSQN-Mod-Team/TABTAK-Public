@@ -359,6 +359,7 @@ namespace ArmaTakMap
                 float h = S(32), stopW = S(34), gap = S(5);
                 // In the gap between the grid readout and the own-position box when the map is wide enough, else above them.
                 float bottom = Height - (VW >= S(980) ? S(12) : S(104));
+                if (VW < S(980) && !ManualRect.IsEmpty) bottom = Math.Min(bottom, ManualRect.Y - gap);   // and above its button
                 for (int i = Nav.Count - 1; i >= 0; i--)
                 {
                     string text = "▶ " + NavText(Nav[i], me?.Event);
