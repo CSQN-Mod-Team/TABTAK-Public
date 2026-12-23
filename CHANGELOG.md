@@ -3,6 +3,11 @@
 What changed in each TABTAK version, newest first. Downloads are on the
 [Releases page](https://github.com/Roborob1234/TABTAK-Public/releases). Add a section here with every version bump.
 
+## Next version
+
+- Changing the tablet's size no longer turns the map into a white area with a red X (0.9.44 to 0.9.47). A drawing that
+  fails for any other reason is written to the log and tried again.
+
 ## 0.9.47 (2026-12-23)
 
 - TAK Server: TABTAK connects again after the link drops. With a built-in or plugin account, every retry failed

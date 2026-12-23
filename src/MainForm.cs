@@ -107,6 +107,7 @@ namespace ArmaTakMap
                 if (IsHandleCreated && !IsDisposed && InvokeRequired) BeginInvoke(apply); else apply();
             };
             _timer.Tick += OnTick;
+            _map.PaintFailing = OnAppError;
             AllowDrop = true;
             _map.AllowDrop = true;
             DragEventHandler enter = (s, e) => e.Effect = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None;

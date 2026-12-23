@@ -3136,6 +3136,9 @@ static partial class Program
             Check("takserver", "the built-in account needs no password (certificate built into the EXE)", () => link0.Profile != null && link0.Profile.Password == "" && link0.Profile.Cert != null && link0.Profile.Cert.HasPrivateKey && link0.Profile.Ca != null);
         }
 
+        // TABTAK_GATE_ONLY=repaint runs just the checks that a drawing error can't leave the red X.
+        if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "repaint") { Pump(500); RepaintChecks(); return; }
+
         // --- Tablet hosting rule: v0.4's panel was built from Windows child controls and came out blank in
         // Rabbit Field Tablet while the map (one custom-drawn control) showed. Everything must be drawn by the map.
         Check("tablet", "window holds exactly one control, the map", () => Form.Controls.Count == 1 && Form.Controls[0] == Map);
@@ -3534,11 +3537,13 @@ static partial class Program
         RangeBearingChecks();
         MgrsChecks();
         NavMeasureChecks();
+        RepaintChecks();
         VersionChecks();
         RenameChecks();
         PerformanceChecks();
         SecurityInputChecks();
         SdkExampleChecks();   // last: its log lines would push the start out of the bug report's recent log
+        Check("repaint", "no drawing failed in the whole run, but for the one failed on purpose" + (Map.PaintErrors == 1 ? "" : " (" + Map.PaintErrors + ", last: " + Map.LastPaintError + ")"), () => Map.PaintErrors == 1);
         Capture("final");
         try { GuideShots(); } catch (Exception ex) { Results.Add("NOTE  guide shots failed: " + ex.Message); }
     }
