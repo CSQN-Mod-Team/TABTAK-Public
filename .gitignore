@@ -1,0 +1,33 @@
+bin/
+obj/
+tests/data/*.mbtiles
+out/
+*.user
+.vs/
+public-build/
+# Optional private extras: never committed here.
+src/Resources/tabtak-client.p12
+src/Resources/tabtak-tak.p12
+src/Resources/tabtak-tak.txt
+src/Resources/tabtak-tak-ca.cer
+src/Resources/salkhad-n32.dt2.gz
+mapsources/*.xml
+catalogmaps/
+catalogs.txt
+__pycache__/
+# Plugin SDK: keys are never committed. The example's throwaway ones are made when the SDK is built.
+/sdk/**/*.p12
+/sdk/**/*.pfx
+/sdk/**/*.pem
+/sdk/**/*.key
+/sdk/**/*.cer
+/sdk/**/*.crt
+/sdk/**/dist/
+# Release signing keys never belong here (tools/sign keeps them in the user folder).
+release-key.txt
+spare-key.txt
+PUBLIC-KEYS.txt
+# Local tools and scratch output.
+.dotnet/
+test-out/
+*.log

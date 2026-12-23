@@ -1,0 +1,26 @@
+{
+  "id": "example-certs",
+  "name": "Example certificates",
+  "version": "1.0.0",
+  "author": "TABTAK Plugin SDK example",
+  "description": "Shows how a plugin brings a TAK Server account and a map server certificate. The keys are made for this example and open nothing.",
+  "api": 1,
+  "provides": {
+    "tak_account": {
+      "p12": "certs/account.p12",
+      "ca": "certs/tak-ca.cer",
+      "password": "example-only",
+      "host": "tak.example.com",
+      "stream_port": 8089,
+      "mission_port": 8443,
+      "enroll_port": 8446,
+      "role": "west"
+    },
+    "client_cert": {
+      "p12": "certs/maps.p12",
+      "password": "example-only",
+      "hosts": ["maps.example.com"]
+    },
+    "map_sources": "maps"
+  }
+}
