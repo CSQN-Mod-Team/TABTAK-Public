@@ -18,6 +18,7 @@ What changed in each TABTAK version, newest first. Downloads are on the
   warns you when a listed version isn't.
 - Moving the map while zoomed far in is smooth again. The borders and coastlines of the built-in world map, and long
   dashed lines such as trails and routes, were drawn far beyond the screen each time.
+- Chat: Send or Enter with nothing typed does nothing. The "Chat not sent" message box no longer appears for it.
 
 ## 0.9.47 (2026-12-23)
 

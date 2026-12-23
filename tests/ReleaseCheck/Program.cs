@@ -2200,6 +2200,19 @@ static partial class Program
         Tap(QuickButtons().First(b => b.Text == "Standing by").Rect); Pump(400); Repaint();
         Check("chat scroll", "a quick message works while scrolled up, and the view goes to the newest", () => (LastSent("b-t-f") ?? "").Contains(">Standing by</remarks>") && side.AtBottom);
 
+        // Send and Enter with nothing typed: no message box, nothing sent, and the page stays as it was.
+        foreach (string blank in new[] { "", "   " })
+        {
+            lock (Sent) Sent.Clear();
+            Notes.Clear(); Box().Value = blank;
+            Tap(PanelButton("Send").Rect); Pump(200);
+            side.Focused = Box(); Type("\r"); Pump(200);
+            string what = blank == "" ? "an empty box" : "only spaces typed";
+            Check("chat send", "Send and Enter with " + what + " show no message box", () => Notes.Count == 0);
+            Check("chat send", "Send and Enter with " + what + " send nothing", () => { lock (Sent) return !Sent.Any(x => x.Contains("type=\"b-t-f\"")) && Page == "conv:T-LONG"; });
+        }
+        side.Focused = null; Box().Value = "";
+
         Send(TeamPort, GeoChatFrom("T-LONG", "Charlie 3", "s32", "Message number 32"));
         WaitFor(() => Store.Chat.Messages("T-LONG").Count == 33); Pump(700); Repaint();
         Check("chat scroll", "at the bottom, a new message scrolls into view", () => side.AtBottom && Visible(Msg(32)));
