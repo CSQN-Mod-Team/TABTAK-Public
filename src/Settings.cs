@@ -323,9 +323,9 @@ namespace ArmaTakMap
             s.UpdateCheck = B("UpdateCheck", s.UpdateCheck);
             s.MapSync = B("MapSync", s.MapSync);
             if (d.TryGetValue("MapSyncHours", out var msh) && int.TryParse(msh, out var mshv)) s.MapSyncHours = Math.Max(1, Math.Min(168, mshv));
-            s.UpdateUrl = Str("UpdateUrl", s.UpdateUrl).Trim();
+            s.UpdateUrl = ArmaTakMap.UpdateCheck.Moved(Str("UpdateUrl", s.UpdateUrl).Trim());
             if (!ArmaTakMap.UpdateCheck.SafeSource(s.UpdateUrl)) s.UpdateUrl = ArmaTakMap.UpdateCheck.DefaultUrl;
-            if (!BugReport.ValidRepo(s.BugReportRepo)) s.BugReportRepo = BugReport.DefaultRepo;
+            if (!BugReport.ValidRepo(s.BugReportRepo) || s.BugReportRepo.Equals(BugReport.OldRepo, StringComparison.OrdinalIgnoreCase)) s.BugReportRepo = BugReport.DefaultRepo;
             // v0.6 added chat and markers: put them on a top bar saved by an older version once.
             if (I("SettingsVersion", 0) < 6)
                 foreach (var id in new[] { "marker" })

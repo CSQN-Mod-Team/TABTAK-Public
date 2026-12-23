@@ -7,7 +7,7 @@ MIT-licensed: writing a plugin is the way to add to TABTAK without changing it.
 ## Found a bug or want a feature?
 
 - In TABTAK: **Report a bug** in the menu fills in the details for you.
-- Or open an [issue](https://github.com/Roborob1234/TABTAK-Public/issues). Say what you did, what you expected,
+- Or open an [issue](https://github.com/CSQN-Mod-Team/TABTAK-Public/issues). Say what you did, what you expected,
   what happened, and your TABTAK version (it is in the window title).
 - Security problems: see [SECURITY.md](SECURITY.md). Please do not put them in a public issue.
 

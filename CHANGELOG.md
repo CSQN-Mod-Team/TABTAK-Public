@@ -1,7 +1,7 @@
 # Changelog
 
 What changed in each TABTAK version, newest first. Downloads are on the
-[Releases page](https://github.com/Roborob1234/TABTAK-Public/releases). Add a section here with every version bump.
+[Releases page](https://github.com/CSQN-Mod-Team/TABTAK-Public/releases). Add a section here with every version bump.
 
 ## 0.9.51 (not released yet)
 
@@ -24,6 +24,8 @@ What changed in each TABTAK version, newest first. Downloads are on the
 - A private message sent through a TAK Server goes to that person only. The server used to pass it to everyone. One that
   comes in opens a conversation with its sender, so your answer goes back to them.
 - Other TABTAK users on the TAK Server are listed in Contacts and can be messaged.
+- TABTAK's home on GitHub moved to CSQN-Mod-Team/TABTAK-Public. The update check, the download page and bug reports use
+  the new address, also where settings.ini still has the old one. Releases at the old address are still accepted.
 
 ## 0.9.50 (2026-12-23)
 

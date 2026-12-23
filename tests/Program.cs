@@ -626,11 +626,11 @@ static class T
         AppLog.Clear(); for (int i = 0; i < 400; i++) AppLog.Add("event " + i); AppLog.Add("event 399");
         Check(AppLog.Lines().Length == 300 && AppLog.Lines()[299].EndsWith("event 399") && AppLog.Lines()[0].EndsWith("event 100") && AppLog.Lines(5).Length == 5, "bug report: log keeps the last 300 lines, repeats dropped");
         var bset = Path.Combine(Path.GetTempPath(), "tabtak-bugset-" + Guid.NewGuid().ToString("N") + ".ini");
-        var bst = Settings.LoadFrom(bset); Check(bst.BugReportRepo == "Roborob1234/TABTAK-Public", "bug report: default repo");
+        var bst = Settings.LoadFrom(bset); Check(bst.BugReportRepo == "CSQN-Mod-Team/TABTAK-Public", "bug report: default repo");
         bst.BugReportRepo = "someone/tabtak-bugs"; bst.Save(); Check(Settings.LoadFrom(bset).BugReportRepo == "someone/tabtak-bugs", "bug report: BugReportRepo= saved and read");
         Check(Settings.LoadFrom(bset).AutoPublish, "auto-publish: on by default (markers go into the TAK mission as before)");
         bst.AutoPublish = false; bst.Save(); Check(!Settings.LoadFrom(bset).AutoPublish && File.ReadAllText(bset).Contains("AutoPublish=false"), "auto-publish: AutoPublish=false saved and read");
-        File.WriteAllText(bset, "BugReportRepo=https://evil/x\n"); Check(Settings.LoadFrom(bset).BugReportRepo == "Roborob1234/TABTAK-Public", "bug report: bad BugReportRepo= ignored");
+        File.WriteAllText(bset, "BugReportRepo=https://evil/x\n"); Check(Settings.LoadFrom(bset).BugReportRepo == "CSQN-Mod-Team/TABTAK-Public", "bug report: bad BugReportRepo= ignored");
         File.Delete(bset);
 
         // --- v0.9.46: range and bearing objects, line weight, telestration, marker outlines, digital pointer ---
@@ -851,6 +851,14 @@ static class T
         Check(UpdateCheck.Parse("{\"version\":\"latest\"}") == null && UpdateCheck.Parse("") == null && UpdateCheck.Parse("<html>") == null, "update: no version, no answer");
         Check(UpdateCheck.Compare("0.9.10", "0.9.9") > 0 && UpdateCheck.Compare("0.9.36", "0.9.36") == 0 && UpdateCheck.Compare("0.9.36", "1.0") < 0 && UpdateCheck.Compare("1.0", "1.0.0") == 0, "update: versions compared as numbers");
         Check(UpdateCheck.IsNewer(ui, "0.9.37") && !UpdateCheck.IsNewer(ui, "0.9.40") && !UpdateCheck.IsNewer(null, "0.9.37"), "update: newer only when higher");
+        const string oldLatest = "https://raw.githubusercontent.com/Roborob1234/TABTAK-Public/main/latest.json";
+        Check(UpdateCheck.DefaultUrl == "https://raw.githubusercontent.com/CSQN-Mod-Team/TABTAK-Public/main/latest.json" && UpdateCheck.DefaultPage == "https://github.com/CSQN-Mod-Team/TABTAK-Public/releases", "update: reads the repository at its new address");
+        string movedIni = Path.GetTempFileName();
+        File.WriteAllText(movedIni, "UpdateUrl=" + oldLatest + "\nBugReportRepo=Roborob1234/TABTAK-Public\n"); var mv = Settings.LoadFrom(movedIni);
+        Check(mv.UpdateUrl == UpdateCheck.DefaultUrl && mv.BugReportRepo == BugReport.DefaultRepo, "update: the old addresses saved in settings.ini become the new ones");
+        File.WriteAllText(movedIni, "UpdateUrl=https://example.org/latest.json\nBugReportRepo=someone/fork\n"); mv = Settings.LoadFrom(movedIni);
+        Check(mv.UpdateUrl == "https://example.org/latest.json" && mv.BugReportRepo == "someone/fork", "update: an address you set yourself stays");
+        File.Delete(movedIni);
         Check(UpdateCheck.SafeSource(UpdateCheck.DefaultUrl) && UpdateCheck.SafeSource("http://127.0.0.1:5/latest.json") && !UpdateCheck.SafeSource("http://example.com/latest.json") && !UpdateCheck.SafeSource("file:///c:/x.json"), "update: check address https or this PC only");
         var repoLatest = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "latest.json");
         var rl = File.Exists(repoLatest) ? UpdateCheck.Parse(File.ReadAllText(repoLatest)) : null;

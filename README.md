@@ -7,7 +7,7 @@ A small Windows Cursor-on-Target (CoT) map client for Arma 3. It listens for the
 - Runs at normal user level, so Field Tablet can host it.
 - `TABTAK-<version>-Guide.pdf` explains every button, with screenshots.
 - The user manual (`docs/TABTAK-User-Manual.pdf`) explains how to do each job. It is built into TABTAK.exe: open it, and the button guide, from Settings > Help.
-- Download the latest release from the [Releases page](https://github.com/Roborob1234/TABTAK-Public/releases).
+- Download the latest release from the [Releases page](https://github.com/CSQN-Mod-Team/TABTAK-Public/releases).
 
 ## Features
 
@@ -32,7 +32,7 @@ A small Windows Cursor-on-Target (CoT) map client for Arma 3. It listens for the
 ## Updates
 
 TABTAK reads `latest.json` from this repository (`UpdateUrl=`, default
-`https://raw.githubusercontent.com/Roborob1234/TABTAK-Public/main/latest.json`) 5 s after it starts and once a day (`UpdateCheck=`, on by default). When a newer version is
+`https://raw.githubusercontent.com/CSQN-Mod-Team/TABTAK-Public/main/latest.json`) 5 s after it starts and once a day (`UpdateCheck=`, on by default). When a newer version is
 out, a banner says so and opens Settings > **Check for updates…**, which shows the new version and its notes.
 Nothing is downloaded until you press **Update now** (since 0.9.45). Then TABTAK:
 

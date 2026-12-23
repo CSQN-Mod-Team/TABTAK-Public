@@ -13,6 +13,8 @@ import base64, hashlib, json, os, re, sys, urllib.request, zipfile
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LATEST = os.path.join(HERE, "latest.json")
+# The repository moved to CSQN-Mod-Team, and GitHub forwards this address. Keep it: TABTAK 0.9.50 and older refuse a
+# release whose "download" names any other. 0.9.51 and newer take both.
 ROOT = "https://github.com/Roborob1234/TABTAK-Public/releases/download/"
 # The files src/Updater.cs installs (Target). Anything else in the zip would only reach people who install by hand.
 OURS = re.compile(r"^(TABTAK\.exe(\.config)?|README\.md|THIRD-PARTY-NOTICES\.md|TABTAK-[0-9.]+-Guide\.pdf|[A-Za-z0-9_][\w.\-]*\.dll|video/([A-Za-z0-9_][\w.\-]*\w)?)$", re.A)

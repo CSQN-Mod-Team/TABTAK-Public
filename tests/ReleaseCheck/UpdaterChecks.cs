@@ -94,6 +94,15 @@ static partial class Program
             && !UpdateCheck.SafeDownload("https://github.com/someone/TABTAK-Public/releases/download/v9.9.9/a.zip", "9.9.9", null)
             && !UpdateCheck.SafeDownload(gh + "v9.9.9/TABTAK.exe", "9.9.9", null)
             && !UpdateCheck.SafeDownload("http://127.0.0.1:1/a.zip", "9.9.9", UpdateCheck.DefaultUrl) && UpdateCheck.SafeDownload("http://127.0.0.1:1/a.zip", "9.9.9", "http://127.0.0.1:1/latest.json"));
+        const string gh2 = "https://github.com/CSQN-Mod-Team/TABTAK-Public/releases/download/";
+        Check(Up, "a release at the repository's new address may be downloaded too, under the same rules", () =>
+            UpdateCheck.SafeDownload(gh2 + "v9.9.9/TABTAK-9.9.9-public.zip", "9.9.9", UpdateCheck.DefaultUrl)
+            && !UpdateCheck.SafeDownload(gh2 + "v9.9.8/TABTAK-9.9.8-public.zip", "9.9.9", null)
+            && !UpdateCheck.SafeDownload(gh2 + "v9.9.9/../../../../../evil/x/releases/download/v9.9.9/a.zip", "9.9.9", null)
+            && !UpdateCheck.SafeDownload(gh2.Replace("https:", "http:") + "v9.9.9/a.zip", "9.9.9", null)
+            && !UpdateCheck.SafeDownload("https://github.com/CSQN-Mod-Team/Other/releases/download/v9.9.9/a.zip", "9.9.9", null)
+            && !UpdateCheck.SafeDownload("https://github.com/CSQN-Mod-Team-x/TABTAK-Public/releases/download/v9.9.9/a.zip", "9.9.9", null)
+            && !UpdateCheck.SafeDownload(gh2 + "v9.9.9/TABTAK.exe", "9.9.9", null));
         string h64 = new string('a', 64);
         string[] shipped = UpdateSign.Trusted;
         Check(Up, "this TABTAK carries a release key and a spare, both 3072 bits and different", () => shipped.Length == 2 && shipped.Distinct().Count() == 2 && shipped.All(k => Convert.FromBase64String(k).Length == 384));
@@ -116,6 +125,7 @@ static partial class Program
         Check(Up, "Update now needs an address, a size and a SHA-256; without them the page is still offered", () =>
             UpdateCheck.Parse(J(gh + "v9.9.9/a.zip", "100", h64)).CanInstall && !UpdateCheck.Parse(J(gh + "v9.9.9/a.zip", "100", "")).CanInstall
             && !UpdateCheck.Parse(J(gh + "v9.9.9/a.zip", "0", h64)).CanInstall && !UpdateCheck.Parse(J(gh + "v9.9.9/a.zip", "900000000", h64)).CanInstall
+            && UpdateCheck.Parse(J(gh2 + "v9.9.9/a.zip", "100", h64)).CanInstall && !UpdateCheck.Parse(J0(gh2 + "v9.9.9/a.zip", "100", h64)).CanInstall
             && !UpdateCheck.Parse(J("https://example.org/a.zip", "100", h64)).CanInstall && UpdateCheck.Parse(J("https://example.org/a.zip", "100", h64)).Url.Length > 0);
         // ---- what it will write ----
         Check(Up, "TABTAK's own files are installed, under the name this copy has", () => Updater.Target("TABTAK.exe", "Map.exe") == "Map.exe" && Updater.Target("TABTAK.exe.config", "Map.exe") == "Map.exe.config"

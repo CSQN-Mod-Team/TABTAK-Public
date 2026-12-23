@@ -2399,8 +2399,8 @@ static partial class Program
             Check("bug report", "nothing secret in the log (the TAK password typed in Settings)", () => !logTxt.Contains("hunter2"));
             Check("bug report", $"the zip has a picture of the whole map without the panel ({picSize.Width}×{picSize.Height})", () => picSize.Width == Map.Width && picSize.Height == Map.Height);
             string ub = url == null ? "" : Uri.UnescapeDataString(url);
-            Check("bug report", "the GitHub link opens a new issue on Roborob1234/TABTAK-Public titled \"[Bug] ...\" with the report, short enough for a browser, no settings",
-                () => url != null && url.StartsWith("https://github.com/Roborob1234/TABTAK-Public/issues/new?") && ub.Contains("title=[Bug] Hostile icon stays after delete")
+            Check("bug report", "the GitHub link opens a new issue on CSQN-Mod-Team/TABTAK-Public titled \"[Bug] ...\" with the report, short enough for a browser, no settings",
+                () => url != null && url.StartsWith("https://github.com/CSQN-Mod-Team/TABTAK-Public/issues/new?") && ub.Contains("title=[Bug] Hostile icon stays after delete")
                       && ub.Contains("I deleted a hostile marker") && url.Length < 6000 && !ub.Contains("hunter2") && !ub.Contains("### Settings"));
             Check("bug report", "Report saved has Open GitHub again, Show the zip, Copy report text and Start a new report",
                 () => new[] { "Open GitHub again", "Show the zip in Explorer", "Copy report text", "Start a new report" }.All(t => PanelButton(t) != null));

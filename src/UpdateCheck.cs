@@ -32,10 +32,13 @@ namespace ArmaTakMap
 
     public static partial class UpdateCheck
     {
-        public const string DefaultUrl = "https://raw.githubusercontent.com/Roborob1234/TABTAK-Public/main/latest.json";
-        const string ReleaseRoot = "/Roborob1234/TABTAK-Public/releases/download/";
+        /// <summary>v0.9.51: the repository moved from Roborob1234 to CSQN-Mod-Team. Releases may name either address.</summary>
+        public const string Repo = "CSQN-Mod-Team/TABTAK-Public", OldRepo = "Roborob1234/TABTAK-Public";
+        public const string DefaultUrl = "https://raw.githubusercontent.com/" + Repo + "/main/latest.json";
+        const string OldDefaultUrl = "https://raw.githubusercontent.com/" + OldRepo + "/main/latest.json";
+        static readonly string[] ReleaseRoots = { "/" + Repo + "/releases/download/", "/" + OldRepo + "/releases/download/" };
         public const long MaxBytes = 200L * 1024 * 1024;
-        public const string DefaultPage = "https://github.com/Roborob1234/TABTAK-Public/releases";
+        public const string DefaultPage = "https://github.com/" + Repo + "/releases";
 
         /// <summary>Reads a latest.json or a GitHub release answer. Null when it has no usable version.
         /// source is where it came from.</summary>
@@ -98,13 +101,16 @@ namespace ArmaTakMap
         public static bool SafeSource(string url) =>
             Uri.TryCreate(url ?? "", UriKind.Absolute, out var u) && (u.Scheme == Uri.UriSchemeHttps || (u.Scheme == Uri.UriSchemeHttp && u.IsLoopback));
 
+        /// <summary>settings.ini keeps the address TABTAK had when it was saved: the old default becomes the new one.</summary>
+        public static string Moved(string url) => string.Equals(url, OldDefaultUrl, StringComparison.OrdinalIgnoreCase) ? DefaultUrl : url;
+
         /// <summary>A zip of this project's GitHub release for that version. A test address on this PC is allowed only
         /// when the version file came from this PC too.</summary>
         public static bool SafeDownload(string url, string version, string source)
         {
             if (!Uri.TryCreate(url ?? "", UriKind.Absolute, out var u) || !u.AbsolutePath.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)) return false;
             if (u.Scheme == Uri.UriSchemeHttps && u.IsDefaultPort && u.UserInfo.Length == 0 && u.Host.Equals("github.com", StringComparison.OrdinalIgnoreCase))
-                return u.AbsolutePath.StartsWith(ReleaseRoot + "v" + version + "/", StringComparison.OrdinalIgnoreCase);
+                return Array.Exists(ReleaseRoots, r => u.AbsolutePath.StartsWith(r + "v" + version + "/", StringComparison.OrdinalIgnoreCase));
             return u.Scheme == Uri.UriSchemeHttp && u.IsLoopback && Uri.TryCreate(source ?? "", UriKind.Absolute, out var s) && s.Scheme == Uri.UriSchemeHttp && s.IsLoopback;
         }
     }

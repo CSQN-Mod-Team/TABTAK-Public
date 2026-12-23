@@ -20,7 +20,7 @@ namespace ArmaTakMap
     public class BugReport
     {
         public const string Marker = "<!-- tabtak-bug-report v1 -->";
-        public const string DefaultRepo = "Roborob1234/TABTAK-Public";
+        public const string DefaultRepo = "CSQN-Mod-Team/TABTAK-Public", OldRepo = "Roborob1234/TABTAK-Public";
         /// <summary>GitHub refuses very long links; the body in the link is cut to this and the zip has it all.</summary>
         public const int MaxUrlBody = 5500;
 
