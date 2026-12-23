@@ -25,7 +25,7 @@ namespace ArmaTakMap
         /// <summary>Fetches the map list in the background; the terrains page is rebuilt when it arrives.</summary>
         void LoadCatalog()
         {
-            if (_catalogLoading || string.IsNullOrWhiteSpace(_settings.TerrainCatalog)) return;
+            if (_catalogLoading || !HasMapList) return;
             _catalogLoading = true; _catalogErr = null;
             string url = _settings.TerrainCatalog;
             new System.Threading.Thread(() =>
@@ -40,7 +40,7 @@ namespace ArmaTakMap
                         _catalogLoading = false;
                         if (cat != null) _catalog = cat;
                         _catalogErr = err;
-                        if (err != null) AppLog.Add("Map list " + url + ": " + err);
+                        if (err != null) AppLog.Add("Map list: " + err);
                         if (_page == "mapsterrains") ShowPageNow("mapsterrains");
                     }));
                 }
@@ -66,6 +66,7 @@ namespace ArmaTakMap
             var all = AllMaps();
             string world = CurrentWorld;
             Side.Text("Every Arma terrain with maps on the map server or on this PC. Pick one to see its maps. A map picked here stays up until ArmaTAK reports another terrain.", Color.Gray, 12);
+            if (!HasMapList && all.Count == 0) Side.Text("No maps yet. " + MapsFromPlugins, Color.Gray, 12);
             if (_catalogLoading) Side.Text("Loading the map list…", Color.Gray, 12);
             else if (_catalogErr != null)
             {
@@ -91,7 +92,7 @@ namespace ArmaTakMap
 
         void FetchTerrain(string world)
         {
-            if (string.IsNullOrWhiteSpace(_settings.TerrainCatalog) || !_fetchingWorlds.Add(world)) return;
+            if (!HasMapList || !_fetchingWorlds.Add(world)) return;
             _worldNotes.Remove(world);
             string url = _settings.TerrainCatalog, dir = Path.Combine(Settings.UserDir, "mapsources");
             new System.Threading.Thread(() =>
@@ -134,7 +135,7 @@ namespace ArmaTakMap
             else if (maps.Count == 0)
             {
                 Side.Text(_worldNotes.TryGetValue(world, out var note) ? note : "No maps for " + pretty + " on this PC.", Color.Gray, 12);
-                Side.Button("Try again", () => { FetchTerrain(world); ShowPageNow("mapsterrain:" + world); });
+                if (HasMapList) Side.Button("Try again", () => { FetchTerrain(world); ShowPageNow("mapsterrain:" + world); });
             }
             if (maps.Any(IsCurrent)) Side.Button("Zoom to imagery", () => { _map.ZoomToImagery(); _dirty = true; });
             Side.Button("< Other terrains", () => ShowPage("mapsterrains"));

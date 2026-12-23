@@ -1961,22 +1961,34 @@ static partial class Program
         Tap(PanelButton("● Keep every map from the map server").Rect); Pump(200);
         Check("map sync", "the toggle turns it off and saves MapSync=false", () => !Live.MapSync && !Settings.LoadFrom(Cfg.Path).MapSync);
 
-        // The snapshot built into the EXE at release (tools/sync-maps.py -> catalogmaps/).
-        var snap = BuiltInMaps.Snapshot;
-        string snapList = Path.Combine(Repo, "catalogmaps", "sources.txt");
-        int inTree = File.Exists(snapList) ? File.ReadAllLines(snapList).Count(l => l.Contains("\t")) : 0;
-        Check("map sync", $"the EXE carries the map server snapshot from catalogmaps/ ({snap.Count} map sources)", () => snap.Count == inTree);
-        if (snap.Count > 0)
+        // v0.9.49: no map list and no maps of its own; what the old built-in list left goes, your own maps stay.
+        Check("map sync", "TABTAK has no map list built in, and its settings file names none", () => new Settings().TerrainCatalog == "" && Settings.LoadFrom(Path.Combine(Out, "no-such-settings.ini")).TerrainCatalog == ""
+            && !typeof(Settings).Assembly.GetManifestResourceNames().Any(n => n.StartsWith("ArmaTakMap.catalogmaps.", StringComparison.Ordinal)));
+        Check("map sync", "map lists you set yourself are kept when settings are read", () => Settings.WithoutOldBuiltInList("https://maps.example.org/terrains.json | https://b.example/t.json") == "https://maps.example.org/terrains.json|https://b.example/t.json");
+        Check("map sync", "a terrain goes by the map server's name for it, taken from its maps", () =>
         {
-            string sdir = Path.Combine(Out, "snapshot-test");
-            if (Directory.Exists(sdir)) Directory.Delete(sdir, true);
-            int n = BuiltInMaps.InstallSnapshot(sdir);
-            Check("map sync", "on first start the snapshot lists every terrain's maps before the map server is reached", () => n == snap.Count && snap.All(kv => File.Exists(Path.Combine(sdir, kv.Key))));
-            Check("map sync", "terrains go by the map server's names, not Arma's world names", () => BuiltInMaps.SnapshotNames().Count > 0
-                && BuiltInMaps.SnapshotNames().All(kv => Terrain.Pretty(kv.Key) == kv.Value) && snap.All(kv => BuiltInMaps.SnapshotNames().ContainsKey(Terrain.WorldOf(kv.Key))));
-            Check("map sync", "and only once per version", () => BuiltInMaps.InstallSnapshot(sdir) == 0);
-        }
-        else Results.Add("SKIP  " + "map sync".PadRight(14) + "no map server snapshot in this tree (the gate runs tools/sync-maps.py; the map server could not be reached)");
+            File.WriteAllText(Path.Combine(dir, "gate70land_Topo.xml"), Xml("Gate Heights 70 km Topo", host + "g/{$z}/{$x}/{$y}.png"));
+            Call(Form, "AllMaps"); File.Delete(Path.Combine(dir, "gate70land_Topo.xml"));
+            return Terrain.Pretty("gate70land") == "Gate Heights 70 km" && Terrain.Pretty("some_other") == "Some Other";
+        });
+        MapSync.Record(dir, new[] { new KeyValuePair<string, string>("lythium_Sat.xml", "https://old.example/terrains.json") });
+        Live.TerrainCatalog = host + "extra/terrains.json";
+        string upWas = Live.Imagery, pinWas = Live.MapPin, pinTerrainWas = Live.MapPinTerrain;
+        Live.Imagery = Path.Combine(dir, "lythium_Sat.xml");
+        Call(Form, "DropUnusedMaps");
+        Check("map sync", "at start, maps from a map list no longer in use are removed; the others and your own stay", () => Read("lythium_Sat.xml") == null
+            && Read("dcs_test_Sat.xml") != null && Read("my_own_Topo.xml") != null && Live.Imagery == "" && !MapSync.Manifest.Load(dir).Files.ContainsKey("lythium_Sat.xml"));
+        Live.TerrainCatalog = ""; Form.StartupNote = null;
+        Call(Form, "DropUnusedMaps");
+        Check("map sync", "with no map list left it says where maps come from now", () => Read("dcs_test_Sat.xml") == null && Read("my_own_Topo.xml") != null && (Form.StartupNote ?? "").StartsWith("Maps now come with a plugin"));
+        Form.StartupNote = null;
+        ShowPageNow("basemap");
+        Check("map sync", "without a map list the Maps page offers no map server buttons and says a plugin can bring one", () => !Map.Side.Items.OfType<ButtonItem>().Any(b => b.Text.Contains("map server"))
+            && Map.Side.Items.OfType<TextItem>().Any(t => t.Text == "No map server. A plugin can bring one."));
+        CheckPageRender("maps-no-server"); Shot("maps-no-server");
+        int quiet = hits; Call(Form, "SyncMaps", false); ShowPageNow("mapsterrains"); Pump(300);
+        Check("map sync", "and nothing is asked for on the network", () => hits == quiet && !(bool)Field(Form, "_syncing"));
+        Live.Imagery = upWas; Live.MapPin = pinWas; Live.MapPinTerrain = pinTerrainWas;
 
         foreach (var f in new[] { "lythium_Topo.xml", "lythium_Sat.xml", "kujari_Topo.xml", "dcs_test_Sat.xml", "my_own_Topo.xml", MapSync.Manifest.FileName })
             File.Delete(Path.Combine(dir, f));
@@ -3074,7 +3086,9 @@ static partial class Program
     static void LiveMapCheck(string[] at)
     {
         string world = at[0], name = Terrain.Pretty(world); double lat = double.Parse(at[1], System.Globalization.CultureInfo.InvariantCulture), lon = double.Parse(at[2], System.Globalization.CultureInfo.InvariantCulture);
-        BuiltInMaps.InstallSnapshot();
+        // The map list to use comes from TABTAK_GATE_MAPLIST: TABTAK has none of its own.
+        Live.TerrainCatalog = Environment.GetEnvironmentVariable("TABTAK_GATE_MAPLIST") ?? "";
+        MapSync.Run(Terrain.CatalogUrls(Live.TerrainCatalog), Path.Combine(Settings.UserDir, "mapsources"));
         Send(SelfPort, Ev("SELF-1", "a-f-G-U-C", lat, lon, "Me").Replace("<detail>", "<detail><__armatak world=\"" + world + "\"/>"));
         foreach (var layer in new[] { "Sat", "Topo" })
         {
@@ -3120,7 +3134,9 @@ static partial class Program
         // TABTAK_GATE_ONLY=packs runs just the checks of a plugin that provides things (TABTAK_GATE_PLUGIN names its folder).
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "packs") { PackChecks(); SdkExampleChecks(); return; }
         // TABTAK_GATE_MAP=<world>,<lat>,<lon> runs just this: that terrain's maps come up from the real map server.
-        if (!string.IsNullOrEmpty(GateMap)) { LiveMapCheck(GateMap.Split(',')); return; }
+        if (!string.IsNullOrEmpty(GateMap)) { Directory.CreateDirectory(Path.Combine(Out, "guide")); LiveMapCheck(GateMap.Split(',')); return; }
+        // TABTAK_GATE_ONLY=mapsync runs just the map server checks.
+        if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "mapsync") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); Live.Save(); MapSyncChecks(); return; }
         // TABTAK_GATE_ONLY=video runs just the video checks.
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "video") { Directory.CreateDirectory(Path.Combine(Out, "guide")); VideoChecks(); VideoWindowChecks(); return; }
 

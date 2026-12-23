@@ -38,16 +38,23 @@ namespace ArmaTakMap
 
         public static bool IsFor(Tileset t, string world) => !string.IsNullOrEmpty(world) && t.World == world;
 
-        static Dictionary<string, string> _named;
+        static readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> _named =
+            new System.Collections.Concurrent.ConcurrentDictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>Notes a terrain's name from a map made for it: "&lt;terrain&gt; Satellite" or "&lt;terrain&gt; Topo".</summary>
+        static void Learn(string world, string map)
+        {
+            foreach (var end in new[] { " Satellite", " Topo" })
+                if (world.Length > 0 && map != null && map.Length > end.Length && map.EndsWith(end, StringComparison.Ordinal)) _named[world] = map.Substring(0, map.Length - end.Length);
+        }
 
         /// <summary>
-        /// A readable terrain name. The map server's own when its map sources are built in ("sw70land" -> "Golan
+        /// A readable terrain name. The map server's own when one of its maps is on this PC ("sw70land" -> "Golan
         /// Heights 70 km"), else made from the world name ("chernarus_summer" -> "Chernarus Summer").
         /// </summary>
         public static string Pretty(string world)
         {
             if (string.IsNullOrEmpty(world)) return "";
-            if (_named == null) _named = BuiltInMaps.SnapshotNames();
             if (_named.TryGetValue(world, out string name)) return name;
             return string.Join(" ", world.Split('_').Where(p => p.Length > 0).Select(p => char.ToUpperInvariant(p[0]) + p.Substring(1)));
         }
@@ -62,7 +69,7 @@ namespace ArmaTakMap
                 {
                     if (!seen.Add(System.IO.Path.GetFileName(f))) continue;
                     string name;
-                    if (f.EndsWith(".xml", StringComparison.OrdinalIgnoreCase)) { try { name = CustomMapSource.Load(f).Name; } catch { continue; } }
+                    if (f.EndsWith(".xml", StringComparison.OrdinalIgnoreCase)) { try { name = CustomMapSource.Load(f).Name; } catch { continue; } Learn(WorldOf(f), name); }
                     else name = System.IO.Path.GetFileNameWithoutExtension(f);
                     list.Add(new Tileset { Path = f, Name = name, World = WorldOf(f) });
                 }

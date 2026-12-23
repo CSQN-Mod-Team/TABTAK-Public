@@ -33,12 +33,11 @@ namespace ArmaTakMap
             public int Sources => Added + Updated + Same;
         }
 
-        /// <summary>The sync's record of the files it wrote: name -> map list URL, and the snapshot version installed.</summary>
+        /// <summary>The sync's record of the files it wrote: name -> map list URL.</summary>
         public class Manifest
         {
             public const string FileName = ".mapsync";
             public Dictionary<string, string> Files = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            public string Snapshot = "";
 
             public static Manifest Load(string dir)
             {
@@ -49,8 +48,7 @@ namespace ArmaTakMap
                 {
                     var parts = line.Split('\t');
                     if (parts.Length != 2) continue;
-                    if (parts[0] == "#snapshot") m.Snapshot = parts[1];
-                    else if (!parts[0].StartsWith("#", StringComparison.Ordinal)) m.Files[parts[0]] = parts[1];
+                    if (!parts[0].StartsWith("#", StringComparison.Ordinal)) m.Files[parts[0]] = parts[1];
                 }
                 return m;
             }
@@ -58,7 +56,6 @@ namespace ArmaTakMap
             public void Save(string dir)
             {
                 var sb = new StringBuilder("# Map sources written by TABTAK's map server sync (file<TAB>map list). Others in this folder are yours.\n");
-                if (Snapshot.Length > 0) sb.Append("#snapshot\t").Append(Snapshot).Append('\n');
                 foreach (var kv in Files.OrderBy(k => k.Key, StringComparer.OrdinalIgnoreCase)) sb.Append(kv.Key).Append('\t').Append(kv.Value).Append('\n');
                 string p = Path.Combine(dir, FileName), tmp = p + ".part";
                 File.WriteAllText(tmp, sb.ToString(), new UTF8Encoding(false));
@@ -76,7 +73,7 @@ namespace ArmaTakMap
             var res = new Result();
             var fetched = new List<string>();
             var urls = catalogUrls.ToList();
-            if (urls.Count == 0) throw new InvalidOperationException("no map list is set (TerrainCatalog=)");
+            if (urls.Count == 0) throw new InvalidOperationException("no map list is set");
             res.Catalog = Terrain.FetchCatalogs(urls, res.Errors, fetched);
             res.Terrains = res.Catalog.Terrains.Count;
             Directory.CreateDirectory(dir);
@@ -106,7 +103,7 @@ namespace ArmaTakMap
                     }
                 }
             done:
-            var next = new Manifest { Snapshot = man.Snapshot };
+            var next = new Manifest();
             foreach (var kv in keep) next.Files[kv.Key] = kv.Value;
             foreach (var kv in man.Files)
             {
@@ -138,6 +135,16 @@ namespace ArmaTakMap
             }
             catch { }
             return removed;
+        }
+
+        /// <summary>
+        /// v0.9.49: removes the files that came from map lists not in use: the one built in up to v0.9.48, or one taken
+        /// out of the settings or a plugin while TABTAK was closed. Your own files are not in the record, so they stay.
+        /// </summary>
+        public static int ForgetUnused(string dir, ICollection<string> inUse)
+        {
+            try { return Forget(dir, Manifest.Load(dir).Files.Values.Distinct(StringComparer.OrdinalIgnoreCase).Except(inUse, StringComparer.OrdinalIgnoreCase).ToList()); }
+            catch { return 0; }
         }
 
         /// <summary>Notes files fetched for one terrain (Look for maps…) as the sync's, so later syncs keep them current.</summary>

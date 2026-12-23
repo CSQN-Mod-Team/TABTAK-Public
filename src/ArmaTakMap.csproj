@@ -38,9 +38,6 @@
     <EmbeddedResource Include="Resources/armaicons.bin" LogicalName="ArmaTakMap.armaicons.bin" />
     <!-- v0.9.22: NOAA World Magnetic Model coefficients 1985-2025, the same files DCS World uses (Data\MagVar\COF). -->
     <EmbeddedResource Include="Resources/wmm/WMM*.COF" LogicalName="ArmaTakMap.wmm.%(Filename)%(Extension)" />
-    <!-- v0.9.38: snapshot of the public map server's map sources at build time (tools/sync-maps.py, git-ignored). -->
-    <EmbeddedResource Include="../catalogmaps/*.xml" LogicalName="ArmaTakMap.catalogmaps.%(Filename)%(Extension)" />
-    <EmbeddedResource Include="../catalogmaps/sources.txt" Condition="Exists('../catalogmaps/sources.txt')" LogicalName="ArmaTakMap.catalogmaps.sources.txt" />
   </ItemGroup>
   <!-- Optional private extras, left out of a public build (see PublicRelease above). -->
   <ItemGroup Condition="'$(PublicRelease)' != 'true'">

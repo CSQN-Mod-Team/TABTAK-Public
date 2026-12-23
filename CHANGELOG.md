@@ -3,6 +3,14 @@
 What changed in each TABTAK version, newest first. Downloads are on the
 [Releases page](https://github.com/Roborob1234/TABTAK-Public/releases). Add a section here with every version bump.
 
+## Next version
+
+- TABTAK no longer comes with map imagery sources or a map server address. Maps come with a plugin (Settings >
+  Plugins), or you add your own. The built-in world map stays.
+- Updating removes the maps that came from the old built-in map server, unless a plugin brings them. Maps you added
+  yourself stay.
+- Maps shows the map server buttons only while a plugin, or your own `TerrainCatalog=`, names one.
+
 ## 0.9.47 (2026-12-23)
 
 - TAK Server: TABTAK connects again after the link drops. With a built-in or plugin account, every retry failed

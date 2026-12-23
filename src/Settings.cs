@@ -65,8 +65,24 @@ namespace ArmaTakMap
         /// <summary>The last terrain ArmaTAK reported (Arma worldName), and whether the Maps page shows only its maps.</summary>
         public string Terrain = "";
         public bool TerrainMaps = true;
-        /// <summary>Where maps for a terrain are found when none is on this PC (terrains.json).</summary>
-        public string TerrainCatalog = "https://tiles.clearedhot.ca/armatak/terrains.json";
+        /// <summary>
+        /// Map lists (terrains.json) set by hand, separated by |. Empty by default (v0.9.49): TABTAK comes with no map
+        /// list of its own, a plugin brings one ("map_lists").
+        /// </summary>
+        public string TerrainCatalog = "";
+
+        /// <summary>
+        /// Up to v0.9.48 a map list was built in and saved in everyone's settings. It is dropped when settings are read,
+        /// so its maps are there only while a plugin brings them. Kept as a SHA-256 of the address.
+        /// </summary>
+        const string OldBuiltInList = "1d7820c48423e482d35c80ee17c00bb4ac70b51e5928944df824ddb87d7b5cc0";
+
+        public static string WithoutOldBuiltInList(string lists)
+        {
+            using (var sha = System.Security.Cryptography.SHA256.Create())
+                return string.Join("|", (lists ?? "").Split('|').Select(u => u.Trim()).Where(u => u.Length > 0
+                    && string.Concat(sha.ComputeHash(Encoding.UTF8.GetBytes(u.ToLowerInvariant())).Select(b => b.ToString("x2"))) != OldBuiltInList));
+        }
         /// <summary>v0.9.38: keep every map on the map list(s) on this PC (MapSync=): checked at start, every
         /// MapSyncHours, and again soon after a failed check (e.g. when the PC comes back online).</summary>
         public bool MapSync = true;
@@ -267,7 +283,7 @@ namespace ArmaTakMap
             s.Toolbar = Str("Toolbar", s.Toolbar);
             s.RangeBearing = B("RangeBearing", s.RangeBearing);
             s.Terrain = Str("Terrain", s.Terrain).Trim().ToLowerInvariant(); s.TerrainMaps = B("TerrainMaps", s.TerrainMaps);
-            s.TerrainCatalog = Str("TerrainCatalog", s.TerrainCatalog).Trim(); s.MyMaps = Str("MyMaps", s.MyMaps);
+            s.TerrainCatalog = WithoutOldBuiltInList(Str("TerrainCatalog", s.TerrainCatalog)); s.MyMaps = Str("MyMaps", s.MyMaps);
             s.MapPin = Str("MapPin", s.MapPin); s.MapPinTerrain = Str("MapPinTerrain", s.MapPinTerrain);
             s.StartOnSatellite = B("StartOnSatellite", s.StartOnSatellite);
             s.VideoPlayer = Str("VideoPlayer", s.VideoPlayer).Trim();
@@ -408,7 +424,7 @@ namespace ArmaTakMap
                     "# Terrain last reported by ArmaTAK (Arma worldName). TerrainMaps=true lists only the maps made for it.",
                     "Terrain=" + Terrain,
                     "TerrainMaps=" + TerrainMaps.ToString().ToLowerInvariant(),
-                    "# Map list(s) of maps per terrain (terrains.json); several may be given, separated by |",
+                    "# Your own map list(s) of maps per terrain (terrains.json), separated by |; empty = only the ones plugins bring",
                     "TerrainCatalog=" + TerrainCatalog,
                     "# Keep every map on the map list(s) on this PC: at start, every MapSyncHours, and soon after a failed check",
                     "MapSync=" + (MapSync ? "true" : "false"),

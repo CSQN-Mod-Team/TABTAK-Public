@@ -4,6 +4,7 @@
 #   - the client certificate (tabtak-client.p12)
 #   - the built-in TAK account (tabtak-tak.p12/.txt/.cer)  a key in a public EXE opens the TAK Server to everyone
 #   - the built-in map sources (mapsources/*.xml) and extra map lists (catalogs.txt)
+#   - a map list address or a copy of a map server's map sources: maps come only with a plugin
 #   - the built-in DTED (salkhad-n32.dt2.gz)
 # Ship the public EXE only when this ends with "PUBLIC BUILD OK".
 #   tools/public-build.sh <out-dir> [ffmpeg-dir]
@@ -14,12 +15,16 @@ dotnet build "$HERE/src" -c Release -p:PublicRelease=true -o "$OUT/obj-bin" -nol
 EXE="$OUT/obj-bin/TABTAK.exe"
 # Resource names and embedded XML text are UTF-8 in the EXE; the restricted files are also looked for byte for byte.
 python3 -I - "$EXE" "$HERE" <<'PY' || FAILS=1
-import glob, os, sys
+import glob, os, re, sys
 exe = open(sys.argv[1], "rb").read(); here = sys.argv[2]; bad = 0
 for s in ["tabtak-client.p12", "tabtak-tak.p12", "tabtak-tak.txt", "tabtak-tak-ca.cer", "salkhad-n32.dt2.gz",
-          "ArmaTakMap.mapsources.", "ArmaTakMap.catalogs.txt", ":8448/"]:
+          "ArmaTakMap.mapsources.", "ArmaTakMap.catalogs.txt", "ArmaTakMap.catalogmaps.", ":8448/"]:
     hit = s.encode() in exe; bad += hit
     print(("FAIL  public EXE contains '%s'" if hit else "PASS  no '%s'") % s)
+# Text in the code is UTF-16: look for a map list address that way too.
+lists = [m for w in (b"", b"\x00") for m in re.findall(b"".join(re.escape(bytes([c])) + re.escape(w) for c in b"https://")
+         + b"(?:[!-~]" + re.escape(w) + b"){1,200}?" + b"".join(re.escape(bytes([c])) + re.escape(w) for c in b"/terrains.json"), exe)]
+bad += bool(lists); print("FAIL  public EXE names a map list: %r" % lists[:3] if lists else "PASS  no map list address")
 files = [os.path.join(here, "src/Resources", f) for f in
          ("tabtak-client.p12", "tabtak-tak.p12", "tabtak-tak-ca.cer", "salkhad-n32.dt2.gz")] + glob.glob(os.path.join(here, "mapsources/*.xml"))
 for f in [f for f in files if os.path.exists(f)]:

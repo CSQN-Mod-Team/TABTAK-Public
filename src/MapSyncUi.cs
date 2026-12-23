@@ -27,7 +27,7 @@ namespace ArmaTakMap
         {
             if (_syncing) return;
             var urls = Terrain.CatalogUrls(_settings.TerrainCatalog);
-            if (urls.Count == 0) { _syncErr = "no map list is set"; _syncNext = DateTime.UtcNow.AddHours(_settings.MapSyncHours); return; }
+            if (urls.Count == 0) { _syncNext = DateTime.UtcNow.AddHours(_settings.MapSyncHours); return; }
             _syncing = true;
             string dir = Path.Combine(Settings.UserDir, "mapsources");
             new System.Threading.Thread(() =>
@@ -104,9 +104,26 @@ namespace ArmaTakMap
             return last;
         }
 
+        /// <summary>v0.9.49: there is a map server to ask only while a plugin (or TerrainCatalog=) names one.</summary>
+        bool HasMapList => Terrain.CatalogUrls(_settings.TerrainCatalog).Count > 0;
+
+        const string MapsFromPlugins = "Maps come with a plugin (Settings > Plugins), or add your own under Advanced settings.";
+
+        /// <summary>At start, once the plugins are on: maps whose map list is no longer in use go.</summary>
+        void DropUnusedMaps()
+        {
+            int n = MapSync.ForgetUnused(Path.Combine(Settings.UserDir, "mapsources"), Terrain.CatalogUrls(_settings.TerrainCatalog));
+            if (n == 0) return;
+            AppLog.Info("Maps: removed " + n + " map sources whose map list is not in use.");
+            string up = _settings.Imagery;
+            if (up.Length > 0 && !File.Exists(up) && !Directory.Exists(up)) { _settings.Imagery = ""; _settings.MapPin = ""; _settings.MapPinTerrain = ""; _settings.Save(); }
+            if (!HasMapList && string.IsNullOrEmpty(StartupNote)) StartupNote = "Maps now come with a plugin. Turn yours on under Settings > Plugins, or add your own maps under Maps.";
+        }
+
         void BuildMapSyncSection()
         {
             Side.Heading("Map server");
+            if (!HasMapList) { Side.Text("No map server. A plugin can bring one.", Color.Gray, 12); return; }
             Side.Button((_settings.MapSync ? "● " : "○ ") + "Keep every map from the map server", () =>
             {
                 _settings.MapSync = !_settings.MapSync; _settings.Save();

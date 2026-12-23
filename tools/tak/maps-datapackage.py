@@ -6,10 +6,11 @@ imagery sources. Run it after the map server changes, or leave it running (--eve
 host): it rebuilds the package from the map list(s) (terrains.json), and when the contents changed it uploads the
 new package, makes it public, and deletes the older copies of it, so the server always has exactly one.
 
-    tools/tak/maps-datapackage.py --server https://tak.example.org:8443 --cert admin.pem [--ca ca.pem]
-    tools/tak/maps-datapackage.py --out maps.zip               # build only, no TAK Server
+    tools/tak/maps-datapackage.py --catalog https://maps.example.org/terrains.json
+        --server https://tak.example.org:8443 --cert admin.pem [--ca ca.pem]
+    tools/tak/maps-datapackage.py --catalog … --out maps.zip   # build only, no TAK Server
 
-  --catalog URL   map list to use (repeatable; default: TABTAK's TerrainCatalog, plus catalogs.txt beside the repo)
+  --catalog URL   map list to use, required (repeatable)
   --name NAME     package name on the TAK Server (default "TABTAK map sources"); copies are matched by this name
   --cert PEM      client certificate + key (PEM) of a TAK Server user allowed to upload and delete files
   --ca PEM        the TAK Server's CA (PEM), if it is not in the system store
@@ -24,36 +25,70 @@ import argparse, hashlib, io, json, os, re, ssl, sys, time, urllib.error, urllib
 import xml.etree.ElementTree as ET
 from xml.sax.saxutils import quoteattr
 
-HERE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-sys.path.insert(0, os.path.join(HERE, "tools"))
 PKG_UID = "tabtak-map-sources"
 CREATOR = "TABTAK-maps-datapackage"
 EPOCH = (2026, 1, 1, 0, 0, 0)
 
 
-def load_sync():
-    import importlib.util
-    spec = importlib.util.spec_from_file_location("sync_maps", os.path.join(HERE, "tools", "sync-maps.py"))
-    m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
-    return m
+def get(url, ctx):
+    req = urllib.request.Request(url, headers={"User-Agent": "TABTAK-maps-datapackage"})
+    with urllib.request.urlopen(req, timeout=20, context=ctx) as r:
+        data = r.read((1 << 20) + 1)
+        if len(data) > 1 << 20:
+            raise ValueError("over 1 MB")
+        return data.decode("utf-8")
 
 
-def catalogs(args, sm):
-    if args.catalog:
-        return args.catalog
-    urls = [sm.default_catalog()]
-    extra = os.path.join(HERE, "catalogs.txt")
-    if os.path.exists(extra):
-        urls += [l.strip() for l in open(extra, encoding="utf-8") if l.strip() and not l.strip().startswith("#")]
-    return urls
+def world_of(name):
+    n = name[:-4] if name.lower().endswith(".xml") else name
+    u = n.rfind("_")
+    return n[:u].lower() if u > 0 else ""
 
 
-def collect(urls, ctx, sm, problems):
+def sources(catalog_url, ctx):
+    """[(file name, xml url)] for every map source on the map list, by TABTAK's rules (same host, https)."""
+    cat = json.loads(get(catalog_url, ctx))
+    base = urllib.parse.urlsplit(catalog_url)
+    out, seen = [], set()
+    for t in cat.get("terrains", []):
+        world = (t.get("world") or "").lower()
+        if not world:
+            continue
+        for s in t.get("sources", []) or []:
+            x = s.get("xml")
+            if not x:
+                continue
+            u = urllib.parse.urljoin(catalog_url, x)
+            p = urllib.parse.urlsplit(u)
+            loop = base.hostname in ("127.0.0.1", "localhost", "::1")
+            if not (p.scheme == "https" or (p.scheme == "http" and loop)) or p.hostname != base.hostname:
+                continue
+            name = os.path.basename(urllib.parse.unquote(p.path))
+            if not name.lower().endswith(".xml") or name.startswith(".") or re.search(r'[\\/:*?"<>|]', name):
+                continue
+            if world_of(name) != world:
+                name = world + "_" + name
+            if name.lower() in seen:
+                continue
+            seen.add(name.lower())
+            out.append((name, u))
+    return out
+
+
+def is_map_source(text):
+    try:
+        root = ET.fromstring(text)
+    except ET.ParseError:
+        return False
+    return root.tag == "customMapSource" and root.find("url") is not None
+
+
+def collect(urls, ctx, problems):
     """{file name: xml text} for every map source on every map list."""
     got = {}
     for url in urls:
         try:
-            srcs = sm.sources(url, ctx)
+            srcs = sources(url, ctx)
         except Exception as e:  # noqa: BLE001
             problems.append(f"map list {url}: {e}")
             continue
@@ -61,11 +96,11 @@ def collect(urls, ctx, sm, problems):
             if name.lower() in (k.lower() for k in got):
                 continue
             try:
-                xml = sm.get(u, ctx)
+                xml = get(u, ctx)
             except Exception as e:  # noqa: BLE001
                 problems.append(f"{u}: {e}")
                 continue
-            if sm.is_map_source(xml):
+            if is_map_source(xml):
                 got[name] = xml
             else:
                 problems.append(f"{u}: not a map source")
@@ -134,10 +169,10 @@ class Tak:
         return "; ".join(errors)
 
 
-def once(args, ctx_maps, ctx_tak, sm):
+def once(args, ctx_maps, ctx_tak):
     problems = []
-    urls = catalogs(args, sm)
-    maps = collect(urls, ctx_maps, sm, problems)
+    urls = args.catalog
+    maps = collect(urls, ctx_maps, problems)
     for p in problems:
         print("FAIL  " + p)
     if not maps:
@@ -186,7 +221,7 @@ def once(args, ctx_maps, ctx_tak, sm):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--catalog", action="append")
+    ap.add_argument("--catalog", action="append", required=True)
     ap.add_argument("--server")
     ap.add_argument("--cert")
     ap.add_argument("--ca")
@@ -200,7 +235,6 @@ def main():
         u = urllib.parse.urlsplit(a.server)
         if u.scheme != "https" and u.hostname not in ("127.0.0.1", "localhost"):
             ap.error("--server must be https")
-    sm = load_sync()
     ctx_maps = ssl.create_default_context()
     ctx_tak = ssl.create_default_context(cafile=a.ca) if a.ca else ssl.create_default_context()
     if a.cert:
@@ -208,7 +242,7 @@ def main():
     if a.maps_cert:
         ctx_maps.load_cert_chain(a.maps_cert)
     while True:
-        rc = once(a, ctx_maps, ctx_tak, sm)
+        rc = once(a, ctx_maps, ctx_tak)
         if not a.every:
             return rc
         time.sleep(a.every * 3600)

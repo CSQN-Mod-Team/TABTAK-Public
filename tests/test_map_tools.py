@@ -104,29 +104,8 @@ p = os.path.join(os.environ.get("TMPDIR", "/tmp"), "maps-pkg-test.zip")
 r = subprocess.run([sys.executable, "-I", TOOL, "--catalog", base + "/terrains.json", "--out", p], capture_output=True, text=True, timeout=60)
 r2 = subprocess.run([sys.executable, "-I", TOOL, "--catalog", base + "/terrains.json", "--out", p + "2"], capture_output=True, text=True, timeout=60)
 check("--out builds the package without a TAK Server, the same bytes every time", r.returncode == 0 and open(p, "rb").read() == open(p + "2", "rb").read())
-# tools/sync-maps.py: the release snapshot.
-import tempfile
-root = tempfile.mkdtemp()
-SM = os.path.join(HERE, "tools", "sync-maps.py")
-def sm(*a):
-    r = subprocess.run([sys.executable, "-I", SM, "--root", root, "--catalog", base + "/terrains.json", *a], capture_output=True, text=True, timeout=60)
-    return r.returncode, r.stdout
-rc, out = sm("--check")
-check("sync-maps --check on an empty tree: out of step, nothing written", rc == 1 and "OUT OF STEP" in out and not os.path.exists(os.path.join(root, "catalogmaps")))
-rc, out = sm()
-snap = os.path.join(root, "catalogmaps")
-check("sync-maps writes every map source and sources.txt into catalogmaps/", rc == 0 and sorted(f for f in os.listdir(snap)) == ["altis_Sat.xml", "altis_Topo.xml", "malden_Topo.xml", "sources.txt", "tanoa_Topo.xml"]
-      and open(os.path.join(snap, "sources.txt")).read().count("\t") == 4)
-rc, out = sm("--check")
-check("then --check is in step", rc == 0 and "IN STEP" in out)
-state["catalog"]["terrains"] = [t for t in state["catalog"]["terrains"] if t["world"] != "malden"]
-rc, out = sm()
-check("a map the server dropped leaves the snapshot", rc == 0 and not os.path.exists(os.path.join(snap, "malden_Topo.xml")) and "REMOVE malden_Topo.xml" in out)
-open(os.path.join(root, "catalogs.txt"), "w").write(base + "/terrains.json\n")
-rc, out = sm()
-check("extra map lists (catalogs.txt) go into mapsources/, which a public build leaves out", rc == 0 and os.path.exists(os.path.join(root, "mapsources", "altis_Sat.xml")))
-r = subprocess.run([sys.executable, "-I", SM, "--root", root, "--catalog", "http://127.0.0.1:1/terrains.json"], capture_output=True, text=True, timeout=60)
-check("offline: exit 2 and the snapshot is kept", r.returncode == 2 and os.path.exists(os.path.join(snap, "altis_Sat.xml")))
+r = subprocess.run([sys.executable, "-I", TOOL, "--out", p], capture_output=True, text=True, timeout=60)
+check("a map list must be named: none is built in", r.returncode == 2 and "--catalog" in r.stderr)
 srv.shutdown()
 print(f"{passed} passed, {failed} failed")
 sys.exit(1 if failed else 0)

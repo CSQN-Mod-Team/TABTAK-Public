@@ -170,21 +170,23 @@ servers. Tiles download in the background, centre of the view first. They're kep
 Past `maxZoom` the deepest tiles are enlarged. The status bar shows the tile count and any
 download errors.
 
-**Map server.** TABTAK reads the map list (`terrains.json`, `TerrainCatalog=`; several lists may be given,
-separated by `|`) and keeps every map source on it in `%LOCALAPPDATA%\TABTAK\mapsources`: at start, every
-`MapSyncHours` (default 6), and again 5, 10, 20… minutes after a check that failed, so it catches up when the PC
-comes back online. New terrains and new layers for a terrain you already have appear by themselves, changed map
-sources are updated, and ones the server dropped are removed. Only files the sync wrote are ever removed (they are
-listed in `mapsources\.mapsync`); map sources you added under other names are never touched. Maps → Map server
-has the switch (`MapSync=`), the last result and **Check the map server now**. Only the small XMLs are fetched;
-tiles still download as you view them. Every release also carries a snapshot of the map server's map sources
-(`tools/sync-maps.py`, run by the release check), so a new install lists every terrain before it is online.
+**Map server.** TABTAK comes with no imagery and no map server of its own, only the built-in world map. Maps come
+with a plugin (`map_sources` and `map_lists` in its `plugin.json`, see `sdk/PROTOCOL.md`), or you add your own as
+above. While a plugin that names a map list (`terrains.json`) is on, TABTAK keeps every map source on it in
+`%LOCALAPPDATA%\TABTAK\mapsources`: at start, every `MapSyncHours` (default 6), and again 5, 10, 20… minutes after a
+check that failed, so it catches up when the PC comes back online. New terrains and layers appear by themselves,
+changed map sources are updated, and ones the server dropped are removed. Turning the plugin off removes them all.
+Only files the sync wrote are ever removed (they are listed in `mapsources\.mapsync`); map sources you added under
+other names are never touched. Maps → Map server has the switch (`MapSync=`), the last result and **Check the map
+server now**. Only the small XMLs are fetched; tiles still download as you view them. For a map server of your own
+without a plugin, put its map list in `TerrainCatalog=` (several may be given, separated by `|`).
 
-**TAK Server data package for ATAK and WinTAK.** `tools/tak/maps-datapackage.py --server https://tak:8443 --cert
-user.pem` builds one data package (`TABTAK map sources`) holding every map source on the map list and keeps exactly
-one copy of it on the TAK Server: when the map server changed it uploads the new one, makes it public and deletes
-the older copies; when nothing changed it does nothing. `--every 6` keeps it running; `--dry-run` only says what it
-would do; `--out maps.zip` builds the package without a TAK Server.
+**TAK Server data package for ATAK and WinTAK.** `tools/tak/maps-datapackage.py --catalog
+https://maps.example.org/terrains.json --server https://tak:8443 --cert user.pem` builds one data package (`TABTAK map
+sources`) holding every map source on the map list and keeps exactly one copy of it on the TAK Server: when the map
+server changed it uploads the new one, makes it public and deletes the older copies; when nothing changed it does
+nothing. `--every 6` keeps it running; `--dry-run` only says what it would do; `--out maps.zip` builds the package
+without a TAK Server.
 
 **Maps → Open georeferenced image…** opens a single image:
 - GeoTIFF in EPSG:4326 (degrees) or EPSG:3857 (Web Mercator metres), or

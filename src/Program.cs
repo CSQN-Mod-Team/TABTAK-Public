@@ -18,7 +18,7 @@ namespace ArmaTakMap
             Thread.CurrentThread.CurrentCulture = inv;
         }
 
-        public static string BeforeWindow() { var note = Settings.MigrateFromOldName(); BuiltInMaps.Install(); BuiltInMaps.InstallSnapshot(); return note; }
+        public static string BeforeWindow() { var note = Settings.MigrateFromOldName(); BuiltInMaps.Install(); return note; }
     }
 
     static class Program

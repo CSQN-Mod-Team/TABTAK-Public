@@ -569,7 +569,7 @@ namespace ArmaTakMap
                 foreach (var l in _map.Layers.Where(l => !(l is ReliefLayer)).ToList()) { _map.Layers.Remove(l); l.Dispose(); }
                 _settings.Imagery = ""; _settings.Save();
             }
-            _terrainNote = "No maps for " + Terrain.Pretty(world) + " on this PC yet.";
+            _terrainNote = "No maps for " + Terrain.Pretty(world) + " on this PC yet." + (HasMapList ? "" : " " + MapsFromPlugins);
             _dirty = true;
             if (_page == "basemap") ShowPageNow("basemap");
         }
@@ -579,7 +579,7 @@ namespace ArmaTakMap
         /// <summary>Fetches the maps for a terrain from the catalog (terrains.json) in the background.</summary>
         void DownloadTerrainMaps(string world)
         {
-            if (_downloading || string.IsNullOrWhiteSpace(_settings.TerrainCatalog)) return;
+            if (_downloading || !HasMapList) return;
             _downloading = true;
             _terrainNote = "Looking for maps for " + Terrain.Pretty(world) + "…";
             string url = _settings.TerrainCatalog, dir = Path.Combine(Settings.UserDir, "mapsources");
@@ -635,9 +635,9 @@ namespace ArmaTakMap
                 Side.Button((current ? "● " : "○ ") + t.Name + tag, () => { UseMap(tt, false); ShowPage("basemap"); }, current);
             }
             if (shown.Count == 0)
-                Side.Text(_terrainNote ?? (filter ? "No maps for " + Terrain.Pretty(world) + " on this PC yet." : "No maps yet. Add one under Advanced settings."));
+                Side.Text(_terrainNote ?? (filter ? "No maps for " + Terrain.Pretty(world) + " on this PC yet." : "No maps yet. " + MapsFromPlugins));
             else if (_terrainNote != null) Side.Text(_terrainNote, Color.Gray, 12);
-            if (filter && !all.Any(t => Terrain.IsFor(t, world)))
+            if (filter && HasMapList && !all.Any(t => Terrain.IsFor(t, world)))
                 Side.Button("Look for maps for " + Terrain.Pretty(world), () => { DownloadTerrainMaps(world); ShowPage("basemap"); });
             Side.Button("Maps for other terrains…", () => ShowPage("mapsterrains"));
             var img = _map.Layers.FirstOrDefault(l => !(l is ReliefLayer));
@@ -1971,6 +1971,7 @@ namespace ArmaTakMap
             if (_settings.Elevation == ElevationGrid.BuiltIn && !ElevationGrid.HasBuiltIn) { _settings.Elevation = TerrainElevation.Mode; _settings.Save(); }
             StartFeeds();
             StartPlugins();   // before the maps: plugins can provide maps and elevation (v0.9.39)
+            DropUnusedMaps();
             if (!OpenOnSatellite() && !string.IsNullOrEmpty(_settings.Imagery)) TryLoadImagery(_settings.Imagery, quiet: true);
             if (_settings.Elevation == TerrainElevation.Mode) FollowElevation(true);
             else if (!string.IsNullOrEmpty(_settings.Elevation)) TryLoadElevation(_settings.Elevation, quiet: true);

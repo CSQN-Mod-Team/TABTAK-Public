@@ -23,15 +23,6 @@ WIN=0; case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) WIN=1 ;; esac
 PY=python3; [ $WIN -eq 1 ] && command -v python >/dev/null && PY=python   # python3 on Windows is often the Store stub
 : > "$OUT/gate.log"
 
-log "== Map server snapshot (every map on the map server goes into the release)"
-SYNC="$($PY -I "$HERE/tools/sync-maps.py" 2>&1)"; SRC=$?; echo "$SYNC" > "$OUT/sync-maps.log"
-SNAP=$(grep -c $'\t' "$HERE/catalogmaps/sources.txt" 2>/dev/null || true); SNAP=${SNAP:-0}
-case $SRC in
-  0) log "PASS  map server snapshot: $(echo "$SYNC" | tail -1)" ;;
-  2) log "SKIP  map server not reachable from this machine: the release carries the snapshot already in catalogmaps/ ($SNAP map sources); TABTAK syncs the rest itself" ;;
-  *) log "FAIL  map server snapshot (see sync-maps.log): $(echo "$SYNC" | grep '^FAIL' | head -3 | tr '\n' ' ')"; FAILS=$((FAILS+1)) ;;
-esac
-
 log "== Build"
 for p in src tests tests/ReleaseCheck; do
   if dotnet build "$HERE/$p" -c Release -nologo -v q >"$OUT/build-$(basename "$p").log" 2>&1; then log "PASS  build $p"; else log "FAIL  build $p"; FAILS=$((FAILS+1)); fi
@@ -56,7 +47,7 @@ UPASS=${UPASS:-0}; UFAIL=${UFAIL:-1}
 log "unit tests: $UPASS passed, $UFAIL failed"; FAILS=$((FAILS+UFAIL))
 [ "$UPASS" -gt 0 ] || { log "FAIL  unit tests did not run"; FAILS=$((FAILS+1)); }
 
-log "== Map tools (tools/sync-maps.py, tools/tak/maps-datapackage.py against stand-ins)"
+log "== Map tools (tools/tak/maps-datapackage.py against stand-ins)"
 MT="$($PY -I "$HERE/tests/test_map_tools.py" 2>&1)"; MRC=$?; echo "$MT" > "$OUT/map-tools.log"
 MPASS=$(echo "$MT" | grep -c '^PASS' || true); MFAIL=$(echo "$MT" | grep -c '^FAIL' || true); MPASS=${MPASS:-0}; MFAIL=${MFAIL:-0}
 [ "$MPASS" -gt 0 ] || MFAIL=$((MFAIL+1))
@@ -128,7 +119,7 @@ fi
   echo "## Not covered by this gate (check by hand in the tablet)"
   echo "- Running inside Rabbit Field Tablet itself, and inside Arma. The gate enforces the rule that fixed the blank panel (one custom-drawn control, nothing in child windows) but cannot run the tablet's host."
   [ $WIN -eq 1 ] && echo "- Mono under Linux (this run was on Windows .NET Framework 4.8). Display scaling other than this PC's." || echo "- Windows-native rendering, fonts and display scaling. The checks run on Mono under Linux."
-  echo "- Live tiles from the online map server (blocked from the build machine). A local tile server stands in. The map server sync is checked against a stand-in map list; the snapshot step above says whether the real one was reached."
+  echo "- Live tiles from the online map server (blocked from the build machine). A local tile server stands in. The map server sync is checked against a stand-in map list."
   echo "- Windows file pickers (they are modal). The same load functions are called directly."
   echo "- The tablet pointer in game: the gate checks TABTAK draws its pointer when input arrives without the Windows cursor or with Arma in front, not that the tablet delivers input that way."
   echo "- Typing into fields while Arma keeps keyboard focus (the tablet's keyboard handling)."
