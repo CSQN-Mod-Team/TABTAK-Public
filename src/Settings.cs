@@ -136,6 +136,8 @@ namespace ArmaTakMap
         public bool AutoPublish = true;
         /// <summary>v0.9.46: pressing and holding on an empty spot of the map points there for everyone until released.</summary>
         public bool HoldToPoint = false;
+        /// <summary>While the tablet is docked (small over the game) the map stays on yourself; see DockWatch.</summary>
+        public bool DockedFollow = true;
         /// <summary>v0.9.37: look for a newer TABTAK at start and once a day (UpdateCheck=), from UpdateUrl=
         /// (a latest.json, or a GitHub releases/latest answer).</summary>
         public bool UpdateCheck = true;
@@ -314,6 +316,7 @@ namespace ArmaTakMap
             s.BugReportRepo = Str("BugReportRepo", s.BugReportRepo).Trim();
             s.AutoPublish = B("AutoPublish", s.AutoPublish);
             s.HoldToPoint = B("HoldToPoint", s.HoldToPoint);
+            s.DockedFollow = B("DockedFollow", s.DockedFollow);
             s.UpdateCheck = B("UpdateCheck", s.UpdateCheck);
             s.MapSync = B("MapSync", s.MapSync);
             if (d.TryGetValue("MapSyncHours", out var msh) && int.TryParse(msh, out var mshv)) s.MapSyncHours = Math.Max(1, Math.Min(168, mshv));
@@ -477,6 +480,7 @@ namespace ArmaTakMap
                     "AutoPublish=" + (AutoPublish ? "true" : "false"),
                     "# Press and hold on an empty spot of the map to point there for everyone (digital pointer) until you let go",
                     "HoldToPoint=" + (HoldToPoint ? "true" : "false"),
+                    "DockedFollow=" + (DockedFollow ? "true" : "false"),
                     "# Look for a newer TABTAK at start and once a day (installs one only when you press Update now)",
                     "UpdateCheck=" + (UpdateCheck ? "true" : "false"),
                     "UpdateUrl=" + UpdateUrl,

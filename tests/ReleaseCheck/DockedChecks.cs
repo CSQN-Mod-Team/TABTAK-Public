@@ -20,7 +20,20 @@ static partial class Program
         Map.FollowSelf = false; Map.CenterOn(farLat, farLon); Map.View.Zoom = 15; Repaint();
         Check(area, "undocked, the map stays where it was moved to", () => !Map.FollowSelf && At(farLat, farLon));
 
-        Map.Docked = true; Repaint();
+        // The tablet's host window is a stand-in: only its handle and TABTAK's size matter.
+        var hostWas = DockWatch.HostOf; var sizeWas = Form.ClientSize;
+        var host = new IntPtr(4242);
+        void Resize(int w, int h) { Form.ClientSize = new Size(w, h); Pump(1200); Repaint(); }
+        try
+        {
+        Resize(500, 300);
+        Check(area, "a small window on the desktop is not docked", () => !Map.Docked && At(farLat, farLon));
+        DockWatch.HostOf = _ => host; Resize(1200, 700);
+        Check(area, "in the tablet at full size it is not docked", () => !Map.Docked && At(farLat, farLon));
+        Resize(1100, 640);
+        Check(area, "a slightly smaller tablet is not docked", () => !Map.Docked);
+        Resize(500, 300);
+        Check(area, "the small tablet is noticed as docked", () => Map.Docked);
         Check(area, "docking centres the map on yourself, at the same zoom", () => Map.FollowSelf && At(lat, lon) && Map.View.Zoom == 15);
         Me(lat + 0.001, lon + 0.001);
         Check(area, "docked, the map moves with you", () => At(lat + 0.001, lon + 0.001));
@@ -34,12 +47,23 @@ static partial class Program
         Check(area, "docked, zoom works and stays centred on you", () => Map.View.Zoom == 13 && At(lat + 0.001, lon + 0.001));
         Shot("docked");
 
-        Map.Docked = false; Repaint();
+        Resize(1200, 700);
+        Check(area, "the full size tablet is noticed as undocked", () => !Map.Docked);
         Check(area, "undocking goes back to the earlier place and zoom, not following", () => !Map.FollowSelf && At(farLat, farLon) && Map.View.Zoom == 15);
 
         Map.FollowSelf = true; Repaint();
-        Map.Docked = true; Repaint(); Map.Docked = false; Me(lat, lon);
+        Resize(500, 300); Resize(1200, 700); Me(lat, lon);
         Check(area, "if the map followed you before docking, it still does after undocking", () => Map.FollowSelf && At(lat, lon));
         Map.FollowSelf = false;
+
+        Resize(500, 300); DockWatch.HostOf = _ => new IntPtr(77); Resize(501, 300);
+        Check(area, "moved to another tablet window, the size of the first one doesn't count", () => !Map.Docked);
+        DockWatch.HostOf = _ => host; Resize(500, 300);
+        Check(area, "back in the first one, small, it is docked again", () => Map.Docked);
+        Cfg.DockedFollow = false; Pump(600);
+        Check(area, "turned off in Settings, the small tablet can be moved about", () => !Map.Docked && !Map.FollowSelf);
+        }
+        finally { DockWatch.HostOf = hostWas; Cfg.DockedFollow = true; Form.ClientSize = sizeWas; Pump(1200); Map.FollowSelf = false; }
+        Check(area, "taken out to the desktop it is not docked", () => !Map.Docked);
     }
 }

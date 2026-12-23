@@ -14,6 +14,8 @@ What changed in each TABTAK version, newest first. Downloads are on the
 - Maps shows the map server buttons only while a plugin, or your own `TerrainCatalog=`, names one.
 - No GPS? **Set my position** at the bottom right lets you tap or type where you are. It ends when GPS arrives, when
   you cancel it or when TABTAK closes. On a TAK Server others see it marked as entered by hand.
+- While the tablet is docked (small over the game) the map stays on you, whatever was dragged before; zoom still
+  works. At full size it goes back to where you were looking. Settings > Docked tablet turns this off.
 
 ## 0.9.47 (2026-12-23)
 
