@@ -841,7 +841,7 @@ namespace ArmaTakMap
                 {
                     var pts = t.Trail.Select(p => View.ToScreen(p.Lat, p.Lon)).ToArray();
                     using (var pen = new Pen(Color.FromArgb(110, AffColor(t.Event.Affiliation)), S(1.5f)) { DashStyle = DashStyle.Dot })
-                        g.DrawLines(pen, pts);
+                        ViewClip.DrawDashed(g, pen, pts);
                 }
             DrawSpiLines(g, tracks);
             DrawNineLineLines(g, tracks);
@@ -1355,7 +1355,7 @@ namespace ArmaTakMap
                     using (var pen = new Pen(Color.FromArgb(230, 180, 20), S(1.8f)))
                     {
                         if (dashed) { halo.DashPattern = new[] { 4f, 3f }; pen.DashPattern = new[] { 4f, 3f }; }
-                        if (dashed) { g.DrawLine(halo, tp, pp); g.DrawLine(pen, tp, pp); }
+                        if (dashed) { ViewClip.DrawDashed(g, halo, new[] { tp, pp }); ViewClip.DrawDashed(g, pen, new[] { tp, pp }); }
                         else { g.DrawLine(halo, pp, tp); g.DrawLine(pen, pp, tp); }
                     }
                 }
@@ -1634,11 +1634,11 @@ namespace ArmaTakMap
                     if (closed)
                     {
                         if (fill.HasValue) using (var b = new SolidBrush(fill.Value)) g.FillPolygon(b, pts);
-                        g.DrawPolygon(pen, pts);
+                        ViewClip.DrawDashed(g, pen, pts, true);
                         if (e.HasEllipse && e.Rings != null)   // a drawn circle sent with inner rings
-                            foreach (double radius in e.Rings.Take(e.Rings.Count - 1)) g.DrawPolygon(pen, EllipsePoints(e.Lat, e.Lon, radius, radius, 0));
+                            foreach (double radius in e.Rings.Take(e.Rings.Count - 1)) ViewClip.DrawDashed(g, pen, EllipsePoints(e.Lat, e.Lon, radius, radius, 0), true);
                     }
-                    else g.DrawLines(pen, pts);
+                    else ViewClip.DrawDashed(g, pen, pts);
                 }
             }
             string label = graphic ? TacticalGraphics.Label(e) : e.Callsign;

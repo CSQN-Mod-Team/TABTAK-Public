@@ -16,6 +16,8 @@ What changed in each TABTAK version, newest first. Downloads are on the
 
 - Updates are signed. TABTAK installs an update only when it is signed with a release key that is kept off GitHub, and
   warns you when a listed version isn't.
+- Moving the map while zoomed far in is smooth again. The borders and coastlines of the built-in world map, and long
+  dashed lines such as trails and routes, were drawn far beyond the screen each time.
 
 ## 0.9.47 (2026-12-23)
 
