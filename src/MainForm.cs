@@ -104,7 +104,7 @@ namespace ArmaTakMap
             {
                 // Arrives on a UDP thread; the TAK Server link is switched on the window's thread only.
                 var account = TakServerProfile.FromEvent(ev);
-                Action apply = () => { _armaAccount = account; _armaAccountAt = DateTime.UtcNow; UseTakServer(); };
+                Action apply = () => { _armaAccount.Offer(account, DateTime.UtcNow); UseTakServer(); };
                 if (IsHandleCreated && !IsDisposed && InvokeRequired) BeginInvoke(apply); else apply();
             };
             _timer.Tick += OnTick;
@@ -1158,9 +1158,9 @@ namespace ArmaTakMap
 
         readonly TakServerLink _tak;
         bool _takLinkSent; DateTime _takLinkSentAt = DateTime.MinValue;
-        /// <summary>The account ArmaTAK handed out for this player's side or Zeus slot (null until it does).</summary>
-        TakServerProfile _armaAccount;
-        DateTime _armaAccountAt = DateTime.MinValue;
+        /// <summary>The account ArmaTAK handed out for this player's side or Zeus slot, if it does.</summary>
+        MissionAccount _armaAccount = new MissionAccount();
+        bool _saidPlanning;
         DateTime _takChosenAt = DateTime.MinValue;
 
         /// <summary>ArmaTAK is feeding our own position (we are in an Arma mission), seen in the last minute.</summary>
@@ -1174,17 +1174,25 @@ namespace ArmaTakMap
 
         /// <summary>
         /// Connects with ArmaTAK's account for this slot if there is one, else the one typed in, else the built-in
-        /// BLUFOR account when not in Arma (TakBuiltIn), else not at all. See TakServerProfile.Choose.
+        /// BLUFOR account when not in Arma or when the mission hands out none (TakBuiltIn), else not at all. See TakServerProfile.Choose.
         /// </summary>
         void UseTakServer()
         {
             _takChosenAt = DateTime.UtcNow;
-            // ArmaTAK repeats the account every minute while there is one.
-            bool armaFresh = DateTime.UtcNow - _armaAccountAt < TimeSpan.FromSeconds(150);
-            _tak.Use(TakServerProfile.Choose(_settings.TakServer, _armaAccount, armaFresh, InArma, ManualAccount, BuiltInTak.Get(), _settings.TakBuiltIn));
+            _armaAccount.Update(DateTime.UtcNow, InArma);
+            _tak.Use(TakServerProfile.Choose(_settings.TakServer, _armaAccount.Profile, _armaAccount.Fresh(DateTime.UtcNow), InArma, _armaAccount.Silent, ManualAccount, BuiltInTak.Get(), _settings.TakBuiltIn));
+            if (OnPlanningAccount && !_saidPlanning) Toast($"This mission has no TAK Server account. Using the planning account ({_tak.Profile.RoleLabel}).");
+            _saidPlanning = OnPlanningAccount;
         }
 
-        static string BuiltInLabel(string m) => m == "always" ? "always" : m == "off" ? "never" : "when not in Arma";
+        /// <summary>In a mission that hands out no account, on the ready-made one that is there for planning.</summary>
+        bool OnPlanningAccount => _armaAccount.Silent && _tak.Profile != null && _tak.Profile.BuiltIn;
+
+        /// <summary>A ready-made account is held back while ArmaTAK still has time to hand out the slot's own.</summary>
+        bool WaitingForArma => _settings.TakServer && _armaAccount.Waiting && _settings.TakBuiltIn == "outside"
+            && (_tak.Profile == null || _tak.Profile.IsEmpty) && BuiltInTak.Get() != null;
+
+        static string BuiltInLabel(string m) => m == "always" ? "always" : m == "off" ? "never" : "when Arma gives none";
 
         void BuildTakServerPage()
         {
@@ -1197,8 +1205,10 @@ namespace ArmaTakMap
                     : _tak.Profile.BuiltIn ? $"\nAccount: {_tak.Profile.Username}, " + (_tak.Profile.FromPlugin != null ? "from the plugin " + _tak.Profile.FromPlugin : "built into TABTAK") + $" ({_tak.Profile.RoleLabel})"
                     : $"\nAccount: {_tak.Profile.Username}, from ArmaTAK for your slot ({_tak.Profile.RoleLabel})";
                 status.Text = (!_settings.TakServer ? "TAK Server link is off." : _tak.Status) + who
+                    + (WaitingForArma ? $"\nWaiting up to {MissionAccount.WaitSeconds} seconds for this mission's account, then the planning account is used." : "")
+                    + (OnPlanningAccount ? $"\nThis mission gives no account, so you are on the planning account. Not playing {_tak.Profile.RoleLabel}? Set 'Use it' to 'never'." : "")
                     + (_tak.Connected ? $"\n{_tak.Received} received, {_tak.Sent} sent" : "")
-                    + ((_tak.Connected || _takHealth.Current == TakHealth.Fault.NoAccount) && _takHealth.Current != TakHealth.Fault.None ? "\n" + _takHealth.Title + ". " + TakFault : "")
+                    + (_tak.Connected && _takHealth.Current != TakHealth.Fault.None ? "\n" + _takHealth.Title + ". " + TakFault : "")
                     + (_tak.Connected && _tak.MissionStatus != "" ? "\n" + _tak.MissionStatus : "");
             };
             _refreshPage();
@@ -1218,7 +1228,7 @@ namespace ArmaTakMap
                     _settings.TakBuiltIn = _settings.TakBuiltIn == "outside" ? "always" : _settings.TakBuiltIn == "always" ? "off" : "outside";
                     _settings.Save(); UseTakServer(); ShowPage("takserver");
                 });
-                Side.Text("Lets you plan on the BLUFOR map (markers, drawings, chat) without joining the Arma server. In an Arma mission the account ArmaTAK gives your slot takes over; with 'when not in Arma' TABTAK leaves the server in a mission that gives no account, so other sides never see BLUFOR's picture.", Color.Gray, 12);
+                Side.Text($"Lets you plan on the BLUFOR map (markers, drawings, chat) without joining the Arma server. In an Arma mission the account ArmaTAK gives your slot takes over. If the mission gives none, TABTAK goes back to this one after {MissionAccount.WaitSeconds} seconds; 'always' doesn't wait. When ArmaTAK says your slot has no account, TABTAK stays off the server, so other sides don't see BLUFOR's picture.", Color.Gray, 12);
             }
             Side.Heading("Server (when Arma gives no account)");
             var host = Side.Add(new FieldItem { Value = _settings.TakHost, FreeText = true });
