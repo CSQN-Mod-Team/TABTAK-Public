@@ -925,6 +925,10 @@ static class T
         Check(st.Expire() && Jet(st)?.Event.FromDcs == false && !st.Expire(), "DCS: when its own report goes stale the stand-in shows");
         st.Clear(); Check(Jet(st) == null && !st.Expire(), "DCS: cleared with the rest");
 
+        st = Both();   // the gateway hub's own delete, as it sends it when a pilot leaves the slot
+        st.Apply(CotParser.Parse("<event version=\"2.0\" uid=\"DCS-Hog_1-1.delete\" type=\"t-x-d-d\" how=\"m-g\"><point lat=\"0.0\" lon=\"0.0\" hae=\"9999999.0\" ce=\"9999999.0\" le=\"9999999.0\"/><detail><link uid=\"DCS-Hog_1-1\" type=\"a-f-A-M-F-A\" relation=\"none\"/><__forcedelete/></detail></event>").Single(), T, true);
+        Check(Jet(st)?.Event.FromDcs == false, "DCS: the hub's delete takes its own report away, and only that");
+
         st = Both(); st.Apply(Dcs(false, 35, 40, life: 360), T);
         Check(!Jet(st).Event.FromDcs && Jet(st).Event.Lat == 35, "DCS: placed elsewhere in Arma, the place in the mission counts");
         st.Apply(Dcs(true, 32, 36), T, true);
