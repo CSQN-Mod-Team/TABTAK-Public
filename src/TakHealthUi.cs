@@ -12,7 +12,7 @@ namespace ArmaTakMap
         {
             var p = _tak.Profile;
             bool on = _settings.TakServer && p != null && !p.IsEmpty;
-            bool over = _takHealth.Update(DateTime.UtcNow, on ? p.Key : null, _tak.Connected, _tak.ConnectedAt, _tak.HeardAt, _tak.DataSyncTimeouts, TakHeldBack);
+            bool over = _takHealth.Update(DateTime.UtcNow, on ? p.Key : null, _tak.Connected, _tak.ConnectedAt, _tak.HeardAt, _tak.DataSyncTimeouts);
             if (_takHealth.Current != _loggedFault)
             {
                 _loggedFault = _takHealth.Current;
@@ -39,14 +39,7 @@ namespace ArmaTakMap
 
         void CloseTakWarning() { _takHealth.Dismiss(); _map.Popup = null; _dirty = true; }
 
-        /// <summary>
-        /// In a mission, TABTAK has a ready-made account but waits for ArmaTAK's, and none came. An empty one from ArmaTAK
-        /// is an answer ("no account for your slot"), and "never" is the user's choice: neither counts.
-        /// </summary>
-        bool TakHeldBack => _settings.TakServer && InArma && _armaAccount == null && _settings.TakBuiltIn == "outside"
-            && (_tak.Profile == null || _tak.Profile.IsEmpty) && BuiltInTak.Get() is TakServerProfile b && !b.IsEmpty;
-
         /// <summary>What is wrong with the TAK Server link, or "".</summary>
-        string TakFault => _takHealth.Describe((_takHealth.Current == TakHealth.Fault.NoAccount ? BuiltInTak.Get() : _tak.Profile)?.Host, _tak.LastError);
+        string TakFault => _takHealth.Describe(_tak.Profile?.Host, _tak.LastError);
     }
 }

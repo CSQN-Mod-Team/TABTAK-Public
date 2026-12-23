@@ -476,7 +476,7 @@ namespace ArmaTakMap
                     "TakStreamPort=" + TakStreamPort,
                     "TakUser=" + TakUser,
                     "TakPassword=" + TakPassword,
-                    "# Built-in BLUFOR TAK Server account: outside = when not in Arma (plan without joining), always = also in Arma when ArmaTAK gives no account, off = never",
+                    "# Built-in BLUFOR TAK Server account: outside = when not in Arma (plan without joining) and in missions that hand out no account, always = the same, without waiting for the mission's account, off = never",
                     "TakBuiltIn=" + TakBuiltIn,
                     "# Report a bug opens a new issue on this GitHub repository (owner/name)",
                     "BugReportRepo=" + BugReportRepo,

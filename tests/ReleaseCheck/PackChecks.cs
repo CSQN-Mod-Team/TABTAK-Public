@@ -119,7 +119,7 @@ static partial class Program
         bool startSat = Live.StartOnSatellite;
         // The TAK Server checks end on "no account for your slot", which rightly keeps any other account off: start without it.
         var armaField = typeof(MainForm).GetField("_armaAccount", BindingFlags.Instance | BindingFlags.NonPublic);
-        var armaAccount = armaField.GetValue(Form); armaField.SetValue(Form, null);
+        var armaAccount = armaField.GetValue(Form); armaField.SetValue(Form, new MissionAccount());
         var me = Store.Self?.Event;
         Live.TakBuiltIn = own ? "always" : "off"; Live.PluginFolder = dir;
         Live.ElevationFolder = Path.Combine(dir, "none"); Live.Elevation = TerrainElevation.Mode; Live.Save();
