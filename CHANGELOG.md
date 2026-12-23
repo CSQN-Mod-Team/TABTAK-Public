@@ -3,7 +3,7 @@
 What changed in each TABTAK version, newest first. Downloads are on the
 [Releases page](https://github.com/CSQN-Mod-Team/TABTAK-Public/releases). Add a section here with every version bump.
 
-## 0.9.51 (not released yet)
+## 0.9.51 (2026-12-24)
 
 - Aircraft flown in DCS World show once, also when both the TAK Server and ArmaTAK report the same jet. If one of the
   two stops, the other takes over.
@@ -16,6 +16,8 @@ What changed in each TABTAK version, newest first. Downloads are on the
 - In an Arma mission that hands out no TAK Server account, TABTAK goes back to the ready-made planning account after 90
   seconds and says so. Before, it stayed off the server until you set **Use it** to **always**. An account the mission
   hands out still goes first, also when it comes later. A slot that ArmaTAK says has no account stays off the server.
+  This needs ArmaTAK 1.5.0 on your own PC when you play OPFOR, Independent or Civilian: with an older one, TABTAK can
+  join BLUFOR's group.
 - An account from the last mission is no longer kept in the next one.
 - **Chat groups.** Chat > **New group…** makes a named group of the people you pick, on any side. It is the same kind of
   group ATAK and WinTAK use, so they can be in it, and groups they make show up here. The one who makes a group can
