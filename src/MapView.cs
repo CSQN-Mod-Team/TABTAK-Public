@@ -100,6 +100,8 @@ namespace ArmaTakMap
         public bool ShowWorld = true, ShowImageryOutline = true;
         /// <summary>v0.9.33: MGRS grid lines with labels, their colour, and the place "Go to" found (drawn until cleared).</summary>
         public bool ShowMgrsGrid;
+        /// <summary>GARS grid lines with cell names, in the same colour. The form shows this or the MGRS grid, not both.</summary>
+        public bool ShowGarsGrid;
         public Color GridColor = Color.White;
         public GoToParser.Place GotoMark;
         /// <summary>v0.9.33: tapping the grid readout (bottom left) opens Go to.</summary>
@@ -110,6 +112,7 @@ namespace ArmaTakMap
         public RectangleF ManualRect;
         /// <summary>The grid drawn last (for the release check): its spacing, lines and edge labels.</summary>
         public MgrsGrid.Result LastGrid;
+        public GarsGrid.Result LastGars;
         public readonly List<(string Text, RectangleF Rect)> GridLabels = new List<(string, RectangleF)>();
         /// <summary>Shown when the view misses the imagery (zoomed out past it, or looking elsewhere); tapping it zooms to the imagery.</summary>
         public string ImageryHint;
@@ -844,11 +847,13 @@ namespace ArmaTakMap
             }
 
             DrawBase(g);
-            if (Layers.Count == 0 && !ShowMgrsGrid) DrawGrid(g);
+            if (Layers.Count == 0 && !ShowMgrsGrid && !ShowGarsGrid) DrawGrid(g);
 
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
-            if (ShowMgrsGrid) DrawMgrsGrid(g); else { LastGrid = null; GridLabels.Clear(); }
+            GridLabels.Clear();
+            if (ShowMgrsGrid) DrawMgrsGrid(g); else LastGrid = null;
+            if (ShowGarsGrid) DrawGarsGrid(g); else LastGars = null;
 
             MeasureLabels.Clear();
             foreach (var t in tracks.Where(t => t.Event.IsDrawing && Drawable(t.Event))) DrawShape(g, t.Event);
@@ -1116,7 +1121,7 @@ namespace ArmaTakMap
             double spacing = MgrsGrid.SpacingFor(View.MetersPerPixel, S(70));
             string key = $"{View.CenterLat:R}|{View.CenterLon:R}|{View.Zoom:R}|{VW}|{Height}|{spacing}";
             if (key != _gridKey) { _gridCache = MgrsGrid.Build(n, s, w, e, spacing); _gridKey = key; }
-            var grid = _gridCache; LastGrid = grid; GridLabels.Clear();
+            var grid = _gridCache; LastGrid = grid;
             var c = GridColor;
             bool dark = c.GetBrightness() < 0.35f;
             var shadow = dark ? Color.FromArgb(110, 255, 255, 255) : Color.FromArgb(120, 0, 0, 0);
@@ -1170,6 +1175,58 @@ namespace ArmaTakMap
                     var r = new RectangleF(p.X - sz.Width / 2, p.Y - sz.Height / 2, sz.Width, sz.Height);
                     if (r.Left < minX || r.Right > VW - S(10) || r.Top < S(60) || r.Bottom > Height - S(70)) continue;
                     HaloText(g, cell.Text, fb, r.X, r.Y, c, dark);
+                    GridLabels.Add((cell.Text, r));
+                }
+            }
+            g.SmoothingMode = sm;
+        }
+
+        /// <summary>
+        /// GARS cells over the imagery, under drawings and contacts: 30-minute cells, their 15-minute quadrants and
+        /// 5-minute keypad squares, the finest at least 80 px wide, each named in its middle. A cell bigger than
+        /// the view is named at the top of the part in view, so there is always a name to read.
+        /// </summary>
+        void DrawGarsGrid(Graphics g)
+        {
+            View.FromScreen(0, 0, out double n, out double w);
+            View.FromScreen(VW, Height, out double s, out double e);
+            int step = GarsGrid.StepFor(View.ToScreen(0, 1).X - View.ToScreen(0, 0).X, S(80));
+            var grid = LastGars = GarsGrid.Build(n, s, w, e, step);
+            var c = GridColor;
+            bool dark = c.GetBrightness() < 0.35f;
+            var area = RectangleF.FromLTRB(S(70), S(60), VW - S(10), Height - S(70));   // clear of the buttons and readouts
+            var sm = g.SmoothingMode; g.SmoothingMode = SmoothingMode.AntiAlias;
+            var shadow = dark ? Color.FromArgb(110, 255, 255, 255) : Color.FromArgb(120, 0, 0, 0);
+            foreach (var line in grid.Lines.OrderBy(l => l.Step))
+            {
+                float width = line.Step == 30 ? S(2.4f) : line.Step == 15 ? S(1.7f) : S(1.1f);
+                int alpha = line.Step == 30 ? 240 : line.Step == 15 ? 220 : 190;
+                var p = line.Meridian ? View.ToScreen(View.CenterLat, line.Value) : View.ToScreen(line.Value, View.CenterLon);
+                PointF a = line.Meridian ? new PointF(p.X, 0) : new PointF(0, p.Y), b = line.Meridian ? new PointF(p.X, Height) : new PointF(VW, p.Y);
+                // Cells just outside the view have edges far off screen when zoomed in.
+                if (line.Meridian ? p.X < -S(4) || p.X > VW + S(4) : p.Y < -S(4) || p.Y > Height + S(4)) continue;
+                using (var sp = new Pen(shadow, width + S(1.6f))) g.DrawLine(sp, a, b);
+                using (var pen = new Pen(Color.FromArgb(alpha, c), width)) g.DrawLine(pen, a, b);
+            }
+            using (var f = new Font("Segoe UI", S(14), FontStyle.Bold, GraphicsUnit.Pixel))
+            {
+                if (step == 0)
+                {
+                    const string far = "GARS grid: zoom in to see it";
+                    var sz = g.MeasureString(far, f);
+                    var r = new RectangleF((VW - sz.Width) / 2, area.Top + S(6), sz.Width, sz.Height);
+                    HaloText(g, far, f, r.X, r.Y, c, dark); GridLabels.Add((far, r));
+                }
+                foreach (var cell in grid.Cells)
+                {
+                    var nw = View.ToScreen(cell.North, cell.West); var se = View.ToScreen(cell.South, cell.East);
+                    var box = RectangleF.FromLTRB(nw.X, nw.Y, se.X, se.Y);
+                    var seen = RectangleF.Intersect(box, area);
+                    var sz = g.MeasureString(cell.Text, f);
+                    if (seen.Width < sz.Width + S(6) || seen.Height < sz.Height + S(6)) continue;
+                    bool whole = box.Width <= area.Width / 2 && box.Height <= area.Height / 2;
+                    var r = new RectangleF(seen.X + (seen.Width - sz.Width) / 2, whole ? seen.Y + (seen.Height - sz.Height) / 2 : seen.Y + S(4), sz.Width, sz.Height);
+                    HaloText(g, cell.Text, f, r.X, r.Y, c, dark);
                     GridLabels.Add((cell.Text, r));
                 }
             }
@@ -2066,6 +2123,7 @@ namespace ArmaTakMap
             double lat = _cursorLat, lon = _cursorLon;
             if (double.IsNaN(lat)) { lat = View.CenterLat; lon = View.CenterLon; }
             string text = Mgrs.FromLatLon(lat, lon);
+            if (ShowGarsGrid) text += "  GARS " + GarsGrid.FromLatLon(lat, lon);
             if (Elevation != null)
             {
                 double z = Elevation.Sample(lat, lon);

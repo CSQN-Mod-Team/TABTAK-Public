@@ -100,6 +100,25 @@ static class T
             Check(geq.Lines.Any(l => !l.Easting && l.Value == 0) && geq.Lines.Where(l => l.Easting && l.Level > 0).All(l => l.Parts.Count == 1), "grid runs across the equator");
         }
 
+        // --- GARS ---
+        {
+            // Values from another GARS implementation (pygeodesy), and the published example 006AG39.
+            foreach (var (gla, glo, want) in new[] { (-86.96, -177.3, "006AG39"), (39.853, 25.208, "411LV16"), (38.8893, -77.0502, "206LT26"),
+                     (-33.8568, 151.2153, "663ES36"), (0.01, 0.01, "361HN37"), (-0.01, -0.01, "360HM23"), (71.3, -156.8, "047PL19") })
+                Check(GarsGrid.FromLatLon(gla, glo) == want && GarsGrid.FromLatLon(gla, glo, 15) == want.Substring(0, 6) && GarsGrid.FromLatLon(gla, glo, 30) == want.Substring(0, 5),
+                    $"GARS at {gla}, {glo}: {want} (got {GarsGrid.FromLatLon(gla, glo)})");
+            Check(GarsGrid.FromLatLon(-90, -180) == "001AA37" && GarsGrid.FromLatLon(90, 179.99) == "720QZ23" && GarsGrid.FromLatLon(0, 180) == GarsGrid.FromLatLon(0, -180), "GARS at the corners of the world");
+            Check(GarsGrid.StepFor(100, 80) == 0 && GarsGrid.StepFor(200, 80) == 30 && GarsGrid.StepFor(400, 80) == 15 && GarsGrid.StepFor(1000, 80) == 5, "GARS cell size by scale");
+            foreach (int step in GarsGrid.Steps)
+            {
+                var gg = GarsGrid.Build(40.3, 39.4, 24.7, 25.9, step);
+                Check(gg.Cells.Count > 0 && gg.Cells.All(c => c.Text == GarsGrid.FromLatLon((c.North + c.South) / 2, (c.West + c.East) / 2, step) && c.Text == GarsGrid.FromLatLon(c.South, c.West, step)),
+                    $"GARS {step} minute cells are named for what is inside them ({gg.Cells.Count})");
+                Check(gg.Lines.All(l => l.Step >= step) && gg.Lines.Any(l => l.Meridian && l.Step == 30 && l.Value == 25), $"GARS {step} minute lines, with the 30 minute one at 25E");
+            }
+            Check(GarsGrid.Build(90, 88, 179, 200, 30).Cells.All(c => c.East <= 180 && c.North <= 90), "GARS cells stop at 180 degrees and the pole");
+        }
+
         // --- Web Mercator round trip ---
         WebMercator.ToPixel(39.8, 25.3, 12.5, out double px, out double py);
         WebMercator.FromPixel(px, py, 12.5, out double la, out double lo);

@@ -10,6 +10,9 @@ What changed in each TABTAK version, newest first. Downloads are on the
 - They move smoothly between reports instead of jumping.
 - Layer filter has a switch for them, **DCS pilots' aircraft**. They were counted as AI units, or as players.
 - Their details say which aircraft it is, when the DCS gateway names it.
+- **GARS grid**, in the menu and on the Maps page: lines and names for 30 minute cells, 15 minute quadrants and 5 minute
+  keypad squares as you zoom in. It shows instead of the MGRS grid lines, in the same colour. While it is on, the
+  position readout at the bottom left gives the GARS reference after the MGRS grid. It is off until you turn it on.
 
 ## 0.9.50 (2026-12-23)
 
