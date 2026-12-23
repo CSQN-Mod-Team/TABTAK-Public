@@ -487,6 +487,7 @@ namespace ArmaTakMap
             if (world != _appliedWorld) AppLog.Info("Terrain: " + world + (world != _settings.Terrain ? " (was " + (_settings.Terrain.Length > 0 ? _settings.Terrain : "none") + ")" : ""));
             _appliedWorld = world;
             bool changed = world != _settings.Terrain;
+            if (changed) _map.ForgetUndockedView();
             _settings.Terrain = world;
             if (changed || (_settings.MapPinTerrain.Length > 0 && _settings.MapPinTerrain != world)) { _settings.MapPin = ""; _settings.MapPinTerrain = ""; }
             _settings.Save();

@@ -27,6 +27,13 @@ namespace ArmaTakMap
             set { if (_docked) return; _followSelf = value; _followTarget = false; }
         }
 
+        /// <summary>The terrain changed: a view saved at docking is on the old one, so undocking stays on yourself instead.</summary>
+        public void ForgetUndockedView()
+        {
+            if (!_docked) return;
+            _followSelf = true; _followTarget = false; _undockedLat = double.NaN;
+        }
+
         bool _docked;
         double _undockedLat, _undockedLon, _undockedZoom;
         /// <summary>
@@ -41,7 +48,7 @@ namespace ArmaTakMap
                 if (value == _docked) return;
                 if (value) { _undockedLat = View.CenterLat; _undockedLon = View.CenterLon; _undockedZoom = View.Zoom; }
                 _docked = value;
-                if (!value) { View.CenterLat = _undockedLat; View.CenterLon = _undockedLon; View.Zoom = _undockedZoom; }
+                if (!value && !double.IsNaN(_undockedLat)) { View.CenterLat = _undockedLat; View.CenterLon = _undockedLon; View.Zoom = _undockedZoom; }
                 Invalidate();
                 ViewChanged?.Invoke();
             }
