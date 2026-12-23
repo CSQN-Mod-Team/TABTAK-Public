@@ -21,6 +21,7 @@
     <Compile Include="../src/Video.cs" />
     <Compile Include="../src/DataPackage.cs" />
     <Compile Include="../src/Outbound.cs" />
+    <Compile Include="../src/ChatGroups.cs" />
     <Compile Include="../src/TakServer.cs" />
     <Compile Include="../src/Settings.cs" />
     <Compile Include="../src/BugReport.cs" />

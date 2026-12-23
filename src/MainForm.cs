@@ -95,6 +95,7 @@ namespace ArmaTakMap
             _store.OwnPackage = MinePackage;
             _store.OwnDeleted += uid => { if (IsHandleCreated) BeginInvoke((Action)(() => { SaveMarkers(); if (_map.SelectedUid == uid) _map.Select(null); _dirty = true; })); else SaveMarkers(); };
             _store.Chat.Received += OnChatReceived;
+            InitGroups();
             InitEmergency();
             InitNavigate();
             InitManualPosition();
@@ -164,7 +165,7 @@ namespace ArmaTakMap
             T("contacts", "Contacts", "contacts", () => TogglePage("contacts"), () => _page == "contacts");
             if (_settings.Chat)
             {
-                T("chat", "Chat", "chat", () => TogglePage("chat"), () => _page == "chat" || (_page ?? "").StartsWith("conv:", StringComparison.Ordinal));
+                T("chat", "Chat", "chat", () => TogglePage("chat"), () => _page == "chat" || (_page ?? "").StartsWith("conv:", StringComparison.Ordinal) || (_page ?? "").StartsWith("group", StringComparison.Ordinal));
                 _tools.Last().Badge = () => _store.Chat.Unread;
             }
             T("marker", "Drop marker", "marker", StartPlacing, () => _map.PlaceAt != null);
@@ -277,8 +278,9 @@ namespace ArmaTakMap
                 case "iconpacks": BuildIconPacksPage(); break;
                 case "details": BuildDetailsPage(); break;
                 case "chat": BuildChatPage(); break;
+                case "group-edit": BuildGroupEditPage(); break;
                 case "emergency": BuildEmergencyPage(); break;
-                default: if (page.StartsWith("conv:", StringComparison.Ordinal)) BuildConversationPage(page.Substring(5)); else if (page.StartsWith("emergency-confirm:", StringComparison.Ordinal)) BuildEmergencyConfirmPage(page.Substring(18)); else if (page.StartsWith("mapsterrain:", StringComparison.Ordinal)) BuildTerrainMapsPage(page.Substring(12)); else if (page.StartsWith("medevac-zmist:", StringComparison.Ordinal)) BuildMedevacZMistPage(int.TryParse(page.Substring(14), out int zi) ? zi : -1); else BuildPluginPages(page); break;
+                default: if (page.StartsWith("conv:", StringComparison.Ordinal)) BuildConversationPage(page.Substring(5)); else if (page.StartsWith("group:", StringComparison.Ordinal)) BuildGroupPage(page.Substring(6)); else if (page.StartsWith("group-end:", StringComparison.Ordinal)) BuildGroupEndPage(page.Substring(10)); else if (page.StartsWith("emergency-confirm:", StringComparison.Ordinal)) BuildEmergencyConfirmPage(page.Substring(18)); else if (page.StartsWith("mapsterrain:", StringComparison.Ordinal)) BuildTerrainMapsPage(page.Substring(12)); else if (page.StartsWith("medevac-zmist:", StringComparison.Ordinal)) BuildMedevacZMistPage(int.TryParse(page.Substring(14), out int zi) ? zi : -1); else BuildPluginPages(page); break;
                 case "packages": BuildPackagesPage(); break;
                 case "import-choice": BuildImportChoicePage(); break;
                 case "shapes": BuildShapesPage(); break;
@@ -376,8 +378,8 @@ namespace ArmaTakMap
             }
         }
 
-        /// <summary>Another TAK endpoint: a unit with a chat endpoint (ArmaTAK gives one to players), not hostile, not us.</summary>
-        bool IsContact(CotEvent e) => !string.IsNullOrEmpty(e.Endpoint) && e.Uid != _store.SelfUid && e.Type.StartsWith("a-", StringComparison.Ordinal)
+        /// <summary>Another TAK endpoint: a unit with a chat endpoint (ArmaTAK gives one to players) or another TABTAK on the TAK Server, not hostile, not us.</summary>
+        bool IsContact(CotEvent e) => (!string.IsNullOrEmpty(e.Endpoint) || e.FromTabtak) && e.Uid != _store.SelfUid && e.Type.StartsWith("a-", StringComparison.Ordinal)
                                       && e.Affiliation != 'h' && e.Affiliation != 's' && e.Affiliation != 'j' && e.Affiliation != 'k' && !e.IsDrawing;
 
         void BuildDetailsPage()
@@ -1267,7 +1269,8 @@ namespace ArmaTakMap
         static readonly string[] QuickReplies = { "Roger", "Wilco", "Say again", "Standing by", "On my way", "Contact" };
         readonly Dictionary<string, string> _drafts = new Dictionary<string, string>();
 
-        string MyUid => "TABTAK-" + ((_store.ManualActive ? _store.GpsUid : _store.SelfUid) ?? Environment.MachineName);
+        /// <summary>The uid of our own contact on everyone's map, so a reply to a message finds us.</summary>
+        string MyUid => _store.SelfUid ?? ("TABTAK-" + Environment.MachineName);
         string MyName => !string.IsNullOrWhiteSpace(_settings.ChatName) ? _settings.ChatName.Trim()
             : !string.IsNullOrEmpty(_store.Self?.Event.Callsign) ? _store.Self.Event.Callsign : "Tablet";
         (double lat, double lon) MyPos => _store.Self != null ? (_store.Self.Event.Lat, _store.Self.Event.Lon) : (_map.View.CenterLat, _map.View.CenterLon);
@@ -1280,7 +1283,7 @@ namespace ArmaTakMap
                 string conv = m.Conversation;
                 NoteNineLineReply(m);
                 if (_page == "conv:" + conv) return; // already reading it
-                _map.Toast = $"{m.From}: {m.Text}";
+                _map.Toast = m.Group == null ? $"{m.From}: {m.Text}" : m.Notice ? $"{m.Group}: {m.Text}" : $"{m.From} to {m.Group}: {m.Text}";
                 _map.ToastUntil = DateTime.UtcNow.AddSeconds(8);
                 _map.ToastClicked = () => ShowPage("conv:" + conv);
                 _dirty = true;
@@ -1292,6 +1295,7 @@ namespace ArmaTakMap
         {
             text = (text ?? "").Trim();
             if (text.Length == 0) return "Nothing to send.";
+            if (_store.Chat.Group(conv) != null) return SendGroupChat(conv, text);
             string title = _store.Chat.Title(conv);
             var (lat, lon) = MyPos;
             string xml = CotWriter.GeoChat(MyUid, MyName, conv, conv == CotWriter.AllChatRooms ? CotWriter.AllChatRooms : title, text, lat, lon, out string id);
@@ -1306,11 +1310,13 @@ namespace ArmaTakMap
             Side.Title = "Chat";
             foreach (var c in _store.Chat.Conversations())
             {
-                string label = c.title + (c.unread > 0 ? $"   ({c.unread} new)" : "");
                 string id = c.id;
+                var g = _store.Chat.Group(id);
+                string label = c.title + (g == null ? "" : g.Closed ? "   (closed)" : $"   · {g.Members.Count} people") + (c.unread > 0 ? $"   ({c.unread} new)" : "");
                 Side.Button(label, () => ShowPage("conv:" + id), c.unread > 0);
-                if (c.last != null) Side.Text($"{c.last.Time:HH:mm} {c.last.From}: {c.last.Text}", Color.Gray, 12);
+                if (c.last != null) Side.Text(c.last.Notice ? $"{c.last.Time:HH:mm} {c.last.Text}" : $"{c.last.Time:HH:mm} {c.last.From}: {c.last.Text}", Color.Gray, 12);
             }
+            Side.Button("New group…", NewGroup);
             Side.Heading("Message a player");
             var friends = _store.Snapshot().Where(t => t.Package == null && t.Event.Uid != _store.SelfUid
                     && t.Event.Type.StartsWith("a-f", StringComparison.Ordinal) && !t.Event.IsDrawing)
@@ -1323,7 +1329,7 @@ namespace ArmaTakMap
             }
             if (friends.Count % 2 == 1) Side.Add(new TextItem { Text = "", Color = Color.Gray });
             Side.Text("Messages go through ArmaTAK to the other players' tablets and TAK devices, or through the TAK Server while TABTAK is linked to one. " +
-                      "All Chat Rooms reaches everyone, a player's chat reaches that player. No cTab needed (with ArmaTAK's cTab edition, cTab users get them too).", Color.Gray, 12);
+                      "All Chat Rooms reaches everyone, a group reaches the people in it, a player's chat reaches that player. No cTab needed (with ArmaTAK's cTab edition, cTab users get them too).", Color.Gray, 12);
             int version = _store.Chat.Version;
             _refreshPage = () => { if (_store.Chat.Version != version) ShowPageNow("chat"); };
         }
@@ -1336,11 +1342,13 @@ namespace ArmaTakMap
             if (msgs.Count == 0) Side.Text(conv == CotWriter.AllChatRooms ? "No messages yet. What you send here goes to all players." : "No messages yet.", Color.Gray);
             foreach (var m in msgs)
             {
+                if (m.Notice) { Side.Text($"{m.Time:HH:mm}  {m.Text}", Color.FromArgb(240, 200, 90), 12); continue; }
                 Side.Add(new TextItem { Text = $"{m.Time:HH:mm}  {(m.Outgoing ? "You" : m.From)}", Color = m.Outgoing ? Color.FromArgb(120, 220, 140) : Color.FromArgb(120, 200, 255), Size = 12 });
                 Side.Text(m.Text, Color.White, 14);
             }
             // Everything from here on is pinned below the messages: only the history scrolls.
             Side.PinFrom = Side.Items.Count;
+            if (AddGroupBar(conv)) return;
             _drafts.TryGetValue(conv, out string draft);
             var field = Side.Add(new FieldItem { Value = draft ?? "", FreeText = true });
             Action send = () =>

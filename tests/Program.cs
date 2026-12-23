@@ -826,6 +826,7 @@ static class T
         Check(C(true, null, false, true, empty, "off", true).IsEmpty && C(true, null, false, true, manual, "outside", true) == manual, "TAK account: no fallback when it is set to never, and a typed one goes first");
         Check(C(true, noAcct, true, true, empty, "outside", true).IsEmpty && C(true, arma, true, true, empty, "outside", true) == arma, "TAK account: whatever ArmaTAK says still beats the fallback");
         MissionAccountTests.Run((ok, what) => Check(ok, what));
+        ChatGroupTests.Run((ok, what) => Check(ok, what));
         Check(C(true, null, false, true, empty, "always") == bi, "TAK account: in a mission without accounts, built-in kept (always)");
         Check(C(true, arma, false, false, empty, "outside") == bi, "TAK account: back to built-in after leaving the mission");
         Check(C(true, null, false, false, manual, "outside") == manual && C(true, arma, true, true, manual, "outside") == arma, "TAK account: typed account over built-in, Arma's over typed");
