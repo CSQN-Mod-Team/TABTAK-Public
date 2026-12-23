@@ -7,6 +7,9 @@ What changed in each TABTAK version, newest first. Downloads are on the
 
 - Changing the tablet's size no longer turns the map into a white area with a red X (0.9.44 to 0.9.47). A drawing that
   fails for any other reason is written to the log and tried again.
+- No GPS? **Set my position** at the bottom right lets you tap or type where you are. It ends when GPS arrives, when
+  you cancel it or when TABTAK closes. On a TAK Server others see it marked as entered by hand.
+
 ## 0.9.48 (2026-12-23)
 
 - Updates are signed. TABTAK installs an update only when it is signed with a release key that is kept off GitHub, and

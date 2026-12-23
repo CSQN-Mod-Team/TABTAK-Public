@@ -73,6 +73,10 @@ namespace ArmaTakMap
         public GoToParser.Place GotoMark;
         /// <summary>v0.9.33: tapping the grid readout (bottom left) opens Go to.</summary>
         public event Action GotoClicked;
+        /// <summary>The button on the own-position box (bottom right) that sets, moves or cancels a manual position.</summary>
+        public event Action ManualClicked;
+        /// <summary>That button where it was drawn last; empty while GPS is arriving.</summary>
+        public RectangleF ManualRect;
         /// <summary>The grid drawn last (for the release check): its spacing, lines and edge labels.</summary>
         public MgrsGrid.Result LastGrid;
         public readonly List<(string Text, RectangleF Rect)> GridLabels = new List<(string, RectangleF)>();
@@ -585,6 +589,7 @@ namespace ArmaTakMap
                     case "menu": MenuClicked?.Invoke(); break;
                     case "filter": FilterClicked?.Invoke(); break;
                     case "goto": GotoClicked?.Invoke(); break;
+                    case "manualpos": ManualClicked?.Invoke(); break;
                     case "left": FollowSelf = false; Pan(-VW / 3, 0); break;
                     case "right": FollowSelf = false; Pan(VW / 3, 0); break;
                     case "up": FollowSelf = false; Pan(0, -Height / 3); break;
@@ -830,7 +835,7 @@ namespace ArmaTakMap
             if (ShowPanPad) DrawPanPad(g);
             DrawPositionReadout(g);
             DrawImageryHint(g);
-            if (me != null) DrawSelfBox(g, me);
+            DrawSelfBox(g, me);
             DrawFilterPill(g);
             DrawNavPills(g, me);
             if (all.Count == 0) DrawHint(g);
@@ -2055,8 +2060,32 @@ namespace ArmaTakMap
 
         void DrawSelfBox(Graphics g, Track me)
         {
-            var lines = SelfBoxLines(me);
-            DrawSelfBoxLines(g, lines);
+            ManualRect = RectangleF.Empty;
+            var lines = me != null ? SelfBoxLines(me) : new List<(string text, Color color)> { NoGps };
+            var box = DrawSelfBoxLines(g, lines);
+            if (ManualClicked != null && !Store.GpsLive) DrawManualButton(g, box);
+        }
+
+        static readonly (string text, Color color) NoGps = ("NO GPS", Color.FromArgb(255, 70, 70));
+
+        /// <summary>Without GPS: a button on top of the own-position box to enter the position by hand.</summary>
+        void DrawManualButton(Graphics g, RectangleF box)
+        {
+            bool on = Store.ManualActive;
+            using (var f = new Font("Segoe UI", S(13), FontStyle.Bold, GraphicsUnit.Pixel))
+            {
+                string text = on ? "Move or cancel" : "Set my position";
+                var sz = g.MeasureString(text, f);
+                float w = sz.Width + S(22), h = Math.Max(S(32), sz.Height + S(10));
+                var r = new RectangleF(box.Right - w, box.Y - h - S(5), w, h);
+                using (var path = RoundRect(r, S(6)))
+                using (var b = new SolidBrush(Color.FromArgb(225, 12, 24, 30)))
+                using (var pen = new Pen(on ? Color.Orange : Chrome, S(1.5f))) { g.FillPath(b, path); g.DrawPath(pen, path); }
+                using (var fmt = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
+                    g.DrawString(text, f, Brushes.White, r, fmt);
+                ManualRect = r;
+                _buttons.Add((Rectangle.Round(r), "manualpos"));
+            }
         }
 
         List<(string text, Color color)> SelfBoxLines(Track me)
@@ -2074,11 +2103,12 @@ namespace ArmaTakMap
             string crs = Bearings.Format(e.Course, e.Lat, e.Lon);
             lines.Add(($"{crs}   {spd}", Color.FromArgb(80, 220, 255)));
             bool stale = (DateTime.UtcNow - me.ReceivedUtc).TotalSeconds > 10;
-            if (stale) lines.Insert(0, ("NO GPS", Color.FromArgb(255, 70, 70)));
+            if (Store != null && Store.ManualActive && e.Uid == Store.SelfUid) { lines.RemoveAt(3); lines.Insert(0, ("MANUAL POSITION", Color.Orange)); }   // it has no course or speed
+            else if (stale) lines.Insert(0, NoGps);
             return lines;
         }
 
-        void DrawSelfBoxLines(Graphics g, List<(string text, Color color)> lines)
+        RectangleF DrawSelfBoxLines(Graphics g, List<(string text, Color color)> lines)
         {
             using (var f = new Font("Segoe UI", S(12), FontStyle.Regular, GraphicsUnit.Pixel))
             {
@@ -2093,6 +2123,7 @@ namespace ArmaTakMap
                     using (var tb = new SolidBrush(color)) g.DrawString(text, f, tb, r.X + S(7), y);
                     y += lh;
                 }
+                return r;
             }
         }
 

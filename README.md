@@ -117,7 +117,8 @@ not panels built from ordinary Windows buttons.
 - **Bottom left:** grid reference and elevation under the cursor (or the map centre), and a scale
   bar.
 - **Bottom right:** your own callsign, grid reference, height and speed. "NO GPS" means ArmaTAK
-  hasn't sent your position for 10 seconds.
+  hasn't sent your position for 10 seconds. **Set my position** then lets you tap or type where you are. That
+  manual position ends when GPS arrives, when you cancel it or when TABTAK closes.
 - **Details:** tap a contact to open its details in the side panel.
 
 Keyboard: drag or arrow keys pan, wheel or +/- zoom, double-click zooms in, **F7** centres on you,

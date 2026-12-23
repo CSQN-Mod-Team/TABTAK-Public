@@ -277,6 +277,8 @@ static class T
         store.Apply(CotParser.Parse(del)[0], FeedRole.Team);
         Check(store.Snapshot().Count == 1 && store.Snapshot()[0].Event.Uid == "ANDROID-abc", "delete removes rectangle");
 
+        ManualPosition();
+
         // --- v0.9.23: marks never go stale; only users/units do ---
         {
             Func<string, string, string, string> ev = (type, how, detail) =>
@@ -830,6 +832,44 @@ static class T
 
         try { TakStandIn.Run(Check); }
         catch (Exception ex) { Check(false, "TAK Server stand-in: " + ex); }
+    }
+
+    /// <summary>A position entered by hand, for a user with no GPS (TrackStore.SetManual).</summary>
+    static void ManualPosition()
+    {
+        CotEvent Me(string uid, double lat, int life = 300) => new CotEvent { Uid = uid, Type = "a-f-A-M-H", How = "m-g", Callsign = "Hawg 1", GroupName = "Cyan", GroupRole = "Team Lead", Lat = lat, Lon = 36.7, Course = 90, Speed = 5, Time = DateTime.UtcNow, Stale = DateTime.UtcNow.AddSeconds(life) };
+        var st = new TrackStore(); int back = 0; st.ManualReplaced += () => back++;
+        Check(!st.ManualActive && st.Self == null && !st.GpsLive, "manual position: none at start");
+        Check(!st.SetManual(double.NaN, 1, double.NaN, "TABTAK-PC", "Tablet") && !st.SetManual(95, 1, double.NaN, "TABTAK-PC", "Tablet") && !st.ManualActive, "manual position: a point off the Earth is refused");
+        Check(st.SetManual(32.4, 36.7, 1000, "TABTAK-PC", "Tablet") && st.ManualActive && st.Self?.Event.Lat == 32.4 && st.SelfUid == "TABTAK-PC" && st.GpsUid == null, "manual position: it is our own position");
+        st.Expire(); st.Clear();
+        Check(st.Self?.Event.Lat == 32.4, "manual position: never goes stale, and Clear contacts keeps it");
+        Check(st.SetManual(32.5, 36.7, double.NaN, "other", "Tablet") && st.Self.Event.Lat == 32.5 && st.SelfUid == "TABTAK-PC" && st.Snapshot().Count == 1, "manual position: moved");
+
+        // What goes to the TAK Server: marked as entered by hand, and read back as a user that goes stale.
+        string rep = TakFraming.SelfReport(st.Self.Event, "Alpha 1", "0.9.49");
+        var read = CotParser.Parse(rep).Single();
+        Check(rep.Contains("how=\"h-e\"") && rep.Contains("geopointsrc=\"USER\"") && read.Remarks == TrackStore.ManualRemark && read.ManualFix && read.IsLive && !rep.Contains("<track"), "manual position: reported as entered by hand, still a live user");
+        string gpsRep = TakFraming.SelfReport(Me("S", 32), "Hawg 1", "0.9.49");
+        Check(gpsRep.Contains("how=\"m-g\"") && !gpsRep.Contains("precisionlocation") && !gpsRep.Contains("<remarks"), "manual position: a GPS report is unchanged");
+        Check(!CotParser.Parse(rep.Replace("<takv", "<x")).Single().IsLive, "manual position: a hand-placed marker (no takv) is still a mark");
+        st.Apply(read, FeedRole.Team);
+        Check(st.ManualActive && st.Self.ExpiresUtc == DateTime.MaxValue, "manual position: our own report coming back changes nothing");
+        st.Apply(new CotEvent { Uid = "x", Type = "t-x-d-d", DeleteTarget = "TABTAK-PC" }, FeedRole.Team);
+        Check(st.Self != null, "manual position: nor does its removal by the server");
+
+        // Real GPS takes over.
+        st.Apply(Me("ARMA-1", 33), FeedRole.Self);
+        Check(!st.ManualActive && back == 1 && st.SelfUid == "ARMA-1" && st.Self.Event.Lat == 33 && st.Snapshot().Count == 1 && st.GpsLive && st.GpsUid == "ARMA-1", "manual position: GPS replaces it");
+        Check(!st.SetManual(32, 36, double.NaN, "TABTAK-PC", "Tablet") && !st.ManualActive, "manual position: refused while GPS is arriving");
+        st.Self.ReceivedUtc = DateTime.UtcNow.AddSeconds(-11);
+        Check(st.SetManual(32, 36, double.NaN, "TABTAK-PC", "Tablet") && st.SelfUid == "ARMA-1" && st.Self.Event.Callsign == "Hawg 1" && st.Self.Event.Type == "a-f-A-M-H" && st.Self.Event.GroupName == "Cyan" && double.IsNaN(st.Self.Event.Course), "manual position: after GPS is lost we stay the same user, without its course");
+        st.CancelManual();
+        Check(!st.ManualActive && st.Self?.Event.Lat == 33 && back == 1, "manual position: cancelling shows the last GPS position again");
+        st.SetManual(32, 36, double.NaN, "TABTAK-PC", "Tablet"); st.Apply(Me("ARMA-1", 34), FeedRole.Self);
+        Check(!st.ManualActive && back == 2 && st.Self.Event.Lat == 34 && st.Self.Trail.Count == 1, "manual position: GPS with the same uid replaces it, and no trail joins the two");
+        var gone = new TrackStore(); gone.SetManual(1, 2, double.NaN, "TABTAK-PC", "Tablet"); gone.CancelManual();
+        Check(gone.Self == null && gone.SelfUid == null && gone.Snapshot().Count == 0, "manual position: cancelled with no GPS before, there is no own position");
     }
 
     static int FreePort() { var l = new TcpListener(IPAddress.Loopback, 0); l.Start(); int p = ((IPEndPoint)l.LocalEndpoint).Port; l.Stop(); return p; }
