@@ -1,4 +1,4 @@
-// Builds the PDF button guide: node build.js <shots dir> <version> <out.pdf> [changes.html]
+// Builds the PDF button guide: node build.js <shots dir> <version> <out.pdf> [changes.html] [chat.html]
 // <shots dir> is <release-check out>/feature-check/guide: the release check takes the screenshots.
 const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
 const { chromium } = require('playwright');
@@ -22,7 +22,7 @@ let html = fs.readFileSync(path.join(__dirname, 'guide.html'), 'utf8')
   .replace('{{DATE}}', new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }))
   .replace('{{CHANGES}}', changesFile ? fs.readFileSync(changesFile, 'utf8') : '')
   .replace('{{CHAT}}', chatFile ? fs.readFileSync(chatFile, 'utf8') : '');
-// Chat is off until its route is decided: leave its sections out unless a chat description is given.
+// The chat and groups sections need the chat description (tools/guide/chat.html) as the fifth argument.
 if (!chatFile) html = html.replace(/<!--chat:start-->[\s\S]*?<!--chat:end-->/g, '');
 const tmp = path.join(S, 'guide.html'); fs.writeFileSync(tmp, html);
 (async () => {
