@@ -4,5 +4,6 @@
   "notes": "Changing the tablet's size no longer leaves a red X. New: set your position by hand without GPS, the docked map stays on you, and a warning when the TAK Server doesn't work. Panning while zoomed in is smooth again.",
   "download": "https://github.com/Roborob1234/TABTAK-Public/releases/download/v0.9.49/TABTAK-0.9.49-public.zip",
   "size": 11680526,
-  "sha256": "49a0b1dad3816532ac43e5d635a5d8f7c4843d2c53ee7a7924b53fb297c223d1"
+  "sha256": "49a0b1dad3816532ac43e5d635a5d8f7c4843d2c53ee7a7924b53fb297c223d1",
+  "signature": "HMZDvwUDif7NAP3Sq8x5y5S8cllj45zAocC6CQAp3+Ik3R4qc8xBpEKdDCqeiJPr2aVgR08qFi+KUQKDPw0JnhQ/qszimByVOcDxonl16GRiqZkk51JWOwT+u7tbhG2UKud/cLnBy4S3EXfr1Wei03K2tUdD3cmxC3tg7XxuiaU+65rZ8i+8kh4yi4uWwFVxpqrpo1WF9U+k4pueYcWKF044X/AOB3JyRhp1mAfbJJZDyA2+4Gjt/BnfezPTBpIq6xzbOvhS96Ez2ubUuNcvvmHfKe9odWBCk8aN3UYi56+iKS+hIIWTOzw5RiBsnMp+wDmWXO+UMZCs+n4iO2zNPK7KuDNvZLCjQlX3OMaYDCsAyfM9yrfXNY/78wV8E4ByGRg8J3+oYuWn/2GSuObwY6PCWH4t2nMi42cXdMF/QWtqfMKXEe69vphcFK0m+nyS4Y2OdrZc92/ZXv3sLrxnSUrLUGnAs6Xgt7EyUR8bEYLWwKSRbTnplPY6+UOGQ6kA"
 }
