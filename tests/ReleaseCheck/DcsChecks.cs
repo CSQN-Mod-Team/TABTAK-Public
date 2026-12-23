@@ -22,10 +22,13 @@ static partial class Program
         Check(area, "its details name the aircraft", () => Map.DetailLines(Get(uid), null).Contains("DCS World aircraft: A-10C II"));
 
         // It moves on by itself: found under the pointer where it has flown to, not where it reported.
+        // Zoomed out until a pixel is 0.3 s of flight: at zoom 14 it is 0.04 s, less than a slow PC takes to draw.
+        Map.View.Zoom = 11; Repaint();
         System.Threading.Thread.Sleep(1000);
         Check(area, "a second later it has moved and asks to be drawn again", () => Map.DcsMoved());
         Repaint();
         Check(area, "drawn, it does not ask again at once", () => !Map.DcsMoved());
+        Map.View.Zoom = 14;
         Own(lon); Repaint(); Pump(1500);
         double mLon = 111320 * Math.Cos(lat * Math.PI / 180);
         double flown = (DateTime.UtcNow - Get(uid).ReceivedUtc).TotalSeconds * 200;

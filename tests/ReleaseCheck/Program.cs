@@ -3169,6 +3169,7 @@ static partial class Program
         // TABTAK_GATE_ONLY=groups runs just the group chat checks.
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "groups") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); GroupChatChecks(); return; }
         // TABTAK_GATE_ONLY=gars runs just the GARS grid checks.
+        if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "dcs") { Pump(1500); DcsChecks(); return; }
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "gars") { Pump(1500); GarsChecks(); return; }
         // TABTAK_GATE_ONLY=imagery runs just the checks that picking imagery keeps the view.
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "imagery") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); ImageryViewChecks(); return; }
