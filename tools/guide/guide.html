@@ -82,6 +82,7 @@ code { font: 9.5pt "DejaVu Sans Mono", monospace; background: #f1f1f1; padding: 
 <tr><td class="b">9-line</td><td>Builds a CAS 9-line on the map and sends it the way TAK does, so ArmaTAK fills your BCE 9-line page and TAK users can open it. See <i>CAS 9-line</i>.</td></tr>
 <tr><td class="b">Range &amp; bearing</td><td>While on, draws a thin amber line from your own position to the cursor (or the tablet pointer), with bearing and range, e.g. "R&amp;B 090°T  1.00 km" (degrees true, or magnetic like "085°M" when Settings &gt; Bearings is set to magnetic), shown bottom left above the grid readout (or beside the cursor: Settings &gt; Range &amp; bearing readout). On or off is remembered between sessions.</td></tr>
 <tr><td class="b">MGRS grid</td><td>Turns MGRS grid lines on or off: every 100 km, 10 km, 1 km or 100 m as you zoom, labelled at the edges. See <i>MGRS grid and Go to</i>. On or off is remembered.</td></tr>
+<tr><td class="b">GARS grid</td><td>Turns GARS grid lines on or off, in place of the MGRS ones. See <i>GARS grid</i>. On or off is remembered.</td></tr>
 <tr><td class="b">Go to</td><td>Type a grid, a lat/lon, a callsign or a marker name; the map goes there. See <i>MGRS grid and Go to</i>.</td></tr>
 <tr><td class="b">Labels</td><td>Turns callsign and marker names on or off. Labels that would overlap are moved or hidden, so your own label always wins.</td></tr>
 <tr><td class="b">Trails</td><td>Turns the breadcrumb trail behind moving contacts on or off.</td></tr>
@@ -143,6 +144,7 @@ code { font: 9.5pt "DejaVu Sans Mono", monospace; background: #f1f1f1; padding: 
 <tr><td class="b">● World map behind the imagery</td><td>On by default. A built-in world map (coastlines, borders, country and town names, Natural Earth) is drawn behind your imagery, so zooming out past it never shows a black screen. Works offline.</td></tr>
 <tr><td class="b">● Outline of the imagery</td><td>Draws a light blue line around the area your imagery covers.</td></tr>
 <tr><td class="b">● MGRS grid lines</td><td>The same as the MGRS grid tool. Below it, <b>White</b>, <b>Black</b>, <b>Yellow</b> and <b>Cyan</b> set the colour of the lines and labels (white by default; black shows best on snow and desert, yellow and cyan on dark imagery).</td></tr>
+<tr><td class="b">○ GARS grid lines</td><td>The same as the GARS grid tool. One grid shows at a time, and both use the colour picked here.</td></tr>
 <tr><td class="b">Go to a grid…</td><td>Opens <b>Go to</b>.</td></tr>
 <tr><td class="b">Advanced settings…</td><td>At the bottom: your own imagery and every map on this PC (below).</td></tr>
 </table></div></div>
@@ -187,6 +189,17 @@ code { font: 9.5pt "DejaVu Sans Mono", monospace; background: #f1f1f1; padding: 
 </table>
 <p>Press <b>Enter</b> or <b>Go</b>. The map stops following you, centres on the middle of the square the grid names and zooms so the whole square shows; the square is outlined in pink and its middle marked with a pink ring. The page shows the grid, lat/lon, elevation (ft MSL) and range and bearing from you. <b>Show it again</b> goes back there, <b>Drop a marker here</b> puts a marker on its middle (and on the Arma map), <b>Clear</b> takes the pink mark away. A grid that can't be right says why (for example <i>AJ is not a 100 km square in zone 35</i>).</p>
 <p>Inside the tablet you may need Start &gt; Use tablet keyboard to type.</p></div></div>
+
+<h2 class="page">GARS grid</h2>
+<div class="fig"><img src="{{SHOTS}}/gars-grid.png"></div>
+<p>The Global Area Reference System names areas instead of points, for deconfliction and for splitting up a search. Tap <b>GARS grid</b> in the ≡ menu (or Maps &gt; <b>GARS grid lines</b>). To keep it on the top bar, use ≡ &gt; <b>Edit top bar…</b> It takes the place of the MGRS grid lines, and turning those on takes GARS off.</p>
+<table>
+<tr><th>Zoom</th><th>Cells</th><th>Name</th></tr>
+<tr><td>Zoomed out</td><td>30 minutes of latitude and longitude</td><td><b>411LV</b>: column 411, row LV</td></tr>
+<tr><td>Closer</td><td>15 minute quadrants: 1 north-west, 2 north-east, 3 south-west, 4 south-east</td><td><b>411LV1</b></td></tr>
+<tr><td>Closer still</td><td>5 minute squares, numbered 1 to 9 like a telephone keypad (1 north-west, 9 south-east)</td><td><b>411LV16</b></td></tr>
+</table>
+<p>A 5 minute square is about 9 km from north to south, so most Arma terrains cover only a few. Zoomed in further, the name of the square you are looking at stays at the top of the map. While the grid is on, the position readout at the bottom left gives the GARS reference after the MGRS grid. Zoomed far out, TABTAK asks you to zoom in.</p>
 
 <h2>No GPS: set your position by hand</h2>
 <div class="two">

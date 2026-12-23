@@ -14,8 +14,8 @@ A small Windows Cursor-on-Target (CoT) map client for Arma 3. It listens for the
 - Contacts, markers, drawings, routes and SPIs from ArmaTAK, ATAK and WinTAK, drawn with MIL-STD-2525C symbols
   (milsymbol, MIT) and 2525C tactical graphics. Altitudes and elevations in ft MSL.
 - Maps that follow the Arma terrain ArmaTAK reports (ATAK `customMapSource` XMLs, MBTiles, tile folders,
-  GeoTIFF and world-file imagery), a built-in offline world map, DTED and GeoTIFF elevation, MGRS grid lines and
-  **Go to**.
+  GeoTIFF and world-file imagery), a built-in offline world map, DTED and GeoTIFF elevation, MGRS or GARS grid
+  lines and **Go to**.
 - Drop markers and draw shapes (circle, rectangle, ellipse, polyline, free draw) that appear on the Arma map
   through ArmaTAK; range and bearing, true or magnetic.
 - Chat with other players through ArmaTAK's player chat relay (no cTab and nothing in Arma's chat).

@@ -59,6 +59,8 @@ namespace ArmaTakMap
         public bool WorldMap = true, ImageryOutline = true;
         /// <summary>v0.9.33: MGRS grid lines on the map, and their colour (white, black, yellow or cyan).</summary>
         public bool MgrsGrid = false;
+        /// <summary>GARS grid lines instead of the MGRS ones.</summary>
+        public bool GarsGrid = false;
         public string GridColour = "white";
         public string Toolbar = "basemap,contacts,chat,marker,shapes,rangebearing,mgrsgrid,labels,trails,fit,network,emergency";
         public static readonly string[] GridColours = { "white", "black", "yellow", "cyan" };
@@ -300,6 +302,7 @@ namespace ArmaTakMap
             if (!new[] { "circle", "rectangle", "ellipse", "polyline", "free" }.Contains(s.Shape)) s.Shape = "circle";
             s.WorldMap = B("WorldMap", s.WorldMap); s.ImageryOutline = B("ImageryOutline", s.ImageryOutline);
             s.MgrsGrid = B("MgrsGrid", s.MgrsGrid);
+            s.GarsGrid = B("GarsGrid", s.GarsGrid);
             s.GridColour = Str("GridColour", s.GridColour).Trim().ToLowerInvariant();
             if (!GridColours.Contains(s.GridColour)) s.GridColour = "white";
             s.RangeBearingLabel = Str("RangeBearingLabel", s.RangeBearingLabel).Trim().ToLowerInvariant() == "cursor" ? "cursor" : "corner";
@@ -413,6 +416,7 @@ namespace ArmaTakMap
                     "ImageryOutline=" + ImageryOutline.ToString().ToLowerInvariant(),
                     "# MGRS grid lines on the map (true/false) and their colour: white, black, yellow or cyan",
                     "MgrsGrid=" + MgrsGrid.ToString().ToLowerInvariant(),
+                    "GarsGrid=" + GarsGrid.ToString().ToLowerInvariant(),
                     "GridColour=" + GridColour,
                     "# Pointer drawn by the map inside the tablet (its own pointer is hidden behind Windows apps): auto, on or off",
                     "Pointer=" + Pointer,

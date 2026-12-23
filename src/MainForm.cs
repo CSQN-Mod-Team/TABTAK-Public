@@ -61,7 +61,7 @@ namespace ArmaTakMap
             Iconsets.Load(Iconsets.Folder(settings));
             LayerFilter.Load(settings.HiddenLayers);   // v0.9.31
             _map.ShowWorld = settings.WorldMap; _map.ShowImageryOutline = settings.ImageryOutline;
-            _map.ShowMgrsGrid = settings.MgrsGrid; _map.GridColor = GridColourOf(settings.GridColour);
+            _map.ShowMgrsGrid = settings.MgrsGrid; _map.ShowGarsGrid = settings.GarsGrid && !settings.MgrsGrid; _map.GridColor = GridColourOf(settings.GridColour);
             _map.GotoClicked += () => ShowPage("goto");   // v0.9.33: tap the grid readout to type a grid
             _map.Tag = $"{settings.SelfPort} / CoT port {settings.TeamPort}";
             // Always open locked to self. The map centres on the first own-position fix and follows it;
@@ -181,6 +181,7 @@ namespace ArmaTakMap
                 _dirty = true;
             }, () => _map.ShowRangeBearing);
             T("mgrsgrid", "MGRS grid", "grid", ToggleGrid, () => _map.ShowMgrsGrid);
+            T("garsgrid", "GARS grid", "gars", ToggleGars, () => _map.ShowGarsGrid);
             T("goto", "Go to", "goto", () => TogglePage("goto"), () => _page == "goto");
             T("labels", "Labels", "labels", () => { _map.ShowLabels = !_map.ShowLabels; _dirty = true; }, () => _map.ShowLabels);
             T("trails", "Trails", "trails", () => { _map.ShowTrails = !_map.ShowTrails; _dirty = true; }, () => _map.ShowTrails);
@@ -692,9 +693,10 @@ namespace ArmaTakMap
             }, _map.ShowImageryOutline);
             Side.Text("Land, borders and place names from Natural Earth (public domain), built in and offline. It fills in wherever the imagery has no tiles.", Color.Gray, 12);
 
-            // v0.9.33: MGRS grid lines and their colour.
-            Side.Heading("MGRS grid");
+            // v0.9.33: MGRS grid lines and their colour; GARS is the other choice.
+            Side.Heading("Grid lines");
             Side.Button((_map.ShowMgrsGrid ? "● " : "○ ") + "MGRS grid lines", () => { ToggleGrid(); ShowPage("basemap"); }, _map.ShowMgrsGrid);
+            Side.Button((_map.ShowGarsGrid ? "● " : "○ ") + "GARS grid lines", () => { ToggleGars(); ShowPage("basemap"); }, _map.ShowGarsGrid);
             foreach (var col in Settings.GridColours)
             {
                 string c = col;
@@ -703,7 +705,7 @@ namespace ArmaTakMap
                     _settings.GridColour = c; _map.GridColor = GridColourOf(c); _settings.Save(); _dirty = true; ShowPage("basemap");
                 }, _settings.GridColour == c, half: true);
             }
-            Side.Text("Lines every 100 km, 10 km, 1 km or 100 m, the finest that fits as you zoom. Eastings are labelled along the top, northings down the right edge, and each 100 km square's letters sit in its middle when zoomed out.", Color.Gray, 12);
+            Side.Text("One grid shows at a time. MGRS: lines every 100 km, 10 km, 1 km or 100 m, the finest that fits as you zoom. Eastings are labelled along the top, northings down the right edge, and each 100 km square's letters sit in its middle when zoomed out. GARS: 30 minute cells (411LV), then 15 minute quadrants (411LV1) and 5 minute keypad squares (411LV16) as you zoom in.", Color.Gray, 12);
             Side.Button("Go to a grid…", () => ShowPage("goto"));
             Side.Button("Advanced settings…", () => ShowPage("mapsadvanced"));
         }
@@ -1375,8 +1377,16 @@ namespace ArmaTakMap
 
         void ToggleGrid()
         {
-            _map.ShowMgrsGrid = !_map.ShowMgrsGrid;
-            _settings.MgrsGrid = _map.ShowMgrsGrid; _settings.Save();   // remembered even if TABTAK is killed with Arma
+            ShowGrid(mgrs: !_map.ShowMgrsGrid, gars: false);
+        }
+
+        void ToggleGars() => ShowGrid(mgrs: false, gars: !_map.ShowGarsGrid);
+
+        /// <summary>One grid at a time: they share the colour, and two sets of lines and labels can't be told apart.</summary>
+        void ShowGrid(bool mgrs, bool gars)
+        {
+            _settings.MgrsGrid = _map.ShowMgrsGrid = mgrs; _settings.GarsGrid = _map.ShowGarsGrid = gars;
+            _settings.Save();   // remembered even if TABTAK is killed with Arma
             _dirty = true; _map.Invalidate();
         }
 
@@ -2318,7 +2328,7 @@ namespace ArmaTakMap
             _settings.HiddenLayers = LayerFilter.Save();
             _settings.Labels = _map.ShowLabels; _settings.Trails = _map.ShowTrails; _settings.PanPad = _map.ShowPanPad; _settings.Pointer = _map.PointerMode; _settings.RangeBearing = _map.ShowRangeBearing; _settings.RangeBearingLabel = _map.RbLabelPlace;
             _settings.WorldMap = _map.ShowWorld; _settings.ImageryOutline = _map.ShowImageryOutline;
-            _settings.MgrsGrid = _map.ShowMgrsGrid;
+            _settings.MgrsGrid = _map.ShowMgrsGrid; _settings.GarsGrid = _map.ShowGarsGrid;
             _settings.ShowList = _page == "contacts";
             _settings.Save();
         }
