@@ -54,10 +54,11 @@ namespace ArmaTakMap
         /// <summary>
         /// Which account to use. In Arma (ArmaTAK feeds our position) the account ArmaTAK hands out for the slot wins,
         /// even an empty one ("no account for your slot"), so a player on another side never ends up on BLUFOR's
-        /// picture. Then the one typed in, then the built-in one: outside Arma ("outside"), or also in Arma when
-        /// ArmaTAK hands out nothing at all ("always"). <paramref name="armaFresh"/>: ArmaTAK's last account is recent.
+        /// picture. Then the one typed in, then the built-in (planning) one: outside Arma, and in a mission that hands out
+        /// nothing at all, once ArmaTAK has had its time ("outside", <paramref name="armaSilent"/>) or without waiting
+        /// ("always"). <paramref name="armaFresh"/>: ArmaTAK's last account is recent.
         /// </summary>
-        public static TakServerProfile Choose(bool linkOn, TakServerProfile arma, bool armaFresh, bool inArma,
+        public static TakServerProfile Choose(bool linkOn, TakServerProfile arma, bool armaFresh, bool inArma, bool armaSilent,
             TakServerProfile manual, TakServerProfile builtIn, string builtInMode)
         {
             var none = new TakServerProfile();
@@ -66,7 +67,7 @@ namespace ArmaTakMap
             if (armaApplies && !arma.IsEmpty) return arma;
             if (manual != null && !manual.IsEmpty) return manual;
             bool builtInOk = builtIn != null && !builtIn.IsEmpty && builtInMode != "off"
-                && (builtInMode == "always" ? !armaApplies : !inArma);
+                && (!inArma && builtInMode != "always" || !armaApplies && (armaSilent || builtInMode == "always"));
             if (builtInOk) return builtIn;
             return armaApplies ? arma : none;
         }

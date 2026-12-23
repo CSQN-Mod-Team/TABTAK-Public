@@ -13,6 +13,10 @@ What changed in each TABTAK version, newest first. Downloads are on the
 - **GARS grid**, in the menu and on the Maps page: lines and names for 30 minute cells, 15 minute quadrants and 5 minute
   keypad squares as you zoom in. It shows instead of the MGRS grid lines, in the same colour. While it is on, the
   position readout at the bottom left gives the GARS reference after the MGRS grid. It is off until you turn it on.
+- In an Arma mission that hands out no TAK Server account, TABTAK goes back to the ready-made planning account after 90
+  seconds and says so. Before, it stayed off the server until you set **Use it** to **always**. An account the mission
+  hands out still goes first, also when it comes later. A slot that ArmaTAK says has no account stays off the server.
+- An account from the last mission is no longer kept in the next one.
 
 ## 0.9.50 (2026-12-23)
 
