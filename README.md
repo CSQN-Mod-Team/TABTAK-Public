@@ -228,6 +228,11 @@ While connected, your position, markers, drawings and chat go to the TAK Server,
 Arma (ArmaTAK's TAK Server sync) and everyone else; what the server sends is drawn on the map. Without a
 connection everything goes to ArmaTAK as before. `TakServer=false` in settings.ini turns the link off.
 
+A warning comes up over the map when the link doesn't work: no connection for 15 seconds (or one that keeps
+dropping), a server that takes the login but then sends nothing for 45 seconds, or Data Sync timing out three times
+in a row. It says why, and goes away by itself when the server works again. **Close** keeps it away until the next
+outage.
+
 ## Markers on the Arma map
 
 Tap **Drop marker**, then tap the map. The marker goes to ArmaTAK's *TAK chat input port* (Addon

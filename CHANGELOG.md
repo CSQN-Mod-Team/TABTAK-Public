@@ -3,6 +3,11 @@
 What changed in each TABTAK version, newest first. Downloads are on the
 [Releases page](https://github.com/Roborob1234/TABTAK-Public/releases). Add a section here with every version bump.
 
+## Next version
+
+- A warning comes up over the map when the TAK Server can't be reached, keeps dropping the connection, or takes the
+  login and then doesn't answer. It says why and goes away by itself when the server works again.
+
 ## 0.9.47 (2026-12-23)
 
 - TAK Server: TABTAK connects again after the link drops. With a built-in or plugin account, every retry failed

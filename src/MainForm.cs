@@ -1173,6 +1173,7 @@ namespace ArmaTakMap
                     : $"\nAccount: {_tak.Profile.Username}, from ArmaTAK for your slot ({_tak.Profile.RoleLabel})";
                 status.Text = (!_settings.TakServer ? "TAK Server link is off." : _tak.Status) + who
                     + (_tak.Connected ? $"\n{_tak.Received} received, {_tak.Sent} sent" : "")
+                    + (_tak.Connected && _takHealth.Current != TakHealth.Fault.None ? "\n" + _takHealth.Title + ". " + TakFault : "")
                     + (_tak.Connected && _tak.MissionStatus != "" ? "\n" + _tak.MissionStatus : "");
             };
             _refreshPage();
@@ -2022,6 +2023,7 @@ namespace ArmaTakMap
             if (InArma != _loggedInArma) { _loggedInArma = InArma; AppLog.Info(_loggedInArma ? "In an Arma mission (own position arriving from ArmaTAK)." : "Not in an Arma mission (no own position from ArmaTAK for 60 s)."); }
             if (_store.Expire()) _dirty = true;
             EmergencyTick();
+            TakHealthTick();
             PointerTick();
             MedevacTick();
             PluginTick();
