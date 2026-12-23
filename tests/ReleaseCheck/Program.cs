@@ -789,15 +789,15 @@ static partial class Program
             && PanelButton("Connect") != null && PanelButton("Forget") != null);
         var link = (TakServerLink)Field(Form, "_tak");
         // v0.9.20 built-in BLUFOR account. By now ArmaTAK has fed our position (we are "in Arma"): with the default
-        // "when not in Arma" it steps aside; "always" puts it back; "never" keeps it off.
-        Check("takserver", "the page shows the built-in BLUFOR account and its 'Use it' switch", () => PanelButton("Use it: when not in Arma") != null
+        // "when Arma gives none" it waits for the mission's own; "always" puts it back; "never" keeps it off.
+        Check("takserver", "the page shows the built-in BLUFOR account and its 'Use it' switch", () => PanelButton("Use it: when Arma gives none") != null
             && Map.Side.Items.OfType<TextItem>().Any(t => t.Text.StartsWith("Built-in account ") && t.Text.Contains("(BLUFOR) on ") && t.Text.Contains(", certificate valid to")));
         Send(SelfPort, Ev("SELF-1", "a-f-G-U-C", 39.85, 25.2, "Me")); Pump(300);
         Call(Form, "UseTakServer"); Pump(200);
-        Check("takserver", "in an Arma mission that hands out no account, the built-in account steps aside", () => WaitFor(() => link.Profile != null && link.Profile.IsEmpty && !link.Connected));
+        Check("takserver", "in an Arma mission, the built-in account first waits for the mission's own", () => WaitFor(() => link.Profile != null && link.Profile.IsEmpty && !link.Connected));
         if (Extras)
         {
-        Tap(PanelButton("Use it: when not in Arma").Rect); Pump(300);
+        Tap(PanelButton("Use it: when Arma gives none").Rect); Pump(300);
         Check("takserver", "'Use it: always' keeps the built-in account in such a mission", () => Live.TakBuiltIn == "always" && WaitFor(() => link.Profile != null && link.Profile.BuiltIn)
             && WaitFor(() => { Repaint(); return Map.Side.Items.OfType<TextItem>().First().Text.Contains("built into TABTAK (BLUFOR)"); }));
         Tap(PanelButton("Use it: always").Rect); Pump(300);

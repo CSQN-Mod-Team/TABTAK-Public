@@ -15,6 +15,7 @@
     <Compile Include="../src/Network.cs" />
     <Compile Include="../src/DcsAircraft.cs" />
     <Compile Include="../src/TakHealth.cs" />
+    <Compile Include="../src/MissionAccount.cs" />
     <Compile Include="../src/Emergency.cs" />
     <Compile Include="../src/Medevac.cs" />
     <Compile Include="../src/Video.cs" />

@@ -89,26 +89,35 @@ static partial class Program
         }
         Check(A, "and none for a slot without an account", () => link.Profile.IsEmpty && Map.Popup == null);
 
-        // In a mission with a ready-made account that waits for ArmaTAK's, which never comes (the 90 s are skipped).
+        // In a mission with a ready-made (planning) account that waits for ArmaTAK's, which never comes (the 90 s are skipped).
         string mode = Live.TakBuiltIn; var given = Field(Form, "_armaAccount");
+        const string B = "planning account";
+        Func<string> top = () => { Repaint(); return Map.Side.Items.OfType<TextItem>().First().Text; };
         try
         {
             Send(SelfPort, Ev("SELF-1", "a-f-G-U-C", 39.8533, 25.21, "Me")); Pump(500);
             Live.TakBuiltIn = "outside";
             BuiltInTak.SetPlugin("test", File.ReadAllBytes(Path.Combine(certs, "tak.p12")), System.Text.Encoding.UTF8.GetBytes("host = 127.0.0.1\nstream_port = " + closed + "\nrole = west\n"),
                 File.ReadAllBytes(Path.Combine(certs, "ca.cer")), "test");
-            SetField(health, "_good", DateTime.UtcNow.AddSeconds(-95)); Pump(600);
-            Check(A, "ArmaTAK said this slot has no account: that is an answer, no warning", () => link.Profile.IsEmpty && Map.Popup == null);
-            SetField(Form, "_armaAccount", null); Pump(600);
-            Check(A, "no account from ArmaTAK yet: it waits before it warns", () => link.Profile.IsEmpty && Map.Popup == null);
-            SetField(health, "_good", DateTime.UtcNow.AddSeconds(-95));
-            Check(A, "a mission that hands out no account: it says so and what to do", () => WaitFor(() => Map.Popup != null) && Map.Popup.Title == "No TAK Server account in this mission"
-                && Map.Popup.Text.Contains("127.0.0.1") && Map.Popup.Text.Contains("'Use it' to 'always'"));
-            Shot("tak-warning-no-account");
-            Tap(PopupButtonRect("TAK Server page")); Pump(300);
-            Check(A, "the TAK Server page says it too", () => Page == "takserver" && Map.Side.Items.OfType<TextItem>().First().Text.Contains("No TAK Server account in this mission"));
-            Live.TakBuiltIn = "always"; Call(Form, "UseTakServer"); Pump(600);
-            Check(A, "set to 'always' it uses the ready-made account and the warning is over", () => !link.Profile.IsEmpty && Map.Popup == null && health.Current == TakHealth.Fault.None);
+            SetField(given, "_since", DateTime.UtcNow.AddSeconds(-95)); Call(Form, "UseTakServer"); Pump(300);
+            Check(B, "ArmaTAK said this slot has no account: that is an answer, no planning account", () => link.Profile.IsEmpty);
+            SetField(Form, "_armaAccount", new MissionAccount()); Call(Form, "UseTakServer"); ShowPageNow("takserver"); Pump(300);
+            Check(B, "joining a mission it waits for the mission's own account, and the page says so", () => link.Profile.IsEmpty && WaitFor(() => top().Contains("Waiting up to 90 seconds")));
+            Map.Toast = null; SetField(Field(Form, "_armaAccount"), "_since", DateTime.UtcNow.AddSeconds(-95));
+            Check(B, "a mission that hands out no account: TABTAK goes to the planning account by itself", () => WaitFor(() => link.Profile.BuiltIn && link.Profile.FromPlugin == "test"));
+            Check(B, "it says so, on the map and on the page", () => Map.Toast == "This mission has no TAK Server account. Using the planning account (BLUFOR)." && WaitFor(() => top().Contains("so you are on the planning account")));
+            Shot("tak-planning");
+            Map.Toast = null; Pump(2500);
+            Check(B, "it says it once", () => Map.Toast == null && link.Profile.BuiltIn);
+            Send(TeamPort, TakAccount("127.0.0.1", closed, "late"));
+            Check(B, "an account that ArmaTAK hands out late takes over", () => WaitFor(() => link.Profile.Username == "late"));
+            Send(TeamPort, TakAccount("", closed, ""));
+            Check(B, "'no account for your slot' takes it off the server", () => WaitFor(() => link.Profile.IsEmpty));
+            SetField(Form, "_armaAccount", new MissionAccount()); Live.TakBuiltIn = "off"; Call(Form, "UseTakServer");
+            SetField(Field(Form, "_armaAccount"), "_since", DateTime.UtcNow.AddSeconds(-95)); Call(Form, "UseTakServer"); Pump(300);
+            Check(B, "set to 'never' there is no fallback", () => link.Profile.IsEmpty);
+            Live.TakBuiltIn = "always"; SetField(Form, "_armaAccount", new MissionAccount()); Call(Form, "UseTakServer"); Pump(300);
+            Check(B, "set to 'always' it doesn't wait", () => link.Profile.BuiltIn);
         }
         finally
         {
