@@ -481,7 +481,7 @@ static partial class Program
             string manual = Path.Combine(Settings.UserDir, Docs.ManualName(Settings.AppVersion));
             Check("help docs", "User manual writes the manual out of the EXE as a PDF and opens it", () => opened.Count == 1 && opened[0] == manual && File.Exists(manual)
                 && new FileInfo(manual).Length > 100000 && System.Text.Encoding.ASCII.GetString(File.ReadAllBytes(manual), 0, 5) == "%PDF-");
-            Check("help docs", "the page says where the manual is", () => Map.Side.Items.OfType<TextItem>().Any(t => t.Text.Contains(manual) && t.Text.Contains("Alt+Tab")));
+            Check("help docs", "the page says where the manual is", () => Map.Side.Items.OfType<TextItem>().Any(t => t.Text.Contains(manual) && t.Text.Contains("PDF reader")));
             DateTime stamp = File.GetLastWriteTimeUtc(manual);
             Tap(PanelButton("User manual").Rect); Pump(200);
             Check("help docs", "opening it again reuses the same file", () => opened.Count == 2 && File.GetLastWriteTimeUtc(manual) == stamp);

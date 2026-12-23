@@ -32,12 +32,13 @@ namespace ArmaTakMap
                         new PopupButton { Text = "Close", Run = CloseTakWarning },
                     },
                 };
+            want = _notice ?? want;   // a message waiting for OK comes first
             if (want?.Title == _map.Popup?.Title && want?.Text == _map.Popup?.Text) return;
             _map.Popup = want;
             _dirty = true;
         }
 
-        void CloseTakWarning() { _takHealth.Dismiss(); _map.Popup = null; _dirty = true; }
+        void CloseTakWarning() { _takHealth.Dismiss(); _map.Popup = _notice; _dirty = true; }
 
         /// <summary>What is wrong with the TAK Server link, or "".</summary>
         string TakFault => _takHealth.Describe(_tak.Profile?.Host, _tak.LastError);

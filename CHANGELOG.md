@@ -24,6 +24,17 @@ What changed in each TABTAK version, newest first. Downloads are on the
 - A private message sent through a TAK Server goes to that person only. The server used to pass it to everyone. One that
   comes in opens a conversation with its sender, so your answer goes back to them.
 - Other TABTAK users on the TAK Server are listed in Contacts and can be messaged.
+- **Better inside Rabbit Field Tablet.** Needs no change to the tablet.
+  - The tablet can take in a TABTAK that already runs on the desktop. Before, it waited for a window that never came. An
+    existing tablet entry has to be updated once: tap the notice at start, or press Settings > **Add to Field Tablet**.
+  - Over the game, a click on TABTAK no longer takes the keyboard from Arma, and neither do messages (they show on the
+    map) or starting TABTAK a second time.
+  - A text box no longer looks active after Enter or a tap on the map, when typing goes back to Arma.
+  - Only one pointer shows. TABTAK draws its own only where the Windows pointer can't be seen.
+  - Docked or not is told from where the tablet docks, also when it opens small. A tablet in its own window never locks
+    the map on you.
+  - **Data packages** and **Maps > Advanced settings** list the files in the tablet's My Files that they can open.
+  - The user manual and button guide go on the tablet's desktop, where the tablet opens them, instead of behind Arma.
 - TABTAK's home on GitHub moved to CSQN-Mod-Team/TABTAK-Public. The update check, the download page and bug reports use
   the new address, also where settings.ini still has the old one. Releases at the old address are still accepted.
 

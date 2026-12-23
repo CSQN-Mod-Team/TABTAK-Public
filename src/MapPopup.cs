@@ -12,6 +12,8 @@ namespace ArmaTakMap
     {
         public string Title, Text;
         public PopupButton[] Buttons = new PopupButton[0];
+        /// <summary>May cover the side panel where the map beside it is too narrow for the card (the docked tablet).</summary>
+        public bool OverPanel;
     }
 
     // Drawn by the map like the rest of the UI: a real window or message box would not show in the Field Tablet.
@@ -24,6 +26,7 @@ namespace ArmaTakMap
 
         /// <summary>Not while a tap on the map means something (placing, drawing): the card would be in the way.</summary>
         bool PopupUp => Popup != null && PlaceAt == null && Drawing == null;
+        bool PopupOverPanel => PopupUp && Popup.OverPanel && VW < S(260);
         bool OnPopup(Point p) => PopupUp && PopupRect.Contains(p);
 
         /// <summary>Draws the card below the banners and notices that end at <paramref name="top"/>.</summary>
@@ -32,7 +35,8 @@ namespace ArmaTakMap
             PopupRect = RectangleF.Empty; PopupButtons.Clear();
             if (!PopupUp) return;
             var amber = Color.FromArgb(255, 176, 32);
-            float pad = S(14), w = Math.Max(S(200), Math.Min(S(420), VW - S(16))), inner = w - pad * 2;
+            float space = PopupOverPanel ? Width : VW;
+            float pad = S(14), w = Math.Max(S(200), Math.Min(S(420), space - S(16))), inner = w - pad * 2;
             using (var ft = new Font("Segoe UI", S(16), FontStyle.Bold, GraphicsUnit.Pixel))
             using (var f = new Font("Segoe UI", S(13.5f), FontStyle.Regular, GraphicsUnit.Pixel))
             using (var fb = new Font("Segoe UI", S(13.5f), FontStyle.Bold, GraphicsUnit.Pixel))
@@ -43,7 +47,7 @@ namespace ArmaTakMap
                 float h = pad + titleH + S(8) + textH + S(12) + btnH + pad;
                 // On a very low window the buttons matter most: keep the whole card in view.
                 float y = Math.Max(S(4), Math.Min(top, Height - h - S(8)));
-                var r = new RectangleF((VW - w) / 2, y, w, h);
+                var r = new RectangleF((space - w) / 2, y, w, h);
                 PopupRect = r;
                 using (var path = RoundRect(r, S(8)))
                 using (var back = new SolidBrush(Color.FromArgb(245, 24, 28, 34)))
