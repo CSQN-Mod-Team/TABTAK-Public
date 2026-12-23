@@ -9,6 +9,8 @@ What changed in each TABTAK version, newest first. Downloads are on the
   Plugins), or you add your own. The built-in world map stays.
 - Updating removes the maps that came from the old built-in map server, unless a plugin brings them. Maps you added
   yourself stay.
+- A plugin can name the map TABTAK opens on (`default_map`) and the terrains it covers. On other terrains that
+  terrain's own map goes up.
 - Maps shows the map server buttons only while a plugin, or your own `TerrainCatalog=`, names one.
 
 ## 0.9.47 (2026-12-23)

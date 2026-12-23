@@ -95,7 +95,7 @@ namespace ArmaTakMap.Plugins
                 else if (!File.Exists(Path.Combine(folder, m.Run))) m.Error = "\"run\" file " + m.Run + " is not in the folder";
                 if (m.Error == null && d.O("provides") is Dictionary<string, object> pv)
                 {
-                    try { m.Provides = PluginProvides.Read(pv, folder); } catch (FormatException ex) { m.Error = ex.Message; }
+                    try { m.Provides = PluginProvides.Read(pv, folder); if (d.ContainsKey("default_map")) m.Provides.ReadDefaultMap(d["default_map"]); } catch (FormatException ex) { m.Error = ex.Message; }
                 }
             }
             catch (Exception ex) { m.Error = "plugin.json can't be read: " + ex.Message; }

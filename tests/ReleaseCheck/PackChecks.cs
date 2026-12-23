@@ -45,6 +45,45 @@ static partial class Program
         else PackChecks("SDK certs", GateExample, "certs-example");
     }
 
+    /// <summary>v0.9.49: a plugin's default map: where TABTAK opens, and on the terrains it covers.</summary>
+    static void DefaultMapChecks(string A, PluginHost host, string dir, string pack, string maps)
+    {
+        string json = Path.Combine(pack, "plugin.json"), plain = File.ReadAllText(json), src = File.ReadAllText(Path.Combine(maps, "TestIsland_Sat.xml"));
+        string mission = Path.Combine(maps, "Mission_Sat.xml"), other = Path.Combine(maps, "OtherLand_Sat.xml"), island = Path.Combine(maps, "TestIsland_Sat.xml");
+        File.WriteAllText(mission, src); File.WriteAllText(other, src);
+        Func<string, string> with = d => plain.Replace("\"api\": 1,", "\"api\": 1, \"default_map\": " + d + ",");
+        Func<Plugin> P = () => host.Plugins.First(x => x.Manifest.Folder == pack);
+        Func<string, string> error = d => { File.WriteAllText(json, with(d)); return PluginManifest.Read(pack).Error ?? ""; };
+        Check(A, "a default map that is not one of its maps is refused", () => error("{\"file\":\"Nope_Sat.xml\"}").Contains("default_map") && error("{\"file\":\"../maps/Mission_Sat.xml\"}").Contains("default_map") && error("\"x\"").Contains("default_map"));
+        File.WriteAllText(json, with("{\"file\":\"Mission_Sat.xml\",\"terrains\":[\"TestIsland\"]}"));
+        var world = Store.GetType().GetProperty("World"); object worldWas = world.GetValue(Store);
+        string terrainWas = Live.Terrain, pinWas = Live.MapPin, pinTerrainWas = Live.MapPinTerrain; bool satWas = Live.StartOnSatellite, mapsWas = Live.TerrainMaps;
+        Live.StartOnSatellite = true; Live.TerrainMaps = true; Live.MapPin = Live.MapPinTerrain = ""; Live.Imagery = island; Live.Terrain = "testisland";
+        Action<string> report = w => { world.SetValue(Store, w); if (w != null) { Call(Form, "FollowTerrain", w); Pump(100); } };
+        report(null);
+        host.Load(dir); host.Enable(P()); Pump(300);
+        Check(A, "turning the plugin on puts its default map up (" + P().Status + ")", () => P().On && Live.Imagery == mission);
+        Check(A, "its page names the map TABTAK opens on", () => P().Manifest.Provides.Describe().Any(l => l.StartsWith("TABTAK opens on")));
+        report("testisland");
+        Check(A, "it stays up on a terrain it covers", () => Live.Imagery == mission);
+        report("otherland");
+        Check(A, "a terrain it does not cover gets its own map", () => Live.Imagery == other);
+        report("testisland");
+        Check(A, "back on a covered terrain it goes up again", () => Live.Imagery == mission);
+        Call(Form, "UseMap", ((List<Tileset>)Call(Form, "AllMaps")).First(t => t.Path == island), true); report("testisland");
+        Check(A, "another map picked by hand stays while the terrain does", () => Live.Imagery == island);
+        Live.Terrain = "otherland"; Live.Imagery = other; report(null); Call(Form, "OpenOnSatellite");
+        Check(A, "TABTAK opens on it, whatever terrain was last", () => Live.Imagery == mission);
+        report("otherland");
+        Check(A, "and leaves it when Arma turns out to be on a terrain it does not cover", () => Live.Imagery == other);
+        Live.StartOnSatellite = false; report(null);
+        Check(A, "with Open on satellite imagery off, the map used last is kept", () => !(bool)Call(Form, "OpenOnSatellite") && Live.Imagery == other);
+        // Put the test pack back as it was, on.
+        File.WriteAllText(json, plain); File.Delete(mission); File.Delete(other);
+        world.SetValue(Store, worldWas); Live.Terrain = terrainWas; Live.MapPin = pinWas; Live.MapPinTerrain = pinTerrainWas; Live.StartOnSatellite = satWas; Live.TerrainMaps = mapsWas; Live.Imagery = island; Live.Save();
+        host.Load(dir); host.Enable(P()); Pump(200);
+    }
+
     static void PackChecks(string A, string real, string shot)
     {
         bool own = string.IsNullOrEmpty(real);
@@ -161,6 +200,9 @@ static partial class Program
         // Approval survives a restart; a changed file ends it.
         host.Load(dir); p = host.Plugins.First(x => x.Manifest.Folder == pack);
         Check(A, "it is on again the next time TABTAK starts", () => p.On && PluginPacks.MapDirs.Length == (v.MapSources == null ? 0 : 1));
+
+        if (own) DefaultMapChecks(A, host, dir, pack, v.MapSources);
+        p = host.Plugins.First(x => x.Manifest.Folder == pack); v = p.Manifest.Provides;
 
         // A map list's files go with it.
         string ms = Path.Combine(dir, "ms"); Directory.CreateDirectory(ms);

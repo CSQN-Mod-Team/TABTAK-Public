@@ -470,7 +470,9 @@ namespace ArmaTakMap
             var all = AllMaps();
             string world = CurrentWorld ?? all.FirstOrDefault(IsCurrent)?.World;
             if (string.IsNullOrEmpty(world)) world = null;
-            var sat = Terrain.Satellite(all, world, _settings.Imagery);
+            // v0.9.49: a plugin's default map comes first, until ArmaTAK reports a terrain it does not cover.
+            var sat = all.FirstOrDefault(t => Terrain.IsDefault(t) && (_store.World == null || Terrain.IsFor(t, _store.World)))
+                      ?? Terrain.Satellite(all, world, _settings.Imagery);
             if (sat == null) return false;
             if (!TryLoadImagery(sat.Path, true)) return false;
             _settings.Imagery = sat.Path; _settings.MapPin = ""; _settings.MapPinTerrain = "";
@@ -2067,6 +2069,7 @@ namespace ArmaTakMap
 
         bool _opened;
         string[] _packLists = new string[0];
+        string _packDefault = "";
 
         /// <summary>
         /// v0.9.39: a plugin that provides an account, maps or elevation was turned on or off: use what there is now.
@@ -2078,6 +2081,10 @@ namespace ArmaTakMap
             var gone = _packLists.Except(lists, StringComparer.OrdinalIgnoreCase).Except(Terrain.CatalogUrls(_settings.TerrainCatalog), StringComparer.OrdinalIgnoreCase).ToList();
             bool more = lists.Except(_packLists, StringComparer.OrdinalIgnoreCase).Any();
             _packLists = lists;
+            var first = ArmaTakMap.Plugins.PluginPacks.DefaultMap;
+            string opensOn = first == null ? "" : Path.Combine(first.MapSources, first.DefaultMap);
+            bool newDefault = opensOn.Length > 0 && opensOn != _packDefault;
+            _packDefault = opensOn;
             if (gone.Count > 0) MapSync.Forget(Path.Combine(Settings.UserDir, "mapsources"), gone);
             if (!_opened) return;   // starting: the window puts up the maps, elevation and TAK Server link itself
             if (more) { _syncNext = DateTime.UtcNow; _syncFails = 0; }
@@ -2095,6 +2102,8 @@ namespace ArmaTakMap
                 var best = world == null ? null : Terrain.Best(AllMaps(), world);
                 if (best != null) UseMap(best, false); else OpenOnSatellite();
             }
+            // Turning on a plugin with a default map puts that map up, unless you picked one for this terrain by hand.
+            else if (newDefault && _settings.MapPin.Length == 0 && AllMaps().Any(t => Terrain.IsDefault(t) && !IsCurrent(t))) OpenOnSatellite();
             _elevKey = null;
             FollowElevation(true);
             _dirty = true; _map.Invalidate();

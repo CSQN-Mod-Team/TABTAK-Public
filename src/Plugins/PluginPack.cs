@@ -25,6 +25,9 @@ namespace ArmaTakMap.Plugins
         // folders in the plugin
         public string MapSources, Elevation;
         public string[] MapLists = new string[0];
+        /// <summary>v0.9.49: the map TABTAK opens on (a file in map_sources), and the Arma terrains it covers.</summary>
+        public string DefaultMap;
+        public string[] DefaultMapTerrains = new string[0];
 
         public bool HasAccount => TakP12 != null;
         public bool HasCert => CertP12 != null;
@@ -72,6 +75,21 @@ namespace ArmaTakMap.Plugins
             return r;
         }
 
+        /// <summary>
+        /// v0.9.49: "default_map". It stands beside "provides", not in it: older TABTAKs refuse a plugin with a
+        /// "provides" entry they don't know, and ignore this.
+        /// </summary>
+        public void ReadDefaultMap(object o)
+        {
+            var d = o as Dictionary<string, object> ?? throw new FormatException("default_map must be an object");
+            string file = (d.S("file") ?? "").Trim();
+            if (MapSources == null) throw new FormatException("default_map needs map_sources");
+            if (file.Length == 0 || file.IndexOfAny(new[] { '/', '\\', ':' }) >= 0 || !Terrain.All(new[] { MapSources }, new string[0]).Any(t => string.Equals(Path.GetFileName(t.Path), file, StringComparison.OrdinalIgnoreCase)))
+                throw new FormatException("default_map file must be a map in map_sources");
+            DefaultMap = file;
+            DefaultMapTerrains = (d.L("terrains") ?? new List<object>()).OfType<string>().Select(w => w.Trim().ToLowerInvariant()).Where(w => w.Length > 0).Distinct().ToArray();
+        }
+
         static int Port(Dictionary<string, object> d, string key, int def)
         {
             double v = d.D(key, def);
@@ -113,6 +131,7 @@ namespace ArmaTakMap.Plugins
                 int n = Terrain.All(new[] { MapSources }, new string[0]).Count;
                 l.Add(n + (n == 1 ? " map" : " maps"));
             }
+            if (DefaultMap != null) l.Add("TABTAK opens on its map " + Terrain.All(new[] { MapSources }, new string[0]).First(t => string.Equals(Path.GetFileName(t.Path), DefaultMap, StringComparison.OrdinalIgnoreCase)).Name);
             foreach (var u in MapLists) l.Add("Every map on " + u);
             if (Elevation != null) l.Add("Elevation for " + string.Join(", ", TerrainElevation.Index(Elevation).Select(e => e.Name).DefaultIfEmpty("no terrain (none found)")));
             return l;
@@ -130,6 +149,9 @@ namespace ArmaTakMap.Plugins
         public static string[] MapDirs => _mapDirs;
         public static string[] MapLists => _mapLists;
         public static string[] ElevationRoots => _elevation;
+        static volatile PluginProvides _default;
+        /// <summary>v0.9.49: the plugin content whose default map TABTAK opens on (the first by folder name), or null.</summary>
+        public static PluginProvides DefaultMap => _default;
 
         /// <summary>
         /// Takes on what these plugins provide, instead of what was provided before. Returns false when nothing
@@ -166,6 +188,7 @@ namespace ArmaTakMap.Plugins
             ClientCert.SetPlugins(certs);
 
             _mapDirs = list.Select(p => p.Manifest.Provides.MapSources).Where(d => d != null).ToArray();
+            _default = list.Select(p => p.Manifest.Provides).FirstOrDefault(v => v.DefaultMap != null);
             _mapLists = list.SelectMany(p => p.Manifest.Provides.MapLists).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
             _elevation = list.Select(p => p.Manifest.Provides.Elevation).Where(d => d != null).ToArray();
             if (list.Count > 0) AppLog.Info("Provided by plugins: " + string.Join("; ", list.Select(p => p.Id + " " + p.Manifest.Version)));

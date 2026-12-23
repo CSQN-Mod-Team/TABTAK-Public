@@ -36,7 +36,16 @@ namespace ArmaTakMap
             return u > 0 ? n.Substring(0, u).ToLowerInvariant() : "";
         }
 
-        public static bool IsFor(Tileset t, string world) => !string.IsNullOrEmpty(world) && t.World == world;
+        /// <summary>A map for this terrain: named for it, or a plugin's default map that covers it (v0.9.49).</summary>
+        public static bool IsFor(Tileset t, string world) => !string.IsNullOrEmpty(world)
+            && (t.World == world || (IsDefault(t) && Plugins.PluginPacks.DefaultMap.DefaultMapTerrains.Contains(world)));
+
+        /// <summary>v0.9.49: the map a plugin asks TABTAK to open on.</summary>
+        public static bool IsDefault(Tileset t)
+        {
+            var d = Plugins.PluginPacks.DefaultMap;
+            return d != null && string.Equals(t.Path, System.IO.Path.Combine(d.MapSources, d.DefaultMap), StringComparison.OrdinalIgnoreCase);
+        }
 
         static readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> _named =
             new System.Collections.Concurrent.ConcurrentDictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -106,10 +115,11 @@ namespace ArmaTakMap
 
         static int Rank(Tileset t) => IsSatellite(t) ? 0 : LayerOf(t.Path).StartsWith("topo", StringComparison.OrdinalIgnoreCase) ? 1 : 2;
 
-        /// <summary>The map to show for a terrain: satellite imagery first, then topo, then the rest; offline before online.</summary>
+        /// <summary>The map to show for a terrain: a plugin's default map that covers it, then satellite imagery first, then topo, then the rest; offline before online.</summary>
         public static Tileset Best(IEnumerable<Tileset> all, string world)
             => all.Where(t => IsFor(t, world))
-                  .OrderBy(Rank)
+                  .OrderBy(t => IsDefault(t) ? 0 : 1)
+                  .ThenBy(Rank)
                   .ThenBy(t => t.Online ? 1 : 0)
                   .FirstOrDefault();
 

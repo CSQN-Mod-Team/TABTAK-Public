@@ -62,6 +62,14 @@ Since TABTAK 0.9.39 a plugin can bring files that TABTAK uses itself while the p
 * `map_lists`: `https` addresses of map lists, kept in step like TABTAK's own.
 * `elevation`: a folder of DTED per terrain (`<worldName>/DTED/e036/n32.dt2`, also `.dt2.gz`), with an optional `index.json`.
 
+Since TABTAK 0.9.49 a plugin can also name the map TABTAK opens on. This goes beside `provides`, not in it, so that older versions ignore it instead of refusing the plugin:
+
+```json
+"default_map": { "file": "Mission_Sat.xml", "terrains": ["altis", "stratis"] }
+```
+
+`file` is a map in `map_sources`. TABTAK opens on it, and puts it up when ArmaTAK reports one of `terrains` (Arma `worldName`s). On any other terrain that terrain's own map goes up. The player can still pick another map, or turn off **Open on satellite imagery** to open on the map used last. When two plugins name one, the first by folder name is used.
+
 Every path is inside the plugin folder. Files beside `TABTAK.exe` (`tabtak-tak.p12`, `tabtak-client.p12`) win over a plugin's. When two plugins bring an account, the first by folder name is used. The plugin's page shows the player all of it before they turn it on. Anyone who has the folder has the keys in it, so give it only to people who may use them. `examples/certs-and-maps` in the SDK is a working example. Older versions of TABTAK say `"run" is missing` for a plugin without a program.
 
 ## Trust
