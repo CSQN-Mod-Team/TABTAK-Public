@@ -130,7 +130,7 @@ When TABTAK refuses a request it replies `{"type":"error","for":"<type>","text":
 | `details.remove` | `id` | |
 | `banner` | `text`, `seconds` (2 to 30) | a message across the top of the map |
 | `map.goto` | `lat`, `lon`, `zoom` (optional) | needs `map` |
-| `chat.send` | `text`, `to` (optional, default All Chat Rooms) | needs `chat.send` |
+| `chat.send` | `text`, `to` (a contact's uid or a chat group's id; default All Chat Rooms) | needs `chat.send` |
 | `cot.send` | `marker` {`uid`, `type`, `lat`, `lon`, `hae`, `callsign`, `remarks`, `color`} or `xml` | needs `cot.send`; TABTAK replies `{"type":"sent","uid":...}` |
 | `cot.delete` | `uid` | only for markers this plugin sent |
 
@@ -174,7 +174,7 @@ A tap on a point sends `item`.
 | `view` | `lat`, `lon`, `zoom` | the map moved |
 | `contact` | `uid`, `cot_type`, `how`, `callsign`, `lat`, `lon`, `hae`, `course`, `speed`, `remarks`, `sidc`, `group`, `role`, `drawing`, `live`, `mine`, `self` | something on the map changed (after `subscribe`) |
 | `contact.removed` | `uid` | |
-| `chat` | `conversation`, `from`, `text`, `time` | needs `chat.read` |
+| `chat` | `conversation` (use it as `to` to answer; a chat group has its own id), `from`, `text`, `time` | needs `chat.read` |
 | `tile` | `id` | the tile was tapped |
 | `click`, `check`, `field`, `row` | see Page items | |
 | `context` | `id`, `uid` (absent on an empty spot), `lat`, `lon`, `callsign` | a right-click entry was chosen |

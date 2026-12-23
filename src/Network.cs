@@ -233,6 +233,19 @@ namespace ArmaTakMap
         /// <summary>GeoChat received on any port (cTab messages ArmaTAK forwards).</summary>
         public readonly ChatLog Chat = new ChatLog();
 
+        public TrackStore()
+        {
+            Chat.IsMyUid = uid =>
+            {
+                if (string.IsNullOrEmpty(uid)) return false;
+                if (uid.StartsWith("TABTAK-", StringComparison.Ordinal) && (uid == "TABTAK-" + Environment.MachineName || IsSelf(uid.Substring(7)))) return true;
+                return IsSelf(uid);
+            };
+            Chat.IsOnMap = uid => { lock (_lock) return _tracks.ContainsKey(uid); };
+        }
+
+        bool IsSelf(string uid) { lock (_lock) return uid == SelfUid || (ManualActive && uid == _uidBeforeManual); }
+
         /// <summary>The player's ACRE2 radios, from ArmaTAK's radio bridge.</summary>
         public readonly RadioState Radio = new RadioState();
 
