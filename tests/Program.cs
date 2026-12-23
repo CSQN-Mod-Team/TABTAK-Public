@@ -614,6 +614,8 @@ static class T
         File.Delete(bset);
 
         // --- v0.9.46: range and bearing objects, line weight, telestration, marker outlines, digital pointer ---
+        { var df = Path.Combine(Path.GetTempPath(), "tabtak-dock-" + Guid.NewGuid().ToString("N") + ".ini"); var ds = Settings.LoadFrom(df); bool dWas = ds.DockedFollow; ds.DockedFollow = false; ds.Save();
+          Check(dWas && !Settings.LoadFrom(df).DockedFollow, "docked tablet: staying on yourself is on by default, off is saved and read"); File.Delete(df); }
         { var hf = Path.Combine(Path.GetTempPath(), "tabtak-hold-" + Guid.NewGuid().ToString("N") + ".ini"); var hs = Settings.LoadFrom(hf); bool hWas = hs.HoldToPoint; hs.HoldToPoint = true; hs.Save();
           Check(!hWas && Settings.LoadFrom(hf).HoldToPoint && File.ReadAllText(hf).Contains("HoldToPoint=true"), "hold to point: off by default, HoldToPoint=true saved and read"); File.Delete(hf); }
         GeoMath.Destination(32.45, 36.6, 73, 1850, out double dla, out double dlo);

@@ -21,7 +21,31 @@ namespace ArmaTakMap
         public bool ShowLabels = true, ShowTrails = true;
         bool _followSelf;
         /// <summary>The map stays on yourself. Setting it either way also ends following the video's target.</summary>
-        public bool FollowSelf { get => _followSelf; set { _followSelf = value; _followTarget = false; } }
+        public bool FollowSelf
+        {
+            get => _docked || _followSelf;
+            set { if (_docked) return; _followSelf = value; _followTarget = false; }
+        }
+
+        bool _docked;
+        double _undockedLat, _undockedLon, _undockedZoom;
+        /// <summary>
+        /// The tablet is docked: the map stays on yourself whatever is dragged or tapped (zoom still works). Undocking
+        /// brings back the view from before, and what the map followed then.
+        /// </summary>
+        public bool Docked
+        {
+            get => _docked;
+            set
+            {
+                if (value == _docked) return;
+                if (value) { _undockedLat = View.CenterLat; _undockedLon = View.CenterLon; _undockedZoom = View.Zoom; }
+                _docked = value;
+                if (!value) { View.CenterLat = _undockedLat; View.CenterLon = _undockedLon; View.Zoom = _undockedZoom; }
+                Invalidate();
+                ViewChanged?.Invoke();
+            }
+        }
         public string SelectedUid;
 
         public event Action<double, double> CursorMoved;

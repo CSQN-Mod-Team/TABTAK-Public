@@ -346,13 +346,13 @@ namespace ArmaTakMap
                 else { _videoBefore = _videoMode; _videoMode = VideoMode.Full; }
             }
             else if (_videoOpenBtn.Contains(p)) VideoOpenOutside?.Invoke();
-            else if (_videoTargetBtn.Contains(p)) { bool on = !_followTarget; FollowSelf = false; _followTarget = on; }
+            else if (_videoTargetBtn.Contains(p)) { if (Docked) return; bool on = !_followTarget; FollowSelf = false; _followTarget = on; }
             else if (_videoSnapBtn.Contains(p)) VideoSnapshot?.Invoke();
             Invalidate();
         }
 
         bool _followTarget;
         /// <summary>The map stays on what the pod looks at, until the map is moved or follows yourself again.</summary>
-        public bool FollowTarget => _followTarget;
+        public bool FollowTarget => _followTarget && !Docked;
     }
 }
