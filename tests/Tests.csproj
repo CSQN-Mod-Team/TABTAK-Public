@@ -21,7 +21,9 @@
     <Compile Include="../src/Settings.cs" />
     <Compile Include="../src/BugReport.cs" />
     <Compile Include="../src/UpdateCheck.cs" />
+    <Compile Include="../src/UpdateFetch.cs" />
     <Compile Include="../src/Updater.cs" />
+    <Compile Include="../src/UpdateSign.cs" />
     <Compile Include="../src/AppLog.cs" />
     <Compile Include="../src/Geoid.cs" />
     <Compile Include="../src/Magnetic.cs" />

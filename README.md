@@ -1,4 +1,4 @@
-# TABTAK (v0.9.47)
+# TABTAK (v0.9.48)
 
 A small Windows Cursor-on-Target (CoT) map client for Arma 3. It listens for the CoT that the
 **ArmaTAK** mod sends and draws it on a map, and it runs as an app inside **Rabbit Field Tablet**.
@@ -31,13 +31,12 @@ A small Windows Cursor-on-Target (CoT) map client for Arma 3. It listens for the
 ## Updates
 
 TABTAK reads `latest.json` from this repository (`UpdateUrl=`, default
-`https://raw.githubusercontent.com/Roborob1234/TABTAK-Public/main/latest.json`; a GitHub `releases/latest`
-answer works too) 5 s after it starts and once a day (`UpdateCheck=`, on by default). When a newer version is
+`https://raw.githubusercontent.com/Roborob1234/TABTAK-Public/main/latest.json`) 5 s after it starts and once a day (`UpdateCheck=`, on by default). When a newer version is
 out, a banner says so and opens Settings > **Check for updates…**, which shows the new version and its notes.
 Nothing is downloaded until you press **Update now** (since 0.9.45). Then TABTAK:
 
-1. downloads the release zip, only from this repository's GitHub releases over https, and refuses it unless its size
-   and SHA-256 are the ones in `latest.json`;
+1. checks that `latest.json` is signed with TABTAK's release key (since 0.9.48), downloads the release zip, only from this
+   repository's GitHub releases over https, and refuses it unless its size and SHA-256 are the signed ones;
 2. unpacks it to `TABTAK-update` beside `TABTAK.exe` and starts the new `TABTAK.exe` once (`--version-check`) to see that
    it runs on this PC and is the version announced;
 3. moves its own old files to `TABTAK-previous` and puts the new ones in place. If any step fails, all are undone;
@@ -48,6 +47,10 @@ It only ever replaces `TABTAK.exe`, `TABTAK.exe.config`, `README.md`, `THIRD-PAR
 the EXE and the files of the `video` folder. Settings, markers, `Plugins`, `Elevation`, `Iconsets`, map sources and
 certificates are never written, whatever a download contains. A copy of the settings and markers is made in
 `%LOCALAPPDATA%\TABTAK\before-update` first. **Go back to …** on the same page restores the version before.
+
+The release key is kept off GitHub, so somebody who got into the GitHub account could not send out an update. If a version
+is listed without a valid signature, TABTAK doesn't install it, doesn't show its notes, and says so on the Updates page.
+Windows doesn't know this key: it still calls TABTAK's publisher unknown when you start a fresh download.
 
 TABTAK must be in a folder you may write to; otherwise it says so and offers the download page.
 
@@ -292,14 +295,16 @@ TABTAK installs what `latest.json` on `main` names, so the release and `latest.j
 1. Run the release check, build with `tools/public-build.sh`, and zip the files (`TABTAK.exe` and the rest at the top level).
 2. `tools/release-json.py <version> <zip>` writes the zip's address, size and SHA-256 into `latest.json`. Don't build the
    zip again after this.
-3. Upload that zip to a draft release `v<version>`, push `main`, and publish the release straight after.
-4. `tools/release-json.py --check` downloads the published zip and compares it.
+3. Put `latest.json` and the zip in one folder and sign it with `TABTAK-Sign.exe` (see `tools/sign/README.md`), on the PC
+   that has the release key. Commit the signed `latest.json`.
+4. Upload that zip to a draft release `v<version>`, push `main`, and publish the release straight after.
+5. `tools/release-json.py --check` downloads the published zip, compares it and checks the signature.
 
 ### User guide
 
 The release check saves the guide's screenshots in `<out>/feature-check/guide/`:
 
-    node tools/guide/build.js out/feature-check/guide 0.9.46 TABTAK-0.9.46-Guide.pdf tools/guide/changes-0.9.46.html
+    node tools/guide/build.js out/feature-check/guide 0.9.48 TABTAK-0.9.48-Guide.pdf tools/guide/changes-0.9.48.html
 
 
 ## Licence and third-party code
