@@ -1,5 +1,9 @@
 {
   "version": "0.9.50",
   "url": "https://github.com/Roborob1234/TABTAK-Public/releases",
-  "notes": "Maps now come with a plugin: put in your unit's latest plugin before you update, or the maps from the old built-in list go away. New: drop a plugin's zip or folder onto TABTAK to install it, a plugin can choose the map TABTAK opens on, picking another map keeps your view, and positions set by hand show as HQ. The buttons on the map are 10% smaller."
+  "notes": "Maps now come with a plugin: put in your unit's latest plugin before you update, or the maps from the old built-in list go away. New: drop a plugin's zip or folder onto TABTAK to install it, a plugin can choose the map TABTAK opens on, picking another map keeps your view, and positions set by hand show as HQ. The buttons on the map are 10% smaller.",
+  "download": "https://github.com/Roborob1234/TABTAK-Public/releases/download/v0.9.50/TABTAK-0.9.50-public.zip",
+  "size": 11685392,
+  "sha256": "2cd471de15fd931c31729b26880f9d92920224410f25dcf4e594bf1f41c757e6",
+  "signature": "pn084xpXejWTj70Z1y/xyzSF8/33xRFX9G8vWF4Fanh/iy8PLLwgjiw6SMm6W899A4IiHxdvhcYM9YfhJ/IfrRKNo5yQO8I3OrP71QhyvoBRthyWKHLjhr1H8GuhY+LRumqyAlESX9dEYl3GjaRUUHGk+4NUGrwPq+IRDuuw/gZqNHnb6s+n5AHeRPZ3ugojdNlzufXFls7e0JAtK7IIz/nVfkBwxI/eNbB/59jfiIbQrEl/yFFhgXpYdFSrF2cDHUgkv8Kv0PcQjazRxVMKKOPGspGq8Wdsob7v8XDb7LQBMEd9W86gLuxkAjvfFuc/AX6eojv23CVHd92bqS8xd195o7pOSQ3VUdI4iCPUFYYXzL6rjSqKCO9m/3xnV62RuXXfL3gKcoGpiml82uYg521E8swYyTHFJnVLxhNSgWfKeT5ybxET/K0n+JePOD3ZWf9uEnkHDD5VKT8qUbc63nQ1wS5rMn2rQfcDaCR+gWvww56DOJSQ1VJkEqQmCrTi"
 }
