@@ -276,7 +276,7 @@ namespace ArmaTakMap
         {
             if (_video == null || _videoPicture.IsEmpty || clip.Width <= 0 || clip.Height <= 0 || !(_videoFoot.IsEmpty ? _videoPicture : RectangleF.Union(_videoPicture, _videoFoot)).Contains(clip) || _videoAspect != Aspect()) return false;
             // Beside the map nothing lies over the picture; over it, a notice might.
-            if (VideoShown != VideoMode.Docked && (_ctxItems != null || PlaceAt != null || Drawing != null || !string.IsNullOrEmpty(Warning) || AlertBanners.Count > 0
+            if (VideoShown != VideoMode.Docked && (_ctxItems != null || PlaceAt != null || Drawing != null || !string.IsNullOrEmpty(Warning) || AlertBanners.Count > 0 || Popup != null
                 || (Toast != null && DateTime.UtcNow < ToastUntil))) return false;
             g.SmoothingMode = SmoothingMode.AntiAlias;
             DrawVideoPicture(g);
@@ -289,7 +289,7 @@ namespace ArmaTakMap
         // ---------- input ----------
 
         /// <summary>The point is on the video window and nothing drawn above it is there.</summary>
-        bool OnVideo(Point p) => _video != null && (_videoRect.Contains(p) || _videoHandle.Contains(p)) && _ctxItems == null && !_alertRects.Any(a => a.Rect.Contains(p))
+        bool OnVideo(Point p) => _video != null && (_videoRect.Contains(p) || _videoHandle.Contains(p)) && _ctxItems == null && !OnPopup(p) && !_alertRects.Any(a => a.Rect.Contains(p))
             && !(Toast != null && DateTime.UtcNow < ToastUntil && _toastRect.Contains(p));
 
         void VideoMouseMove(Point p)

@@ -19,6 +19,9 @@ What changed in each TABTAK version, newest first. Downloads are on the
 - Moving the map while zoomed far in is smooth again. The borders and coastlines of the built-in world map, and long
   dashed lines such as trails and routes, were drawn far beyond the screen each time.
 - Chat: Send or Enter with nothing typed does nothing. The "Chat not sent" message box no longer appears for it.
+- A warning comes up over the map when the TAK Server can't be reached, keeps dropping the connection, or takes the
+  login and then doesn't answer. It says why and goes away by itself when the server works again. It also comes up in
+  a mission that hands out no TAK Server account, where TABTAK used to stay unconnected without a word.
 
 ## 0.9.47 (2026-12-23)
 

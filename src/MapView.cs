@@ -348,7 +348,7 @@ namespace ArmaTakMap
             _sideDrag = Side.Contains(e.Location);
             _videoDown = !_sideDrag && OnVideo(e.Location); _videoDrag = false;
             _down = _last = e.Location; _dragging = false; _mouseDown = true; _downUtc = DateTime.UtcNow;
-            _holdButton = e.Button; if (HoldToPoint) HoldWatch(true);
+            _holdButton = e.Button; if (HoldToPoint && !OnPopup(e.Location)) HoldWatch(true);
             base.OnMouseDown(e);
         }
 
@@ -553,7 +553,7 @@ namespace ArmaTakMap
                 var items = _ctxItems; CloseContextMenu();
                 if (i >= 0 && i < items.Count) items[i].Run();
             }
-            else if (click && !_sideDrag && (e.Button == MouseButtons.Right || longPress) && OpenContextMenu(e.Location)) { }
+            else if (click && !_sideDrag && !OnPopup(e.Location) && (e.Button == MouseButtons.Right || longPress) && OpenContextMenu(e.Location)) { }
             else if (click && e.Button == MouseButtons.Left)
             {
                 if (_sideDrag) { Side.Click(e.Location); Invalidate(); }
@@ -593,7 +593,7 @@ namespace ArmaTakMap
         protected override void OnMouseDoubleClick(MouseEventArgs e)
         {
             if (Side.Contains(e.Location)) { Side.Click(e.Location); Invalidate(); return; }
-            if (OnVideo(e.Location)) return;
+            if (OnVideo(e.Location) || OnPopup(e.Location)) return;
             if (_buttons.Any(b => b.rect.Contains(e.Location))) return;
             FollowSelf = false;
             ZoomBy(1, e.Location);
@@ -608,6 +608,7 @@ namespace ArmaTakMap
 
         void HandleClick(Point p)
         {
+            if (PopupClick(p)) return;
             foreach (var (rect, id) in _buttons)
             {
                 if (!rect.Contains(p)) continue;
@@ -882,6 +883,7 @@ namespace ArmaTakMap
                     using (var path = RoundRect(r, S(6))) using (var b = new SolidBrush(Color.FromArgb(200, 60, 30, 0))) g.FillPath(b, path);
                     using (var tb = new SolidBrush(Color.Orange)) g.DrawString(Warning, f, tb, new RectangleF(r.X + S(8), r.Y + S(3), sz.Width + S(2), sz.Height));
                 }
+            float popupTop = S(62) + alertsBottom + (string.IsNullOrEmpty(Warning) ? 0 : S(34));
             string banner = PlaceAt != null ? PlaceHint : Drawing != null ? Drawing.Hint : (Toast != null && DateTime.UtcNow < ToastUntil ? Toast : null);
             if (banner != null)
                 using (var f = new Font("Segoe UI", S(14), FontStyle.Bold, GraphicsUnit.Pixel))
@@ -893,7 +895,9 @@ namespace ArmaTakMap
                     using (var b = new SolidBrush(PlaceAt != null ? Color.FromArgb(220, 30, 90, 45) : Color.FromArgb(220, 30, 58, 95)))
                     using (var pen = new Pen(Chrome, S(1.5f))) { g.FillPath(b, path); g.DrawPath(pen, path); }
                     g.DrawString(banner, f, Brushes.White, new RectangleF(r.X + S(10), r.Y + S(5), sz.Width + S(2), sz.Height));
+                    popupTop = r.Bottom + S(6);
                 }
+            DrawPopup(g, popupTop);
             DrawContextMenu(g);
             g.Restore(mapState);
             if (Side.Open)

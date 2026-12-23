@@ -3143,6 +3143,8 @@ static partial class Program
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "manual") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); ManualPositionChecks(); return; }
         // TABTAK_GATE_ONLY=docked runs just the docked tablet checks.
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "docked") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); DockedChecks(); return; }
+        // TABTAK_GATE_ONLY=takwarning runs just the TAK Server warning checks.
+        if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "takwarning") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); TakWarningChecks(); return; }
         // TABTAK_GATE_ONLY=navmeasure runs just the Navigate and measure checks.
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "navmeasure") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); NavMeasureChecks(); return; }
 
@@ -3381,6 +3383,7 @@ static partial class Program
         VideoWindowChecks();
         RadioChecks();
         TakServerPageChecks();
+        TakWarningChecks();
 
         // --- Chat: GeoChat in and out.
         Send(TeamPort, "<?xml version=\"1.0\"?><event version=\"2.0\" uid=\"GeoChat.T-A11.T-A11.m1\" type=\"b-t-f\" time=\"2026-12-06T06:00:00.000Z\" start=\"2026-12-06T06:00:00.000Z\" stale=\"2026-12-07T06:00:00.000Z\" how=\"h-g-i-g-o\"><point lat=\"39.85\" lon=\"25.2\" hae=\"0\" ce=\"1\" le=\"1\"/><detail><__chat parent=\"RootContactGroup\" groupOwner=\"false\" messageId=\"m1\" chatroom=\"Alpha 1-1\" id=\"T-A11\" senderCallsign=\"Alpha 1-1\"><chatgrp uid0=\"T-A11\" uid1=\"T-A11\" id=\"T-A11\"/></__chat><link uid=\"T-A11\" type=\"a-f-G-U-C\" relation=\"p-p\"/><remarks source=\"ARMATAK.T-A11\" to=\"T-A11\">Moving to OBJ Iron</remarks></detail></event>");
