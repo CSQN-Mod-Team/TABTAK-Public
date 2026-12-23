@@ -48,7 +48,23 @@ static partial class Program
         Check(area, "the box says MANUAL POSITION, not NO GPS (" + string.Join(" | ", Map.SelfBoxText(Store.Self)) + ")", () => Map.SelfBoxText(Store.Self)[0] == "MANUAL POSITION" && !Map.SelfBoxText(Store.Self).Contains("NO GPS"));
         Check(area, "the message says when it ends", () => ToastSays("ends when GPS arrives or TABTAK closes"));
         Check(area, "it doesn't count as being in an Arma mission", () => !(bool)Form.GetType().GetProperty("InArma", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(Form));
+        // Someone else who set theirs by hand, next to someone with GPS: the HQ symbol, its staff below the frame.
+        const string other = "OTHER-MANUAL", gpsUser = "OTHER-GPS";
+        CotEvent User(string uid, double dLat, bool hand) => CotParser.Parse(TakFraming.SelfReport(new CotEvent { Uid = uid, Type = "a-f-G-U-C", Lat = lat + dLat, Lon = lon + 0.004, GroupName = "Cyan", ManualFix = hand }, hand ? "Alpha 6" : "Alpha 1", "0.9.50")).Single();
+        Store.Apply(User(other, 0.002, true), FeedRole.Team); Store.Apply(User(gpsUser, -0.002, false), FeedRole.Team); Map.Toast = null; Repaint();
+        int Staff(double dLat, double dLon)
+        {   // the staff's white edge under the frame's left side, on this dark map
+            var at = Map.View.ToScreen(lat + dLat, lon + dLon); int n = 0;
+            using (var bmp = Capture("manual-hq"))
+                for (int y = (int)at.Y + 14; y < at.Y + 26; y++)
+                    if (Enumerable.Range((int)at.X - 24, 12).Any(x => { var c = bmp.GetPixel(x, y); return c.R > 170 && c.G > 170 && c.B > 170; })) n++;
+            return n;
+        }
+        int hq = Staff(0.002, 0.004), plain = Staff(-0.002, 0.004), mine = Staff(0, 0);
+        Check(area, $"others with a manual position get the HQ symbol, users with GPS don't, and so do we ({hq}, {plain}, {mine} staff rows)", () => hq >= 8 && plain == 0 && mine >= 8);
+        Check(area, "they stay under the units switch on Layers, like any user", () => LayerFilter.KindOf(Store.Snapshot().First(t => t.Event.Uid == other), null) == "units");
         Map.Toast = null; Shot("manual-position");
+        Store.Remove(other); Store.Remove(gpsUser);
         Store.Self.ReceivedUtc = DateTime.UtcNow.AddMinutes(-30); Store.Expire();
         Check(area, "half an hour later it is still there", () => Store.ManualActive && Map.SelfBoxText(Store.Self)[0] == "MANUAL POSITION" && Buttons().ContainsKey("manualpos"));
 

@@ -853,6 +853,10 @@ namespace ArmaTakMap
             string X(string v) => SecurityElement.Escape(v ?? "");
             string hae = double.IsNaN(self.Hae) ? "9999999.0" : self.Hae.ToString("0.0", CultureInfo.InvariantCulture);
             string type = string.IsNullOrEmpty(self.Type) || !self.Type.StartsWith("a-f", StringComparison.Ordinal) ? "a-f-G-U-C" : self.Type;
+            // Entered by hand: a headquarters for everyone. ATAK draws a user with a team as a circle with the role in it (HQ),
+            // and one without a team by its type, as do older TABTAKs. Uid, callsign and team colour stay the same.
+            if (self.ManualFix) type = "a-f-G-U-H";
+            string role = self.ManualFix ? "HQ" : string.IsNullOrEmpty(self.GroupRole) ? "Team Member" : self.GroupRole;
             var sb = new StringBuilder();
             sb.Append($"<event version=\"2.0\" uid=\"{X(self.Uid)}\" type=\"{X(type)}\" how=\"{(self.ManualFix ? "h-e" : "m-g")}\" time=\"{T(now)}\" start=\"{T(now)}\" stale=\"{T(now.AddSeconds(30))}\">");
             sb.Append($"<point lat=\"{N(self.Lat)}\" lon=\"{N(self.Lon)}\" hae=\"{hae}\" ce=\"9999999.0\" le=\"9999999.0\"/>");
@@ -862,7 +866,7 @@ namespace ArmaTakMap
             sb.Append($"<uid Droid=\"{X(callsign)}\"/>");
             // Entered by hand, not GPS: marked the way ATAK marks it, and said in words for everyone else.
             if (self.ManualFix) sb.Append($"<precisionlocation geopointsrc=\"USER\" altsrc=\"{(double.IsNaN(self.Hae) ? "???" : "DTED")}\"/><remarks>{X(TrackStore.ManualRemark)}</remarks>");
-            if (!string.IsNullOrEmpty(self.GroupName)) sb.Append($"<__group name=\"{X(self.GroupName)}\" role=\"{X(string.IsNullOrEmpty(self.GroupRole) ? "Team Member" : self.GroupRole)}\"/>");
+            if (!string.IsNullOrEmpty(self.GroupName)) sb.Append($"<__group name=\"{X(self.GroupName)}\" role=\"{X(role)}\"/>");
             if (!double.IsNaN(self.Course)) sb.Append($"<track course=\"{self.Course.ToString("0.0", CultureInfo.InvariantCulture)}\" speed=\"{(double.IsNaN(self.Speed) ? 0 : self.Speed).ToString("0.0", CultureInfo.InvariantCulture)}\"/>");
             // v0.9.35: the pilot's TGP stream ArmaTAK put on our own position goes on with our PLI, so TAK users can
             // open it from our icon.

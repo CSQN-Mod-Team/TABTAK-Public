@@ -1418,7 +1418,7 @@ namespace ArmaTakMap
 
         void DrawAmplifiers(Graphics g, CotEvent e, RectangleF dest, int alpha)
         {
-            string sidc = e.Sidc;
+            string sidc = e.DrawnSidc;
             if (sidc == null || sidc.Length < 12 || sidc[0] != 'S') return;
             string echelon = EchelonText(sidc[11]);
             string f = e.Mod("F");
@@ -1449,7 +1449,7 @@ namespace ArmaTakMap
         {
             // A 2525C SIDC (<__milsym id>) is more exact than the CoT type, and covers single-point
             // tactical graphics such as decision points (sent as a-u-G markers).
-            var sym = (e.Sidc != null ? Symbols.ForSidc(e.Sidc) : null) ?? Symbols.For(e.Type);
+            var sym = (e.DrawnSidc != null ? Symbols.ForSidc(e.DrawnSidc) : null) ?? Symbols.For(e.Type);
             if (sym != null)
             {
                 float k = S(SymbolScale);
@@ -1546,6 +1546,14 @@ namespace ArmaTakMap
         {
             var p = View.ToScreen(e.Lat, e.Lon);
             float r = S(8);
+            if (e.ManualFix)
+            {   // no GPS, set by hand: the HQ symbol, with the red edge that says it is you
+                r = S(21);
+                using (var edge = new Pen(Color.FromArgb(230, 40, 40), S(3))) g.DrawRectangle(edge, p.X - r, p.Y - S(15), r * 2, S(30));
+                DrawUnitSymbol(g, e, p, S(11), 255);
+                if (ShowLabels) DrawLabel(g, e.DisplayName, p.X + r + S(5), p.Y - S(7), 255, 0);
+                return;
+            }
             if (!double.IsNaN(e.Course)) DrawHeading(g, p, e.Course, r * 3, Color.White);
             using (var ring = new Pen(Color.FromArgb(230, 40, 40), S(3)))
             using (var fill = new SolidBrush(Color.FromArgb(40, 110, 255)))

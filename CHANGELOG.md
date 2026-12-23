@@ -14,6 +14,8 @@ What changed in each TABTAK version, newest first. Downloads are on the
 - A plugin can name the map TABTAK opens on (`default_map`) and the terrains it covers. On other terrains that
   terrain's own map goes up.
 - Maps shows the map server buttons only while a plugin, or your own `TerrainCatalog=`, names one.
+- Anyone who set their position by hand shows as a headquarters (HQ), on their own map and on everyone else's, until
+  GPS is back. Callsign and team stay the same.
 
 ## 0.9.49 (2026-12-23)
 

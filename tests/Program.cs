@@ -853,7 +853,12 @@ static class T
         string rep = TakFraming.SelfReport(st.Self.Event, "Alpha 1", "0.9.50");
         var read = CotParser.Parse(rep).Single();
         Check(rep.Contains("how=\"h-e\"") && rep.Contains("geopointsrc=\"USER\"") && read.Remarks == TrackStore.ManualRemark && read.ManualFix && read.IsLive && !rep.Contains("<track"), "manual position: reported as entered by hand, still a live user");
+        Check(read.Type == "a-f-G-U-H" && read.DrawnSidc == "SFGPU-----A----" && st.Self.Event.DrawnSidc == "SFGPU-----A----" && read.Affiliation == 'f' && read.Callsign == "Alpha 1" && read.Uid == st.SelfUid, "manual position: a headquarters for others and for us, same user and side");
+        var team = Me("S", 32); team.ManualFix = true;
+        string teamRep = TakFraming.SelfReport(team, "Hawg 1", "0.9.50");
+        Check(teamRep.Contains("<__group name=\"Cyan\" role=\"HQ\"/>") && !rep.Contains("<__group"), "manual position: role HQ, team colour kept, no team made up");
         string gpsRep = TakFraming.SelfReport(Me("S", 32), "Hawg 1", "0.9.50");
+        Check(CotParser.Parse(gpsRep).Single() is CotEvent gr2 && gr2.DrawnSidc == null && gr2.Type == Me("S", 32).Type && !gpsRep.Contains("role=\"HQ\""), "manual position: with GPS the normal symbol and role");
         Check(gpsRep.Contains("how=\"m-g\"") && !gpsRep.Contains("precisionlocation") && !gpsRep.Contains("<remarks"), "manual position: a GPS report is unchanged");
         Check(!CotParser.Parse(rep.Replace("<takv", "<x")).Single().IsLive, "manual position: a hand-placed marker (no takv) is still a mark");
         st.Apply(read, FeedRole.Team);

@@ -60,6 +60,9 @@ namespace ArmaTakMap
         /// <summary>A TAK user's own position they entered by hand instead of getting it from GPS: &lt;takv&gt; with
         /// &lt;precisionlocation geopointsrc="USER"/&gt;. It is still a user, so it goes stale like one.</summary>
         public bool ManualFix;
+        /// <summary>The 2525C symbol to draw: a user with a position entered by hand is a headquarters (frame with staff,
+        /// SIDC position 11 = A), on the side they are on. Otherwise the event's own SIDC, null if none.</summary>
+        public string DrawnSidc => ManualFix ? "S" + char.ToUpperInvariant(Affiliation) + "GPU-----A----" : Sidc;
         /// <summary>
         /// Whether the course is worth drawing as a heading line. A real EUD's GPS course means nothing at a standstill,
         /// so it is hidden below 0.3 m/s; ArmaTAK sends the unit's facing (getDir), which turning in place changes.
