@@ -244,7 +244,7 @@ namespace ArmaTakMap
                         if (ev.Type.StartsWith("t-x-m-", StringComparison.Ordinal)) { _missionPoke.Set(); continue; } // a Data Sync mission changed
                         if (ev.Type.StartsWith("y-a-", StringComparison.Ordinal)) continue;                        // ArmaTAK-private, never from a server
                         Interlocked.Increment(ref Received);
-                        _store.Apply(ev, FeedRole.Team);
+                        _store.Apply(ev, FeedRole.Team, fromServer: true);
                     }
             }
         }

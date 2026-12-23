@@ -57,6 +57,13 @@ namespace ArmaTakMap
         public bool FromNmea;
         /// <summary>Sent by ArmaTAK (&lt;takv platform="ARMATAK"/&gt;): its course is the unit's facing, valid when standing still.</summary>
         public bool FromArmaTak;
+        /// <summary>v0.9.51: a DCS World aircraft's own report (&lt;takv platform="DCS World" device="A-10C II"/&gt;).</summary>
+        public bool FromDcs;
+        /// <summary>The aircraft that report names, e.g. "A-10C II"; null for everything else.</summary>
+        public string DcsAirframe;
+        /// <summary>Flown by someone in DCS World: the jet's own report, or the stand-in ArmaTAK flies for it (uid "DCS-...").</summary>
+        public bool IsDcsAircraft => Affiliation != '\0' && (FromDcs || (FromArmaTak && Uid.StartsWith("DCS-", StringComparison.Ordinal)));
+        public CotEvent Copy() => (CotEvent)MemberwiseClone();
         /// <summary>A TAK user's own position they entered by hand instead of getting it from GPS: &lt;takv&gt; with
         /// &lt;precisionlocation geopointsrc="USER"/&gt;. It is still a user, so it goes stale like one.</summary>
         public bool ManualFix;
@@ -250,6 +257,12 @@ namespace ArmaTakMap
                 if (t != null) { ev.HasTrack = true; ev.Course = D(t, "course"); ev.Speed = D(t, "speed"); }
                 var tv = det.Element("takv");
                 if (tv != null && string.Equals((string)tv.Attribute("platform"), "ARMATAK", StringComparison.OrdinalIgnoreCase)) ev.FromArmaTak = true;
+                if (tv != null && string.Equals((string)tv.Attribute("platform"), "DCS World", StringComparison.OrdinalIgnoreCase))
+                {
+                    ev.FromDcs = true;
+                    string plane = ((string)tv.Attribute("device") ?? "").Trim();
+                    if (plane.Length > 0 && plane.Length <= 60) ev.DcsAirframe = plane;
+                }
                 ev.ManualFix = tv != null && !ev.FromArmaTak && ev.Type.StartsWith("a-", StringComparison.Ordinal)
                                && string.Equals((string)det.Element("precisionlocation")?.Attribute("geopointsrc"), "USER", StringComparison.OrdinalIgnoreCase);
                 var r = det.Element("remarks");

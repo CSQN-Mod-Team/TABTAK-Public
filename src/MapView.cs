@@ -687,7 +687,7 @@ namespace ArmaTakMap
         CotEvent NearestAt(Point p)
         {
             CotEvent best = null; double bestD = S(18);
-            foreach (var t in Visible(Store?.Snapshot() ?? new List<Track>()))
+            foreach (var t in Visible(TracksNow()))
             {
                 if (!Drawable(t.Event)) continue;
                 var sp = View.ToScreen(t.Event.Lat, t.Event.Lon);
@@ -828,8 +828,9 @@ namespace ArmaTakMap
             var mapState = g.Save();
             g.SetClip(new Rectangle(0, 0, VW, Height));
 
-            var all = Store?.Snapshot() ?? new List<Track>();
+            var all = TracksNow();
             var tracks = Visible(all);
+            DcsDrawn(tracks);
             FilterHiddenCount = all.Count(t => MapView.Drawable(t.Event)) - tracks.Count(t => MapView.Drawable(t.Event)) + (HiddenElsewhere?.Invoke() ?? 0);
             if (FollowSelf)
             {
@@ -2209,6 +2210,7 @@ namespace ArmaTakMap
             if (!double.IsNaN(e.Course)) lines.Add("Course " + Bearings.Format(e.Course, e.Lat, e.Lon) + (double.IsNaN(e.Speed) ? "" : $"   {e.Speed * 3.6:0} km/h"));
             if (self != null && self.Uid != e.Uid)
                 lines.Add($"From me: {GeoMath.FormatDistance(GeoMath.Distance(self.Lat, self.Lon, e.Lat, e.Lon))} @ {Bearings.Format(GeoMath.Bearing(self.Lat, self.Lon, e.Lat, e.Lon), self.Lat, self.Lon)}");
+            if (e.IsDcsAircraft) lines.Insert(1, "DCS World aircraft" + (e.DcsAirframe == null ? "" : ": " + e.DcsAirframe));
             if (e.IsMeasure) lines.InsertRange(1, MeasureDetail(e));
             if (e.IsSpi)
             {
