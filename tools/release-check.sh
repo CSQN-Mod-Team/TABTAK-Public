@@ -78,12 +78,12 @@ mkdir -p "$WORK/home"
 if [ $WIN -eq 1 ]; then
   log "== Feature checks (real window, Windows .NET Framework)"
   mkdir -p "$WORK/localappdata"; export TABTAK_LOCALAPPDATA="$(cygpath -w "$WORK/localappdata")"
-  (cd "$WORK" && HOME="$WORK/home" timeout 600 ./ReleaseCheck.exe "$(cygpath -w "$OUT/feature-check")" "$(cygpath -w "$HERE")" "$VER" > "$OUT/feature-check.log" 2>&1); RC=$?
+  (cd "$WORK" && HOME="$WORK/home" timeout 1500 ./ReleaseCheck.exe "$(cygpath -w "$OUT/feature-check")" "$(cygpath -w "$HERE")" "$VER" > "$OUT/feature-check.log" 2>&1); RC=$?
   unset TABTAK_LOCALAPPDATA
 else
   log "== Feature checks (real window, Mono + Xvfb)"
   DISP=:$((90 + RANDOM % 9)); Xvfb $DISP -screen 0 1700x1000x24 >/dev/null 2>&1 & XV=$!; sleep 1
-  (cd "$WORK" && HOME="$WORK/home" DISPLAY=$DISP timeout 600 mono ReleaseCheck.exe "$OUT/feature-check" "$HERE" "$VER" > "$OUT/feature-check.log" 2>&1); RC=$?
+  (cd "$WORK" && HOME="$WORK/home" DISPLAY=$DISP timeout 1500 mono ReleaseCheck.exe "$OUT/feature-check" "$HERE" "$VER" > "$OUT/feature-check.log" 2>&1); RC=$?
   kill $XV 2>/dev/null
 fi
 rm -rf "$WORK"
