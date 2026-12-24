@@ -12,7 +12,8 @@ static partial class Program
         Check(area, "off by default: 2525C symbols, automatic colour and role", () => new Settings() is Settings d && !d.TeamDots && !d.OwnSymbol && d.MyTeam == "" && d.MyRole == "");
         if (Map.Side.Open) { Call(Form, "ClosePanel"); Pump(200); }
         Map.FollowSelf = false;
-        const double lat = 39.86, lon = 25.21;
+        Map.Store.Clear();
+        const double lat = 38.36, lon = 24.11;   // open sea, clear of what earlier checks left
         Map.CenterOn(lat, lon); Map.View.Zoom = 16;
         Map.Store.Apply(new CotEvent { Uid = "DOT-1", Type = "a-f-G-U-C-I", Callsign = "Dot One", GroupName = "DarkGreen", GroupRole = "Team Member", Lat = lat, Lon = lon, Time = DateTime.UtcNow, Stale = DateTime.UtcNow.AddMinutes(5) }, FeedRole.Team);
         // A pixel inside the dot, above where its letters would be.
@@ -50,7 +51,7 @@ static partial class Program
             double la = lat + 0.0006 * (n % 2 == 0 ? 1 : -1), lo = lon - 0.004 + 0.0016 * n++;
             Map.Store.Apply(new CotEvent { Uid = "DOT-R" + n, Type = "a-f-G-U-C-I", Callsign = role, GroupName = colour, GroupRole = role, Lat = la, Lon = lo, Time = DateTime.UtcNow, Stale = DateTime.UtcNow.AddMinutes(5) }, FeedRole.Team);
         }
-        const double meLat = 39.8585;
+        const double meLat = lat - 0.0015;
         Map.Store.Apply(new CotEvent { Uid = "DOT-ME", Type = "a-f-G-U-C-I", Callsign = "Me", Lat = meLat, Lon = lon, Time = DateTime.UtcNow, Stale = DateTime.UtcNow.AddMinutes(5) }, FeedRole.Self);
         Call(Form, "ClosePanel"); Pump(100);
         Func<int, int, Color> Me = (dx, dy) =>
