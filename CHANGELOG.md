@@ -20,6 +20,8 @@ What changed in each TABTAK version, newest first. Downloads are on the
   centre, which is easily off the screen or under your own symbol.
 - **A mark you delete stays deleted on the TAK Server.** If the server was out of reach, or the removal from the Data
   Sync mission failed, TABTAK removes it at the next chance instead of showing it again.
+- **Hide the tools you don't use.** Edit top bar > **Hide tools**, then tap a tool: it leaves the Tools menu and the top
+  bar. Edit top bar still shows hidden tools, faded, so you can add them back.
 
 ## 0.9.52 (2026-12-24)
 
