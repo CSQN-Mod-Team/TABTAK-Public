@@ -174,7 +174,7 @@ namespace ArmaTakMap
             if (!_videoHandle.IsEmpty) DrawVideoHandle(g);
             if (VideoFolded) return;
             bool live = _video.Live, pane = !_videoFoot.IsEmpty;
-            var target = pane ? VideoTarget() : null;
+            var target = pane && !NoNames ? VideoTarget() : null;
             using (var b = new SolidBrush(pane ? Color.Black : SidePanel.HeaderBg)) g.FillRectangle(b, _videoBar);
             float line = target != null ? _videoBar.Height / 2 : _videoBar.Height, textW = Math.Max(1, (_videoTargetBtn.IsEmpty ? _videoOpenBtn.X : _videoTargetBtn.X) - _videoBar.X - S(28));
             using (var b = new SolidBrush(live ? Color.FromArgb(230, 50, 50) : Color.Gray))
@@ -182,7 +182,7 @@ namespace ArmaTakMap
             using (var f = new Font("Segoe UI", S(13), FontStyle.Bold, GraphicsUnit.Pixel))
             using (var fmt = new StringFormat { LineAlignment = StringAlignment.Center, Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap })
             {
-                g.DrawString(_videoTitle, f, Brushes.White, new RectangleF(_videoBar.X + S(26), _videoBar.Y, textW, line), fmt);
+                g.DrawString(NoNames ? "Video" : _videoTitle, f, Brushes.White, new RectangleF(_videoBar.X + S(26), _videoBar.Y, textW, line), fmt);
                 if (target != null) g.DrawString(VideoTargetLine = TargetText(target), f, Brushes.White, new RectangleF(_videoBar.X + S(26), _videoBar.Y + line - S(2), textW, line), fmt);
             }
             using (var pen = new Pen(Color.White, S(2)) { StartCap = LineCap.Round, EndCap = LineCap.Round })

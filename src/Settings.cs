@@ -136,6 +136,8 @@ namespace ArmaTakMap
         /// <summary>v0.9.24: true = every marker or shape made here also goes into the side's TAK Data Sync
         /// mission at once; false = it goes out live only, and into the mission when Publish is pressed.</summary>
         public bool AutoPublish = true;
+        /// <summary>v0.9.52: anonymous usage data (Usage.cs): "ask" until the user answers, then "on" or "off".</summary>
+        public string UsageData = "ask";
         /// <summary>v0.9.46: pressing and holding on an empty spot of the map points there for everyone until released.</summary>
         public bool HoldToPoint = false;
         /// <summary>While the tablet is docked (small over the game) the map stays on yourself; see DockWatch.</summary>
@@ -320,6 +322,8 @@ namespace ArmaTakMap
             if (!new[] { "outside", "always", "off" }.Contains(s.TakBuiltIn)) s.TakBuiltIn = "outside";
             s.BugReportRepo = Str("BugReportRepo", s.BugReportRepo).Trim();
             s.AutoPublish = B("AutoPublish", s.AutoPublish);
+            s.UsageData = Str("UsageData", s.UsageData).Trim().ToLowerInvariant();
+            if (s.UsageData != "on" && s.UsageData != "off") s.UsageData = "ask";
             s.HoldToPoint = B("HoldToPoint", s.HoldToPoint);
             s.DockedFollow = B("DockedFollow", s.DockedFollow);
             s.TabletEntryNote = B("TabletEntryNote", s.TabletEntryNote);
@@ -483,6 +487,8 @@ namespace ArmaTakMap
                     "TakBuiltIn=" + TakBuiltIn,
                     "# Report a bug opens a new issue on this GitHub repository (owner/name)",
                     "BugReportRepo=" + BugReportRepo,
+                    "# Share anonymous usage data once a day: on, off, or ask (TABTAK asks at the next start; nothing is sent before you say yes)",
+                    "UsageData=" + UsageData,
                     "# Markers and shapes made here go into the TAK Server's Data Sync mission at once (true), or only with Publish (false)",
                     "AutoPublish=" + (AutoPublish ? "true" : "false"),
                     "# Press and hold on an empty spot of the map to point there for everyone (digital pointer) until you let go",

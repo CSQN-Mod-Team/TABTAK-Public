@@ -224,7 +224,7 @@ namespace ArmaTakMap
             _medSeen.Add(id);
             _medUid = id;
             _medNote = ok ? $"Sent {m.Title} at {DateTime.Now:HH:mm}." : "Kept here, but ArmaTAK could not be reached.";
-            AppLog.Info($"MEDEVAC request {m.Title} sent (uid {id}, {m.Patients} patients)");
+            AppLog.Info($"MEDEVAC request {AppLog.Name(m.Title)} sent (uid {AppLog.Uid(id)}, {m.Patients} patients)");
             _map.Select(id);
         }
 
@@ -254,7 +254,7 @@ namespace ArmaTakMap
                 string who = string.IsNullOrEmpty(e.Medevac.SenderCallsign) ? e.Medevac.Callsign : e.Medevac.SenderCallsign;
                 string text = $"{e.Medevac.Kind} request: {e.Medevac.Title}" + (string.IsNullOrEmpty(who) ? "" : " from " + who)
                               + (e.Medevac.Patients > 0 ? $", {e.Medevac.Patients} patient{(e.Medevac.Patients == 1 ? "" : "s")}" : "") + ". Tap to open.";
-                AppLog.Info($"MEDEVAC request received: {e.Medevac.Title} (uid {uid})");
+                AppLog.Info($"MEDEVAC request received: {AppLog.Name(e.Medevac.Title)} (uid {AppLog.Uid(uid)})");
                 _map.Toast = text; _map.ToastUntil = DateTime.UtcNow.AddSeconds(20);
                 _map.ToastClicked = () => { _map.FollowSelf = false; var tt = Find(uid); if (tt != null) _map.CenterOn(tt.Lat, tt.Lon); _map.Select(uid); };
                 _map.Invalidate();

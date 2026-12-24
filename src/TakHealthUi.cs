@@ -32,7 +32,7 @@ namespace ArmaTakMap
                         new PopupButton { Text = "Close", Run = CloseTakWarning },
                     },
                 };
-            want = _notice ?? want;   // a message waiting for OK comes first
+            want = _notice ?? want ?? UsageQuestion();   // a message waiting for OK comes first
             if (want?.Title == _map.Popup?.Title && want?.Text == _map.Popup?.Text) return;
             _map.Popup = want;
             _dirty = true;

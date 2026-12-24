@@ -282,7 +282,7 @@ namespace ArmaTakMap
                     if (!p.Has(Perm.ChatSend)) return "needs the \"chat.send\" permission";
                     string to = m.S("to") ?? CotWriter.AllChatRooms;
                     string text = Clip(m.S("text") ?? "", 1000);
-                    AppLog.Info($"Plugin {p.Id} sends chat to {to}");
+                    AppLog.Info($"Plugin {p.Id} sends chat to {AppLog.Name(to)}");
                     return SendChat(to, text);
                 }
                 case "cot.send": return PluginSendCot(p, m);
@@ -368,7 +368,7 @@ namespace ArmaTakMap
             if (p.SentUids.Count >= 2000 && !p.SentUids.Contains(ev.Uid)) return "at most 2000 items sent per plugin";
             string err = SendOut(xml);
             if (err != null) return err;
-            AppLog.Info($"Plugin {p.Id} sent {ev.Type} uid {ev.Uid}");
+            AppLog.Info($"Plugin {p.Id} sent {ev.Type} uid {AppLog.Uid(ev.Uid)}");
             p.SentUids.Add(ev.Uid);
             _store.Apply(ev, FeedRole.Team);   // shown here too
             _plugins.Send(p, new Dictionary<string, object> { ["type"] = "sent", ["uid"] = ev.Uid, ["req"] = m.S("req") });

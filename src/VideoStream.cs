@@ -90,7 +90,7 @@ namespace ArmaTakMap
                 failures = _gotFrame || error == VideoFeed.NobodySending ? 0 : failures + 1; // nobody sending: keep looking every 2 s, it can start any moment
                 int wait = Math.Min(15, 2 << Math.Min(failures, 3));
                 Set(false, error + " Trying again…");
-                if (error != logged) { logged = error; AppLog.Info("Video " + _feed.Url + ": " + error); }
+                if (error != logged) { logged = error; AppLog.Info("Video " + AppLog.Name(_feed.Url) + ": " + error); }
                 if (_stop.WaitOne(wait * 1000)) break;
             }
         }

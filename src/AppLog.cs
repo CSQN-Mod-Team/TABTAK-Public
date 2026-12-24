@@ -12,11 +12,22 @@ namespace ArmaTakMap
     /// %LOCALAPPDATA%\TABTAK\logs\tabtak.log (the previous run's log is kept as tabtak.1.log; a log that passes
     /// MaxBytes during a run rolls over the same way), and the last 300 lines are also kept in memory.
     /// Report a bug attaches both files. Lines: "2026-12-15 20:01:02.345Z INFO  text". Safe from any thread.
-    /// Nothing secret is written: passwords, keys and certificates are never logged.
+    /// Nothing secret is written: passwords, keys and certificates are never logged. Names of people and markers are
+    /// marked (Name, Uid) so that a bug report can leave them out (Scrub).
     /// </summary>
     public static class AppLog
     {
         const int MemoryLines = 300;
+        /// <summary>First line of every log file since v0.9.52. A log without it has unmarked names and stays out of reports.</summary>
+        public const string Header = "# TABTAK log, format 2 (names are marked)";
+
+        /// <summary>A callsign, account or marker name in a log line, marked so that a bug report can take it out.</summary>
+        public static string Name(string name) => "«" + (name ?? "").Replace('»', '"') + "»";
+        /// <summary>The same for an id: a device's or player's id leads to a person as well.</summary>
+        public static string Uid(string uid) => "‹" + (uid ?? "").Replace('›', '"') + "›";
+        /// <summary>The same text without the marks, for showing it.</summary>
+        public static string Unmarked(string text) => (text ?? "").Replace("«", "").Replace("»", "").Replace("‹", "").Replace("›", "");
+
         public static long MaxBytes = 2 * 1024 * 1024;
         static readonly LinkedList<string> _lines = new LinkedList<string>();
         static readonly object _lock = new object();
@@ -66,6 +77,7 @@ namespace ArmaTakMap
             }
             catch { }
             _file = new StreamWriter(new FileStream(FilePath, FileMode.Append, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete), new UTF8Encoding(false)) { AutoFlush = true };
+            _file.WriteLine(Header);
         }
 
         static string Stamp(DateTime t) => t.ToString("yyyy-MM-dd HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture);
@@ -140,7 +152,7 @@ namespace ArmaTakMap
                 Error("CRASH " + ex);
                 Directory.CreateDirectory(Settings.UserDir);
                 File.WriteAllText(CrashFile, Settings.AppTitle + " crashed " + DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss'Z'", CultureInfo.InvariantCulture)
-                    + "\r\n\r\n" + ex + "\r\n\r\nRecent log:\r\n" + string.Join("\r\n", Lines(80)));
+                    + "\r\n\r\n" + ex + "\r\n\r\nRecent log:\r\n" + Header + "\r\n" + string.Join("\r\n", Lines(80)));
             }
             catch { }
         }

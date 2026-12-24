@@ -157,8 +157,8 @@ namespace ArmaTakMap
                     Version++;
                 }
             }
-            if (raised != null) { AppLog.Warn($"Emergency from {raised.Callsign}: {raised.Name} ({raised.CotType}, uid {raised.Uid})"); Raised?.Invoke(raised); }
-            if (cancelled != null) { AppLog.Info($"Emergency cancelled by {cancelled.Callsign} (uid {cancelled.Uid})"); Cancelled?.Invoke(cancelled); }
+            if (raised != null) { AppLog.Warn($"Emergency from {AppLog.Name(raised.Callsign)}: {raised.Name} ({raised.CotType}, uid {AppLog.Uid(raised.Uid)})"); Raised?.Invoke(raised); }
+            if (cancelled != null) { AppLog.Info($"Emergency cancelled by {AppLog.Name(cancelled.Callsign)} (uid {AppLog.Uid(cancelled.Uid)})"); Cancelled?.Invoke(cancelled); }
         }
 
         /// <summary>A delete (t-x-d-d) for an alert's uid takes it down too.</summary>
@@ -179,7 +179,7 @@ namespace ArmaTakMap
             {
                 var now = DateTime.UtcNow;
                 var dead = _alerts.Where(kv => now - kv.Value.LastUtc > Emergency.Forget).Select(kv => kv.Key).ToList();
-                foreach (var k in dead) { AppLog.Info($"Emergency from {_alerts[k].Callsign} taken down: nothing heard for {Emergency.Forget.TotalMinutes:0} min"); _alerts.Remove(k); }
+                foreach (var k in dead) { AppLog.Info($"Emergency from {AppLog.Name(_alerts[k].Callsign)} taken down: nothing heard for {Emergency.Forget.TotalMinutes:0} min"); _alerts.Remove(k); }
                 if (dead.Count > 0) Version++;
                 return dead.Count > 0;
             }

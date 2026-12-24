@@ -181,7 +181,7 @@ namespace ArmaTakMap
             }
             float r = S(4);
             g.DrawEllipse(halo, c.X - r, c.Y - r, r * 2, r * 2); g.FillEllipse(fill, c.X - r, c.Y - r, r * 2, r * 2);
-            string name = !string.IsNullOrEmpty(e.Callsign) ? e.Callsign : be.Title;
+            string name = NoNames ? "" : !string.IsNullOrEmpty(e.Callsign) ? e.Callsign : be.Title;
             string what = (string.IsNullOrEmpty(name) ? "Bullseye" : name) + "  " + GeoMath.FormatDistance(be.Distance) + " " + (be.BearingRef == "G" ? "T" : be.BearingRef);
             MeasureLabel(g, what, c.X + S(8), c.Y + S(8), 2);
         }

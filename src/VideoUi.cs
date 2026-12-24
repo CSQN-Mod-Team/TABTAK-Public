@@ -18,12 +18,12 @@ namespace ArmaTakMap
             var v = ev.Video;
             string title = VideoTitle(ev);
             Side.Button("▶ Watch video", () => WatchVideo(v, title, ev.Uid), true);
-            Side.Button("Open in another player", () => Toast(VideoFeed.Open(v, _settings.VideoPlayer, title)));
+            Side.Button("Open in another player", () => Toast(VideoFeed.Open(v, _settings.VideoPlayer, title), "Video: opened outside TABTAK."));
             Side.Text("Video: " + v.Url, Color.Gainsboro, 12);
             Side.Button("Copy video address", () =>
             {
-                try { Clipboard.SetText(v.Url); Toast("Video address copied: " + v.Url); }
-                catch { Toast("Could not copy. The address is " + v.Url); }
+                try { Clipboard.SetText(v.Url); Toast("Video address copied: " + v.Url, "Video address copied."); }
+                catch { Toast("Could not copy. The address is " + v.Url, "Video address not copied."); }
             });
         }
 
@@ -39,13 +39,14 @@ namespace ArmaTakMap
             string decoder = VideoFeed.FindDecoder(_settings.VideoDecoder, v.Protocol);
             if (decoder == null)
             {
-                Toast((v.Protocol == "srt" ? "TABTAK's window can't play SRT. " : "The video folder that comes with TABTAK is missing. ") + VideoFeed.Open(v, _settings.VideoPlayer, title));
+                Toast((v.Protocol == "srt" ? "TABTAK's window can't play SRT. " : "The video folder that comes with TABTAK is missing. ") + VideoFeed.Open(v, _settings.VideoPlayer, title), "Video: opened outside TABTAK.");
                 return;
             }
-            AppLog.Info("Video: watching " + v.Url + " with " + decoder);
-            _map.VideoOpenOutside = () => Toast(VideoFeed.Open(v, _settings.VideoPlayer, title));
+            AppLog.Info("Video: watching " + AppLog.Name(v.Url) + " with " + decoder);
+            _map.VideoOpenOutside = () => Toast(VideoFeed.Open(v, _settings.VideoPlayer, title), "Video: opened outside TABTAK.");
             _map.VideoSnapshot = () => SaveVideoPicture(title);
             _map.ShowVideo(new VideoStream(v, decoder), title, uid);
+            CountUse("video");
             ClosePanel(); // just the map and the video
         }
 
@@ -63,7 +64,7 @@ namespace ArmaTakMap
                     string name = string.Join("_", title.Split(System.IO.Path.GetInvalidFileNameChars()));
                     string file = System.IO.Path.Combine(dir, $"{DateTime.Now:yyyy-MM-dd HH.mm.ss.fff} {name}.png");
                     frame.Save(file, System.Drawing.Imaging.ImageFormat.Png);
-                    Toast("Picture saved: " + file);
+                    Toast("Picture saved: " + file, "Video: picture saved.");
                 }
                 catch (Exception ex) { AppLog.Info("Video: picture not saved: " + ex.Message); Toast("The picture could not be saved: " + ex.Message); }
             }

@@ -182,7 +182,7 @@ namespace ArmaTakMap
             var seen = new Dictionary<string, string>();
             foreach (System.Text.RegularExpressions.Match m in Attr.Matches(xml ?? ""))
                 if (!seen.ContainsKey(m.Groups[1].Value)) seen[m.Groups[1].Value] = m.Groups[2].Value;
-            return seen.Count == 0 ? (xml ?? "").Length + " bytes" : string.Join(" ", seen.Select(kv => kv.Key + " " + kv.Value));
+            return seen.Count == 0 ? (xml ?? "").Length + " bytes" : string.Join(" ", seen.Select(kv => kv.Key + " " + (kv.Key == "uid" ? AppLog.Uid(kv.Value) : kv.Key == "callsign" ? AppLog.Name(kv.Value) : kv.Value)));
         }
 
         public static string Send(string host, int port, string xml)

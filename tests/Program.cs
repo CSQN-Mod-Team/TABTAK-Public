@@ -866,6 +866,8 @@ static class T
         Check(rl != null && (rl.CanInstall || !File.ReadAllText(repoLatest).Contains("\"download\"")), "update: a download in latest.json is one TABTAK accepts (right version, address, size, SHA-256 and signature)");
 
         TakHealthTests.Run(Check);
+        UsageTests.Run(Check);
+        ScrubTests.Run(Check);
         try { TakStandIn.Run(Check); }
         catch (Exception ex) { Check(false, "TAK Server stand-in: " + ex); }
     }

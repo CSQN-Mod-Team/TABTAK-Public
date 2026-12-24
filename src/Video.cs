@@ -215,7 +215,7 @@ namespace ArmaTakMap
             }
             catch (Exception ex)
             {
-                AppLog.Add("Video: could not open " + f.Url + ": " + ex.Message);
+                AppLog.Add("Video: could not open " + AppLog.Name(f.Url) + ": " + ex.Message);
                 return "No video player found. Install VLC (videolan.org) or set VideoPlayer= in settings.ini, or copy the address into your player.";
             }
         }

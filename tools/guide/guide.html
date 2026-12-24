@@ -603,9 +603,9 @@ code { font: 9.5pt "DejaVu Sans Mono", monospace; background: #f1f1f1; padding: 
 <tr><th>Part of the report</th><th>Where it comes from</th></tr>
 <tr><td class="b">What you typed</td><td>The five boxes.</td></tr>
 <tr><td class="b">About this PC and TABTAK</td><td>TABTAK's version, Windows, the ports and when each last received, whether you are in an Arma mission and on which terrain, the TAK Server state, the maps in use, the window size and any warning on the map.</td></tr>
-<tr><td class="b">Picture of the map</td><td>The map as you see it, without this panel (<i>Add a picture of the map</i>, on by default).</td></tr>
-<tr><td class="b">Log files</td><td>Always attached: TABTAK's log of this run and the last one (see <i>The log</i> below).</td></tr>
-<tr><td class="b">Settings</td><td>Your settings file with every password taken out (<i>Add my settings</i>, on by default).</td></tr>
+<tr><td class="b">Picture of the map</td><td>The map without this panel and without names (<i>Add a picture of the map</i>, on by default).</td></tr>
+<tr><td class="b">Log files</td><td>Always attached: TABTAK's log of this run and the last one, with the names taken out (see <i>The log</i> below).</td></tr>
+<tr><td class="b">Settings</td><td>Your settings file with every password, your name and your account taken out (<i>Add my settings</i>, on by default).</td></tr>
 </table>
 <table>
 <tr><th>Button</th><th>What it does</th></tr>
@@ -613,10 +613,26 @@ code { font: 9.5pt "DejaVu Sans Mono", monospace; background: #f1f1f1; padding: 
 <tr><td class="b">Save report only</td><td>Saves the zip without opening GitHub. Send it to the mission maker another way (e.g. Discord) if you have no GitHub access.</td></tr>
 <tr><td class="b">Open GitHub again / Show the zip in Explorer / Copy report text</td><td>On the <i>Report saved</i> page: reopen the issue page, find the zip, or copy the whole report to paste anywhere.</td></tr>
 </table>
-<p>TABTAK sends nothing by itself and carries no GitHub key: the report only leaves your PC when you submit it. If TABTAK hits an error, a banner offers a report with the error added; if it closed, the next start offers it once.</p>
+<p><b>Names (v0.9.52):</b> callsigns, marker names, accounts, your Windows name and the PC's name are taken out of everything TABTAK adds, and become stand-ins such as (name 3). What you type stays as it is, and anyone can read an issue on GitHub.</p>
+<p>The report only leaves your PC when you submit it, and TABTAK carries no GitHub key. If TABTAK hits an error, a banner offers a report with the error added; if it closed, the next start offers it once.</p>
 <h3>The log</h3>
-<p>TABTAK writes what it does to <code>%LOCALAPPDATA%\TABTAK\logs\tabtak.log</code>: the version and Windows at start, the ports it listens on and the first packet from each sender, refused or unreadable packets, every new item on the map and every delete, what goes stale, what it sends to ArmaTAK (type, uid and name, never chat text), the TAK Server and Data Sync state, terrain and map changes, banners, message boxes and errors. The last run's log is kept as <code>tabtak.1.log</code>, and a log that passes 2 MB rolls over the same way. Passwords and keys are never written. Settings &gt; About shows where the log is and has <b>Open the log folder</b>.</p>
+<p>TABTAK writes what it does to <code>%LOCALAPPDATA%\TABTAK\logs\tabtak.log</code>: the version and Windows at start, the ports it listens on and the first packet from each sender, refused or unreadable packets, every new item on the map and every delete, what goes stale, what it sends to ArmaTAK (type, uid and name, never chat text), the TAK Server and Data Sync state, terrain and map changes, banners, message boxes and errors. The last run's log is kept as <code>tabtak.1.log</code>, and a log that passes 2 MB rolls over the same way. Passwords and keys are never written. The log on your own PC has names in it, marked «like this»; a bug report gets a copy without them. Settings &gt; About shows where the log is and has <b>Open the log folder</b>.</p>
 <p>Reports are reviewed every week and fixes are planned from them. <code>BugReportRepo=</code> in the settings file names the GitHub repository the issue opens on.</p></div></div>
+
+<h2>Anonymous usage data</h2>
+<div class="two">
+<div class="fig"><img src="{{SHOTS}}/usage-question.png"><img src="{{SHOTS}}/usage-crop.png"></div>
+<div><p>The first start of v0.9.52 or later asks once whether TABTAK may share anonymous usage data. <b>Nothing is counted or sent before you press Yes.</b> TABTAK works the same with it on or off.</p>
+<table>
+<tr><th>Button</th><th>What it does</th></tr>
+<tr><td class="b">Yes</td><td>TABTAK sends one summary of each day you used it, on the next day.</td></tr>
+<tr><td class="b">No</td><td>Nothing is counted or sent. TABTAK doesn't ask again.</td></tr>
+<tr><td class="b">What is sent</td><td>Opens the page with the full list. When sharing is on, it also shows today's summary exactly as it will be sent.</td></tr>
+<tr><td class="b">Settings &gt; Share anonymous usage data</td><td>Turns it on or off at any time. Off deletes what was not sent yet.</td></tr>
+</table>
+<p><b>Sent:</b> the date, the TABTAK version, how long and how often it was open, which tools were used and how often, the terrain names, how long the map takes to draw, and how often TABTAK crashed.</p>
+<p><b>Never sent:</b> names, callsigns, accounts, positions, markers, chat or anything else you type, server addresses, log files, or a number that stands for you or your PC.</p>
+<p>It goes to the makers of TABTAK, on their own server (usage.clearedhot.ca). Your IP address reaches the server while it sends, as with any website, but the server does not write it down. Summaries are deleted after 12 months.</p></div></div>
 
 <h2>What's new in {{VERSION}}</h2>
 {{CHANGES}}

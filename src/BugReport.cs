@@ -11,7 +11,7 @@ namespace ArmaTakMap
 {
     /// <summary>
     /// v0.9.24: "Report a bug". The player fills in what happened; TABTAK adds the version, Windows,
-    /// what it is connected to, the settings (passwords taken out) and its log files (always), saves it with a picture
+    /// what it is connected to, the settings (passwords taken out) and its log files (always), takes the names out of all that (Scrub), saves it with a picture
     /// of the map as a zip under %LOCALAPPDATA%\TABTAK\bugreports, and opens a ready-filled GitHub issue on
     /// the TABTAK repository (BugReportRepo=). Nothing is sent by TABTAK itself and no key or token is built in:
     /// the player submits the issue in their own browser, signed in to their own GitHub account, and drags the
@@ -87,7 +87,7 @@ namespace ArmaTakMap
             if (full && IncludeSettings && SettingsText.Length > 0)
             {
                 sb.AppendLine();
-                sb.AppendLine("### Settings (passwords removed)");
+                sb.AppendLine("### Settings (passwords and names removed)");
                 sb.AppendLine("```ini");
                 sb.AppendLine(SettingsText.TrimEnd());
                 sb.AppendLine("```");

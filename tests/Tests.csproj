@@ -30,6 +30,8 @@
     <Compile Include="../src/Updater.cs" />
     <Compile Include="../src/UpdateSign.cs" />
     <Compile Include="../src/AppLog.cs" />
+    <Compile Include="../src/Usage.cs" />
+    <Compile Include="../src/Scrub.cs" />
     <Compile Include="../src/Geoid.cs" />
     <Compile Include="../src/Magnetic.cs" />
     <Compile Include="../src/NineLine.cs" />

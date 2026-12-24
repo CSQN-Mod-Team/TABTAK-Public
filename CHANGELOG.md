@@ -3,6 +3,17 @@
 What changed in each TABTAK version, newest first. Downloads are on the
 [Releases page](https://github.com/CSQN-Mod-Team/TABTAK-Public/releases). Add a section here with every version bump.
 
+## 0.9.52 (not released yet)
+
+- **Anonymous usage data, only if you say yes.** The first start of this version asks once. With Yes, TABTAK sends one
+  summary a day: the version, how long it was open, which tools were used, the terrain names, how long the map takes to
+  draw, and crashes. No names, callsigns, positions or chat, and no number that stands for you or your PC. Settings >
+  **Share anonymous usage data** changes it at any time, and **What is sent** shows today's summary.
+- **Bug reports without names.** Callsigns, marker names, accounts, your Windows name, the PC's name and Steam ids are
+  taken out of the log, the settings, the error and the picture before the report is saved. The same name gets the same
+  stand-in, such as (name 3), all through one report. A log written by an older TABTAK is left out. What you type
+  stays as it is, and your callsign is no longer filled in for you.
+
 ## 0.9.51 (2026-12-24)
 
 - Aircraft flown in DCS World show once, also when both the TAK Server and ArmaTAK report the same jet. If one of the

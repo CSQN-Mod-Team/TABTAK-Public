@@ -250,7 +250,7 @@ namespace ArmaTakMap
         {
             bool first = !_dpHeld;
             _dpHeld = true;
-            if (!_dpOn) { _dpSince = DateTime.UtcNow; AppLog.Info($"Digital pointer held at {Mgrs.FromLatLon(lat, lon)} (uid {PointerUid})"); }
+            if (!_dpOn) { _dpSince = DateTime.UtcNow; AppLog.Info($"Digital pointer held at {Mgrs.FromLatLon(lat, lon)} (uid {AppLog.Uid(PointerUid)})"); }
             _dpOn = true; _dpLat = lat; _dpLon = lon;
             if (first || (DateTime.UtcNow - _dpSentAt).TotalSeconds >= HeldPointerSendSeconds) SendPointer(first);
             else
@@ -266,7 +266,7 @@ namespace ArmaTakMap
         {
             _dpOn = true; _dpLat = lat; _dpLon = lon; _dpSince = DateTime.UtcNow;
             SendPointer(true);
-            AppLog.Info($"Digital pointer up at {Mgrs.FromLatLon(lat, lon)} (uid {PointerUid})");
+            AppLog.Info($"Digital pointer up at {Mgrs.FromLatLon(lat, lon)} (uid {AppLog.Uid(PointerUid)})");
             Toast("Pointing here for everyone. Tap the pointer tool to take it down.");
         }
 
@@ -288,7 +288,7 @@ namespace ArmaTakMap
             string del = CotWriter.Delete(PointerUid, "b-m-p-s-p-i");
             SendOut(del); SendOut(del);   // twice: a lost delete would leave it up elsewhere until it went stale
             _store.Remove(PointerUid);
-            AppLog.Info($"Digital pointer taken down (uid {PointerUid})");
+            AppLog.Info($"Digital pointer taken down (uid {AppLog.Uid(PointerUid)})");
             _dirty = true;
         }
 

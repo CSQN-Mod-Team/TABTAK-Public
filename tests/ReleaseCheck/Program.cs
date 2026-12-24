@@ -2399,6 +2399,11 @@ static partial class Program
             Check("bug report", "the log records feeds, new and deleted items, what was sent to ArmaTAK, banners and the bug report itself",
                 () => logTxt.Contains("INFO  Listening: UDP ") && logTxt.Contains("INFO  New on the map: ") && logTxt.Contains("INFO  Deleted by sender: ")
                       && logTxt.Contains("INFO  Sent to 127.0.0.1:") && logTxt.Contains("INFO  Say what happened first") && logTxt.Contains("INFO  Saving bug report: [Bug] Hostile icon stays after delete"));
+            var names = Store.Snapshot().Select(t => t.Event?.Callsign ?? "").Where(x => x.Length > 4 && x.Any(char.IsLetter) && x != "TABTAK").Distinct().ToList();
+            string made = md.Substring(Math.Max(0, md.IndexOf("### About this report", StringComparison.Ordinal))) + logTxt;
+            var left = names.Where(x => System.Text.RegularExpressions.Regex.IsMatch(made, @"(?<![\p{L}\p{N}])" + System.Text.RegularExpressions.Regex.Escape(x) + @"(?![\p{L}\p{N}])")).ToList();
+            Check("bug report", $"none of the {names.Count} names on the map is in the report or the log, and none is still marked" + (left.Count > 0 ? " (left: " + string.Join(", ", left) + ")" : ""),
+                () => names.Count > 0 && left.Count == 0 && !logTxt.Contains("«") && !logTxt.Contains("‹") && logTxt.Contains("(name 1)"));
             Check("bug report", "nothing secret in the log (the TAK password typed in Settings)", () => !logTxt.Contains("hunter2"));
             Check("bug report", $"the zip has a picture of the whole map without the panel ({picSize.Width}×{picSize.Height})", () => picSize.Width == Map.Width && picSize.Height == Map.Height);
             string ub = url == null ? "" : Uri.UnescapeDataString(url);
@@ -3143,6 +3148,8 @@ static partial class Program
         Check("updates", "the update check is on by default and reads TABTAK-Public's latest.json", () => new Settings().UpdateCheck && new Settings().UpdateUrl == UpdateCheck.DefaultUrl);
         Cfg.UpdateCheck = false;   // no network during the run; the update section points it at a stand-in
         Cfg.MapSync = false;       // the same for the map server sync (MapSyncChecks)
+        Usage.Url = "http://127.0.0.1:9/v1/day";   // never the real server from a check
+        Cfg.UsageData = "off";     // no question over the map (UsageChecks asks it)
         Check("chat", "chat is on by default", () => new Settings().Chat);
         Cfg.ChatHost = "127.0.0.1"; Cfg.ChatPort = ArmaTakChatPort; Cfg.Chat = true;
         StartArmaTakStub();
@@ -3168,6 +3175,8 @@ static partial class Program
         // TABTAK_GATE_ONLY=video runs just the video checks.
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "video") { Directory.CreateDirectory(Path.Combine(Out, "guide")); VideoChecks(); VideoWindowChecks(); return; }
 
+        // TABTAK_GATE_ONLY=usage runs just the anonymous usage data checks.
+        if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "usage") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); UsageChecks(); return; }
         // TABTAK_GATE_ONLY=manual runs just the manual position checks.
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "manual") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); ManualPositionChecks(); return; }
         // TABTAK_GATE_ONLY=docked runs just the docked tablet checks.
@@ -3425,6 +3434,7 @@ static partial class Program
         RadioChecks();
         TakServerPageChecks();
         TakWarningChecks();
+        UsageChecks();   // v0.9.52
 
         // --- Chat: GeoChat in and out.
         Send(TeamPort, "<?xml version=\"1.0\"?><event version=\"2.0\" uid=\"GeoChat.T-A11.T-A11.m1\" type=\"b-t-f\" time=\"2026-12-06T06:00:00.000Z\" start=\"2026-12-06T06:00:00.000Z\" stale=\"2026-12-07T06:00:00.000Z\" how=\"h-g-i-g-o\"><point lat=\"39.85\" lon=\"25.2\" hae=\"0\" ce=\"1\" le=\"1\"/><detail><__chat parent=\"RootContactGroup\" groupOwner=\"false\" messageId=\"m1\" chatroom=\"Alpha 1-1\" id=\"T-A11\" senderCallsign=\"Alpha 1-1\"><chatgrp uid0=\"T-A11\" uid1=\"T-A11\" id=\"T-A11\"/></__chat><link uid=\"T-A11\" type=\"a-f-G-U-C\" relation=\"p-p\"/><remarks source=\"ARMATAK.T-A11\" to=\"T-A11\">Moving to OBJ Iron</remarks></detail></event>");

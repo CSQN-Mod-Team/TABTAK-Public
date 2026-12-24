@@ -1,4 +1,4 @@
-# TABTAK (v0.9.51)
+# TABTAK (v0.9.52)
 
 A small Windows Cursor-on-Target (CoT) map client for Arma 3. It listens for the CoT that the
 **ArmaTAK** mod sends and draws it on a map, and it runs as an app inside **Rabbit Field Tablet**.
@@ -28,6 +28,25 @@ A small Windows Cursor-on-Target (CoT) map client for Arma 3. It listens for the
 - Maps come from a plugin or your own files. A plugin's map server is kept in step by itself (Maps → Map server), and
   a tool keeps the same maps in one data package on a TAK Server for ATAK and WinTAK users.
 - Layer filter, plugins for other modders (see `sdk/`; a plugin can also bring maps, elevation and a TAK Server account; drag its zip onto TABTAK to install it), ATAK-format icon packs, Report a bug, and updates from inside the app.
+
+## Privacy
+
+TABTAK asks once whether it may share **anonymous usage data**. Nothing is counted or sent before you say yes, it asks
+only once, and Settings > **Share anonymous usage data** changes your answer at any time.
+
+- **Sent once a day:** the date, the TABTAK version, how long and how often TABTAK was open, which tools were used and how
+  often, the names of the terrains, how long the map takes to draw, and how often TABTAK crashed. The page
+  **What is sent** shows today's summary exactly as it will go out.
+- **Never sent:** names, callsigns, accounts, positions, markers, chat or anything else you type, server addresses, log
+  files, or a number that stands for you or your PC.
+- **Who gets it:** the makers of TABTAK, on their own server, `usage.clearedhot.ca`. Your IP address reaches the server
+  while it sends, as with any website, but the server does not write it down. Daily summaries are deleted after 12 months.
+  There is no name or number in them, so nobody can tell which ones were yours.
+- **Turning it off** stops it at once and deletes what was not sent yet. Unsent summaries are deleted after 30 days.
+
+**Report a bug** saves a report on your PC, and you decide whether to send it. Callsigns, marker names, accounts, your
+Windows name and the PC's name are taken out of what TABTAK adds to it. Look over what you typed yourself: GitHub issues
+are public. Questions: open an issue in this repository.
 
 ## Updates
 
@@ -319,7 +338,7 @@ TABTAK installs what `latest.json` on `main` names, so the release and `latest.j
 
 The release check saves the guide's screenshots in `<out>/feature-check/guide/`:
 
-    node tools/guide/build.js out/feature-check/guide 0.9.51 TABTAK-0.9.51-Guide.pdf tools/guide/changes-0.9.51.html
+    node tools/guide/build.js out/feature-check/guide 0.9.52 TABTAK-0.9.52-Guide.pdf tools/guide/changes-0.9.52.html
 
 
 ## Licence and third-party code

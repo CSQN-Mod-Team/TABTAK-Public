@@ -176,7 +176,16 @@ namespace ArmaTakMap
         void DefineTools()
         {
             void T(string id, string name, string glyph, Action run, Func<bool> active = null)
-                => _tools.Add(new ToolDef { Id = id, Name = name, Glyph = glyph, Run = run, IsActive = active });
+                => _tools.Add(new ToolDef
+                {
+                    Id = id, Name = name, Glyph = glyph, IsActive = active,
+                    Run = () =>
+                    {
+                        bool was = active?.Invoke() ?? false;
+                        run();
+                        if (active == null || (!was && active())) CountUse(id);   // turning it off isn't a use
+                    },
+                });
             T("basemap", "Maps", "layers", () => TogglePage("basemap"), () => _page == "basemap");
             T("contacts", "Contacts", "contacts", () => TogglePage("contacts"), () => _page == "contacts");
             if (_settings.Chat)
@@ -275,6 +284,8 @@ namespace ArmaTakMap
             _stickToLatest = _builtPage != page || Side.AtBottom || _forceLatest;
             _forceLatest = false;
             if (_builtPage != page) Side.Scroll = 0;
+            string feature = Usage.PageFeature(page);
+            if (feature != Usage.PageFeature(_builtPage)) CountUse(feature);
             _builtPage = page;
             Side.Clear();
             switch (page)
@@ -285,6 +296,7 @@ namespace ArmaTakMap
                 case "network": BuildNetworkPage(); break;
                 case "takserver": BuildTakServerPage(); break;
                 case "settings": BuildSettingsPage(); break;
+                case "usage": BuildUsagePage(); break;
                 case "bugreport": BuildBugReportPage(); break;
                 case "bugreport-done": BuildBugReportDonePage(); break;
                 case "bearings": BuildBearingsPage(); break;
@@ -608,7 +620,8 @@ namespace ArmaTakMap
             if (_page == "basemap") ShowPageNow("basemap");
         }
 
-        void Toast(string text) { AppLog.Add(text); _map.Toast = text; _map.ToastUntil = DateTime.UtcNow.AddSeconds(8); _map.ToastClicked = null; _map.Invalidate(); }
+        /// <param name="log">What the log says instead, when the text has a name in it.</param>
+        void Toast(string text, string log = null) { AppLog.Add(log ?? text); _map.Toast = text; _map.ToastUntil = DateTime.UtcNow.AddSeconds(8); _map.ToastClicked = null; _map.Invalidate(); }
 
         /// <summary>Fetches the maps for a terrain from the catalog (terrains.json) in the background.</summary>
         void DownloadTerrainMaps(string world)
@@ -919,6 +932,7 @@ namespace ArmaTakMap
             Side.Text(_settings.AutoPublish
                 ? "On: every marker and shape you place also goes into your side's Data Sync mission on the TAK Server, so people who join later get it."
                 : "Off: markers and shapes you place go out live only. Press Publish on one to put it into your side's Data Sync mission.", Color.Gray, 12);
+            AddUsageSwitch();
             Side.Heading("Rabbit Field Tablet");
             Side.Button("Add to Field Tablet", () => RegisterTablet());
             if (FieldTablet.EntryIsOld(Settings.ExePath))
@@ -986,7 +1000,7 @@ namespace ArmaTakMap
 
         void OpenBugReport()
         {
-            if (_bug == null) _bug = new BugReport { Reporter = MyName == "TABTAK" ? "" : MyName, Crash = _lastCrash };
+            if (_bug == null) _bug = new BugReport { Crash = _lastCrash };
             ShowPage("bugreport");
         }
 
@@ -994,7 +1008,7 @@ namespace ArmaTakMap
         {
             Side.Title = "Report a bug";
             var b = _bug ?? (_bug = new BugReport());
-            Side.Text("Tell us what went wrong. TABTAK adds its version, what it is connected to, a picture of the map and its log files, so you only need to say what you saw.", Color.Gainsboro, 12.5f);
+            Side.Text("Tell us what went wrong. TABTAK adds its version, what it is connected to, a picture of the map and its log files, so you only need to say what you saw. Callsigns, marker names and your Windows name are taken out of what TABTAK adds, but not out of what you type.", Color.Gainsboro, 12.5f);
             FieldItem F(string heading, string value, int max, Action<string> set)
             {
                 Side.Heading(heading);
@@ -1006,9 +1020,9 @@ namespace ArmaTakMap
             F("What happened?", b.What, 1500, v => b.What = v);
             F("How can we make it happen again? (steps)", b.Steps, 1500, v => b.Steps = v);
             F("What did you expect?", b.Expected, 800, v => b.Expected = v);
-            F("Your name or callsign (optional)", b.Reporter, 60, v => b.Reporter = v);
+            F("Your name or callsign (optional, anyone can read it on GitHub)", b.Reporter, 60, v => b.Reporter = v);
             var shot = Side.Add(new CheckItem { Text = "Add a picture of the map (without this panel)", Value = b.IncludeScreenshot });
-            var log = Side.Add(new CheckItem { Text = "Add my settings (passwords are taken out)", Value = b.IncludeSettings });
+            var log = Side.Add(new CheckItem { Text = "Add my settings (passwords and names are taken out)", Value = b.IncludeSettings });
             if (!string.IsNullOrEmpty(b.Crash)) Side.Text("TABTAK closed with an error last time. That error is added to this report.", Color.FromArgb(255, 190, 90), 12);
             Side.Button("Save report and open GitHub", () =>
             {
@@ -1063,19 +1077,19 @@ namespace ArmaTakMap
 
         static bool ArmaInFront() { try { return MapView.GameHasFocus(); } catch { return false; } }
 
-        /// <summary>The map as the player sees it, without the side panel.</summary>
+        /// <summary>The map as the player sees it, without the side panel and without names (v0.9.52).</summary>
         Bitmap MapPicture()
         {
-            bool open = Side.Open;
+            bool open = Side.Open, labels = _map.ShowLabels;
             try
             {
-                Side.Open = false;
+                Side.Open = false; _map.ShowLabels = false; _map.NoNames = true;
                 var bmp = new Bitmap(Math.Max(1, _map.Width), Math.Max(1, _map.Height));
                 _map.DrawToBitmap(bmp, new Rectangle(0, 0, bmp.Width, bmp.Height));
                 return bmp;
             }
             catch { return null; }
-            finally { Side.Open = open; }
+            finally { Side.Open = open; _map.ShowLabels = labels; _map.NoNames = false; }
         }
 
         void SaveBugReport(bool openBrowser)
@@ -1086,7 +1100,8 @@ namespace ArmaTakMap
             b.Log = AppLog.Lines();
             AppLog.Info("Saving bug report: " + b.IssueTitle);
             b.LogFiles = AppLog.ReadFiles();
-            try { b.SettingsText = BugReport.Redact(File.Exists(_settings.Path) ? File.ReadAllText(_settings.Path) : ""); } catch { b.SettingsText = ""; }
+            try { b.SettingsText = File.Exists(_settings.Path) ? File.ReadAllText(_settings.Path) : ""; } catch { b.SettingsText = ""; }
+            NamesOut(b);
             try
             {
                 byte[] png = null;
@@ -1100,6 +1115,17 @@ namespace ArmaTakMap
             try { if (File.Exists(AppLog.CrashFile)) File.Delete(AppLog.CrashFile); } catch { }   // reported now
             if (openBrowser) OpenBugOnGitHub();
             ShowPage("bugreport-done");
+        }
+
+        /// <summary>v0.9.52: takes callsigns, accounts and Windows names out of what TABTAK adds to the report.</summary>
+        void NamesOut(BugReport b)
+        {
+            var scrub = Scrub.ForThisPc();
+            scrub.AddName(_settings.ChatName); scrub.AddName(_settings.TakUser); scrub.AddName(_tak.Profile?.Username);
+            scrub.AddId(MyUid);
+            // The names on the map: an error message can have one in it without a mark.
+            foreach (var t in _store.Snapshot()) if (t.Event != null) { scrub.AddName(t.Event.Callsign); scrub.AddId(t.Event.Uid); }
+            scrub.Clean(b);
         }
 
         void OpenBugOnGitHub()
@@ -1493,7 +1519,7 @@ namespace ArmaTakMap
             if (place != null)
             {
                 _map.GotoMark = place;
-                AppLog.Info("Go to " + place.Text);
+                AppLog.Info("Go to " + AppLog.Name(place.Text));
                 FlyTo(place);
                 ShowPage("goto");
                 return;
@@ -1677,9 +1703,9 @@ namespace ArmaTakMap
             if (viaTak && mission && _tak.PublishMission != null && MissionUids.Add(ev.Uid))
             {
                 SaveMissionUids();
-                AppLog.Info($"Into TAK mission {_tak.PublishMission}: {ev.Callsign} ({ev.Type}, uid {ev.Uid})");
+                AppLog.Info($"Into TAK mission {_tak.PublishMission}: {AppLog.Name(ev.Callsign)} ({ev.Type}, uid {AppLog.Uid(ev.Uid)})");
             }
-            else if (viaTak && !mission) AppLog.Info($"Sent live only (AutoPublish off, not in the mission): {ev.Callsign} (uid {ev.Uid})");
+            else if (viaTak && !mission) AppLog.Info($"Sent live only (AutoPublish off, not in the mission): {AppLog.Name(ev.Callsign)} (uid {AppLog.Uid(ev.Uid)})");
             string err = viaTak ? null : CotWriter.Send(_settings.ChatHost, _settings.ChatPort, xml);
             _store.ApplyPackage(MinePackage, new[] { ev });
             SaveMarkers();
@@ -1904,12 +1930,12 @@ namespace ArmaTakMap
             var now = DateTime.UtcNow;
             var cot = pkg.Events.Where(e => !string.IsNullOrEmpty(e.Uid) && !e.Type.StartsWith("y-a-", StringComparison.Ordinal) && !e.IsChat && !e.IsDelete)
                 .Select(e => TakFraming.PackageItemCot(e, now)).ToList();
-            AppLog.Info($"Publishing data package {pkg.Name} ({cot.Count} items, file {Path.GetFileName(file)}) to TAK mission {mission}");
+            AppLog.Info($"Publishing data package {AppLog.Name(pkg.Name)} ({cot.Count} items, file {AppLog.Name(Path.GetFileName(file))}) to TAK mission {mission}");
             _lastImportReport = (string.IsNullOrEmpty(_lastImportReport) ? "" : _lastImportReport + "\n") + $"{pkg.Name}: publishing to {mission}…";
             if (_page == "packages") ShowPage("packages");
             _tak.PublishPackage(mission, file, cot, result =>
             {
-                AppLog.Info($"Data package {pkg.Name} published: {result}");
+                AppLog.Info($"Data package {AppLog.Name(pkg.Name)} published: {result}");
                 void Done()
                 {
                     string line = $"{pkg.Name}: publishing to {mission}…";
@@ -2089,6 +2115,9 @@ namespace ArmaTakMap
                 _map.ToastClicked = OpenBugReport;
             }
             else if (string.IsNullOrEmpty(StartupNote)) NoteOldTabletEntry();
+            StartUsage(_lastCrash != null && _lastCrash.StartsWith(Settings.AppTitle + " crashed", StringComparison.Ordinal));
+            _map.Drawn = _usage.Drew;
+            if (_page != null) { _used = Usage.PageFeature(_page); _usedAt = DateTime.UtcNow; }   // the list that was open last time
             _opened = true;
             _timer.Start();
         }
@@ -2128,7 +2157,7 @@ namespace ArmaTakMap
         void OnTick(object sender, EventArgs e)
         {
             // What a bug report's log shows: TAK Server state and map warnings as they change.
-            if (_tak.Status != _loggedTak) { _loggedTak = _tak.Status; if (_settings.TakServer) AppLog.Add("TAK Server: " + _loggedTak); }
+            if (_tak.Status != _loggedTak) { _loggedTak = _tak.Status; if (_settings.TakServer) { string user = _tak.Profile?.Username; AppLog.Add("TAK Server: " + (string.IsNullOrEmpty(user) ? _loggedTak : _loggedTak.Replace(" as " + user, " as " + AppLog.Name(user)))); } }
             if (_map.Warning != _loggedWarning) { _loggedWarning = _map.Warning; if (_loggedWarning != null) AppLog.Warn("Warning: " + _loggedWarning); }
             if (_tak.MissionStatus != _loggedMission) { _loggedMission = _tak.MissionStatus; if (!string.IsNullOrEmpty(_loggedMission)) AppLog.Info("TAK Data Sync: " + _loggedMission); }
             if (InArma != _loggedInArma) { _loggedInArma = InArma; AppLog.Info(_loggedInArma ? "In an Arma mission (own position arriving from ArmaTAK)." : "Not in an Arma mission (no own position from ArmaTAK for 60 s)."); }
@@ -2136,6 +2165,7 @@ namespace ArmaTakMap
             DockTick();
             EmergencyTick();
             TakHealthTick();
+            UsageTick();
             PointerTick();
             ManualPositionTick();
             MedevacTick();
@@ -2406,6 +2436,7 @@ namespace ArmaTakMap
         {
             AppLog.Info("Window closing (" + e.CloseReason + ").");
             _timer.Stop();
+            _usage.Save();
             StopPlugins();
             _map.CloseVideo();
             foreach (var f in _feeds) f.Dispose();

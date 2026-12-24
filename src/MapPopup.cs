@@ -7,13 +7,15 @@ namespace ArmaTakMap
 {
     public class PopupButton { public string Text; public Action Run; }
 
-    /// <summary>A warning card over the map with buttons (MapView.Popup). It stays until its owner takes it away.</summary>
+    /// <summary>A warning or question card over the map with buttons (MapView.Popup). It stays until its owner takes it away.</summary>
     public class MapPopup
     {
         public string Title, Text;
         public PopupButton[] Buttons = new PopupButton[0];
         /// <summary>May cover the side panel where the map beside it is too narrow for the card (the docked tablet).</summary>
         public bool OverPanel;
+        /// <summary>A question, not a warning: a "?" in TABTAK's own colour.</summary>
+        public bool Question;
     }
 
     // Drawn by the map like the rest of the UI: a real window or message box would not show in the Field Tablet.
@@ -34,7 +36,7 @@ namespace ArmaTakMap
         {
             PopupRect = RectangleF.Empty; PopupButtons.Clear();
             if (!PopupUp) return;
-            var amber = Color.FromArgb(255, 176, 32);
+            var amber = Popup.Question ? Chrome : Color.FromArgb(255, 176, 32);
             float space = PopupOverPanel ? Width : VW;
             float pad = S(14), w = Math.Max(S(200), Math.Min(S(420), space - S(16))), inner = w - pad * 2;
             using (var ft = new Font("Segoe UI", S(16), FontStyle.Bold, GraphicsUnit.Pixel))
@@ -56,8 +58,16 @@ namespace ArmaTakMap
                 float ix = r.X + pad, iy = r.Y + pad;
                 using (var b = new SolidBrush(amber))
                 {
-                    g.FillPolygon(b, new[] { new PointF(ix + icon / 2, iy), new PointF(ix + icon, iy + icon * 0.88f), new PointF(ix, iy + icon * 0.88f) });
-                    g.DrawString("!", fb, Brushes.Black, new RectangleF(ix, iy + S(5), icon, icon * 0.75f), mid);
+                    if (Popup.Question)
+                    {
+                        g.FillEllipse(b, ix, iy, icon, icon);
+                        g.DrawString("?", fb, Brushes.Black, new RectangleF(ix, iy, icon, icon), mid);
+                    }
+                    else
+                    {
+                        g.FillPolygon(b, new[] { new PointF(ix + icon / 2, iy), new PointF(ix + icon, iy + icon * 0.88f), new PointF(ix, iy + icon * 0.88f) });
+                        g.DrawString("!", fb, Brushes.Black, new RectangleF(ix, iy + S(5), icon, icon * 0.75f), mid);
+                    }
                     g.DrawString(Popup.Title, ft, b, new RectangleF(ix + icon + S(8), iy, inner - icon - S(8), titleH + S(2)));
                 }
                 g.DrawString(Popup.Text, f, Brushes.White, new RectangleF(ix, iy + titleH + S(8), inner, textH));

@@ -341,7 +341,7 @@ namespace ArmaTakMap
         {
             if (ev == null || !CotParser.OnEarth(ev.Lat, ev.Lon)) return;   // NMEA and plugins come this way too
             if (ev.Type == "y-a-t-s") { AppLog.Info("TAK Server account offered by ArmaTAK (" + source + ")"); TakServerAccount?.Invoke(ev); return; }
-            if (ev.IsChat) { AppLog.Info($"Chat in: from {(!string.IsNullOrEmpty(ev.ChatSender) ? ev.ChatSender : !string.IsNullOrEmpty(ev.Callsign) ? ev.Callsign : "?")}"); Chat.AddIncoming(ev); return; }
+            if (ev.IsChat) { AppLog.Info($"Chat in: from {AppLog.Name(!string.IsNullOrEmpty(ev.ChatSender) ? ev.ChatSender : !string.IsNullOrEmpty(ev.Callsign) ? ev.Callsign : "?")}"); Chat.AddIncoming(ev); return; }
             if (ev.Type == "y-a-r-w" || ev.Type == "y-a-r-m") { WaveRelay.Apply(ev); return; } // Radios > WaveRelay (MPU-5)
             if (ev.Type.StartsWith("y-a-r-", StringComparison.Ordinal)) { Radio.Apply(ev); return; }   // ArmaTAK radio bridge (Radios > Harris)
             // Emergencies (ATAK b-a-o-*): a banner and a map highlight, not a marker.
@@ -365,9 +365,9 @@ namespace ArmaTakMap
                     {
                         _tracks.Remove(ev.DeleteTarget);
                         if (OwnPackage != null && gone.Package == OwnPackage) ownDeleted = ev.DeleteTarget;
-                        logLine = $"Deleted by sender: {gone.Event?.Callsign} ({gone.Event?.Type}, uid {ev.DeleteTarget})";
+                        logLine = $"Deleted by sender: {AppLog.Name(gone.Event?.Callsign)} ({gone.Event?.Type}, uid {AppLog.Uid(ev.DeleteTarget)})";
                     }
-                    else logLine = $"Delete for something not on the map: uid {ev.DeleteTarget}";
+                    else logLine = $"Delete for something not on the map: uid {AppLog.Uid(ev.DeleteTarget)}";
                     Version++;
                 }
                 else if (OwnPackage != null && _tracks.TryGetValue(ev.Uid, out var mine) && mine.Package == OwnPackage)
@@ -411,7 +411,7 @@ namespace ArmaTakMap
                             if (_newCount > 100) logLine = $"… and {_newCount - 100} more new items in that minute (not listed). ";
                             _newMinute = DateTime.UtcNow; _newCount = 0;
                         }
-                        if (++_newCount <= 100) logLine += $"New on the map: {ev.Callsign} ({ev.Type}, uid {ev.Uid}, {(source == FeedRole.Self ? "own position" : "team feed")})";
+                        if (++_newCount <= 100) logLine += $"New on the map: {AppLog.Name(ev.Callsign)} ({ev.Type}, uid {AppLog.Uid(ev.Uid)}, {(source == FeedRole.Self ? "own position" : "team feed")})";
                     }
                     bool moved = t.Event == null || Math.Abs(t.Event.Lat - ev.Lat) > 1e-7 || Math.Abs(t.Event.Lon - ev.Lon) > 1e-7;
                     t.Event = ev;
@@ -461,7 +461,7 @@ namespace ArmaTakMap
                     foreach (var k in _dcs.Keys.Where(k => !_tracks.ContainsKey(k)).ToList()) _dcs.Remove(k);
                 }
                 if (dead.Count > 0)
-                    AppLog.Info($"Went stale ({dead.Count}): " + string.Join(", ", dead.Take(10).Select(k => _tracks[k].Event?.Callsign ?? k)) + (dead.Count > 10 ? ", …" : ""));
+                    AppLog.Info($"Went stale ({dead.Count}): " + string.Join(", ", dead.Take(10).Select(k => AppLog.Name(_tracks[k].Event?.Callsign ?? k))) + (dead.Count > 10 ? ", …" : ""));
                 foreach (var k in dead) _tracks.Remove(k);
                 if (stale > 0) Version++;
                 return stale > 0;

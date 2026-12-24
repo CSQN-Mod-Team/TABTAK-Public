@@ -19,6 +19,8 @@ namespace ArmaTakMap
         public TrackStore Store;
         public ElevationGrid Elevation;
         public bool ShowLabels = true, ShowTrails = true;
+        /// <summary>For the picture in a bug report: nothing with a name in it is drawn.</summary>
+        public bool NoNames;
         bool _followSelf;
         /// <summary>The map stays on yourself. Setting it either way also ends following the video's target.</summary>
         public bool FollowSelf
@@ -802,7 +804,9 @@ namespace ArmaTakMap
             _painting = true;
             var context = SynchronizationContext.Current;
             SynchronizationContext.SetSynchronizationContext(QuietWaits.Shared);
-            try { PaintMap(pe); _paintFailures = 0; }
+            _paintedMap = false;
+            var took = System.Diagnostics.Stopwatch.StartNew();
+            try { PaintMap(pe); _paintFailures = 0; if (_paintedMap) Drawn?.Invoke(took.Elapsed.TotalMilliseconds); }
             catch (Exception ex) { PaintFailed(pe.Graphics, ex); }
             finally
             {
@@ -850,10 +854,15 @@ namespace ArmaTakMap
             if (_paintFailures == 3) PaintFailing?.Invoke(ex);
         }
 
+        /// <summary>The map was drawn, and how many milliseconds that took (not for a new video picture alone).</summary>
+        public Action<double> Drawn;
+        bool _paintedMap;
+
         void PaintMap(PaintEventArgs pe)
         {
             var g = pe.Graphics;
             if (PaintVideoOnly(g, pe.ClipRectangle)) return;
+            _paintedMap = true;
             View.Width = VW; View.Height = Height;
             if (!CacheBase || Side.Open) g.Clear(Bg); // the cached basemap covers the whole map area
             var mapState = g.Save();
@@ -886,7 +895,7 @@ namespace ArmaTakMap
             MeasureLabels.Clear();
             foreach (var t in tracks.Where(t => t.Event.IsDrawing && Drawable(t.Event))) DrawShape(g, t.Event);
             foreach (var t in tracks.Where(t => t.Event.Outline != null && !t.Event.IsDrawing && Drawable(t.Event))) DrawOutline(g, t.Event);
-            if (PluginOverlay != null) { var st = g.Save(); PluginOverlay(g, View, _dpi); g.Restore(st); }
+            if (PluginOverlay != null && !NoNames) { var st = g.Save(); PluginOverlay(g, View, _dpi); g.Restore(st); }
             if (Drawing != null) DrawDraft(g);
             if (ShowTrails)
                 foreach (var t in tracks.Where(t => t.Trail.Count > 1 && t.Event.Type.StartsWith("a-", StringComparison.Ordinal)))
@@ -902,7 +911,7 @@ namespace ArmaTakMap
                                     .OrderBy(t => t.Event.Type.StartsWith("a-", StringComparison.Ordinal) ? 1 : 0))
                 DrawTrack(g, t, now);
             var me = tracks.FirstOrDefault(t => t.Event.Uid == Store?.SelfUid);
-            DrawNav(g, me, all);
+            if (!NoNames) DrawNav(g, me, all);
             if (me != null) DrawSelf(g, me.Event);
             DrawAlertMarks(g);
             if (GotoMark != null) DrawGotoMark(g);
@@ -920,12 +929,12 @@ namespace ArmaTakMap
             DrawImageryHint(g);
             DrawSelfBox(g, me);
             DrawFilterPill(g);
-            DrawNavPills(g, me);
+            if (!NoNames) DrawNavPills(g, me);
             if (all.Count == 0) DrawHint(g);
             g.SetClip(new Rectangle(0, 0, UW, Height));
             DrawVideo(g);
             g.SetClip(new Rectangle(0, 0, VW, Height));
-            float alertsBottom = DrawAlertBanners(g);
+            float alertsBottom = NoNames ? 0 : DrawAlertBanners(g);
             if (!string.IsNullOrEmpty(Warning))
                 using (var f = new Font("Segoe UI", S(13), FontStyle.Bold, GraphicsUnit.Pixel))
                 {
@@ -935,7 +944,7 @@ namespace ArmaTakMap
                     using (var tb = new SolidBrush(Color.Orange)) g.DrawString(Warning, f, tb, new RectangleF(r.X + S(8), r.Y + S(3), sz.Width + S(2), sz.Height));
                 }
             float popupTop = S(62) + alertsBottom + (string.IsNullOrEmpty(Warning) ? 0 : S(34));
-            string banner = PlaceAt != null ? PlaceHint : Drawing != null ? Drawing.Hint : (Toast != null && DateTime.UtcNow < ToastUntil ? Toast : null);
+            string banner = PlaceAt != null ? PlaceHint : Drawing != null ? Drawing.Hint : (Toast != null && DateTime.UtcNow < ToastUntil && !NoNames ? Toast : null);
             if (banner != null)
                 using (var f = new Font("Segoe UI", S(14), FontStyle.Bold, GraphicsUnit.Pixel))
                 {
@@ -948,8 +957,11 @@ namespace ArmaTakMap
                     g.DrawString(banner, f, Brushes.White, new RectangleF(r.X + S(10), r.Y + S(5), sz.Width + S(2), sz.Height));
                     popupTop = r.Bottom + S(6);
                 }
-            if (!PopupOverPanel) DrawPopup(g, popupTop);
-            DrawContextMenu(g);
+            if (!NoNames)
+            {
+                if (!PopupOverPanel) DrawPopup(g, popupTop);
+                DrawContextMenu(g);
+            }
             g.Restore(mapState);
             if (Side.Open)
             {
@@ -2035,8 +2047,9 @@ namespace ArmaTakMap
         void DrawAlertMarks(Graphics g)
         {
             if (AlertMarks == null) return;
-            foreach (var (lat, lon, label) in AlertMarks)
+            foreach (var (lat, lon, name) in AlertMarks)
             {
+                string label = NoNames ? "Emergency" : name;
                 var p = View.ToScreen(lat, lon);
                 float rad = AlertPhase ? S(30) : S(24);
                 using (var halo = new Pen(Color.FromArgb(150, 0, 0, 0), S(6))) g.DrawEllipse(halo, p.X - rad, p.Y - rad, rad * 2, rad * 2);
@@ -2241,7 +2254,7 @@ namespace ArmaTakMap
             var e = me.Event;
             var lines = new List<(string text, Color color)>
             {
-                ("Callsign: " + e.DisplayName, Color.FromArgb(80, 220, 255)),
+                ("Callsign: " + (NoNames ? "(left out)" : e.DisplayName), Color.FromArgb(80, 220, 255)),
                 (Mgrs.FromLatLon(e.Lat, e.Lon), Color.FromArgb(80, 220, 255)),
             };
             string alt = double.IsNaN(e.Hae) ? "---- ft MSL" : Units.FtMsl(Geoid.MslFromHae(e.Hae, e.Lat, e.Lon));

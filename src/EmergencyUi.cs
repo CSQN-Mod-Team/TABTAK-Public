@@ -44,7 +44,7 @@ namespace ArmaTakMap
             _store.Emergencies.Cancelled += a =>
             {
                 if (!IsHandleCreated) return;
-                BeginInvoke((Action)(() => { Toast($"{a.Callsign} cancelled their emergency."); if (_page == "emergency") ShowPageNow("emergency"); }));
+                BeginInvoke((Action)(() => { Toast($"{a.Callsign} cancelled their emergency.", AppLog.Name(a.Callsign) + " cancelled their emergency."); if (_page == "emergency") ShowPageNow("emergency"); }));
             };
         }
 
@@ -70,7 +70,7 @@ namespace ArmaTakMap
         {
             _sos = kind; _sosSince = DateTime.UtcNow; _sosSentAt = DateTime.UtcNow;
             _sosError = SendSos(SosCot(false));
-            AppLog.Warn($"Emergency raised: {kind.Description} ({kind.CotType}, uid {SosUid})" + (_sosError != null ? " - send failed: " + _sosError : ""));
+            AppLog.Warn($"Emergency raised: {kind.Description} ({kind.CotType}, uid {AppLog.Uid(SosUid)})" + (_sosError != null ? " - send failed: " + _sosError : ""));
             _dirty = true;
         }
 
@@ -80,7 +80,7 @@ namespace ArmaTakMap
             string xml = SosCot(true);
             _sosError = SendSos(xml);
             SendSos(xml);   // twice: a lost cancel would leave the alert up on everyone else's map until it went stale there
-            AppLog.Info($"Emergency cancelled (uid {SosUid})");
+            AppLog.Info($"Emergency cancelled (uid {AppLog.Uid(SosUid)})");
             _sos = null;
             _dirty = true;
             Toast("Emergency cancelled.");
