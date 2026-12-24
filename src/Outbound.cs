@@ -543,7 +543,7 @@ namespace ArmaTakMap
         readonly object _lock = new object();
         public bool Received { get; private set; }
         public DateTime ReceivedUtc { get; private set; }
-        /// <summary>"iceman" (Cole's Wave Relay drives the radio), "armatak" (ArmaTAK's fork), "" (no MPU-5 radio mod).</summary>
+        /// <summary>"iceman" (Cole's Wave Relay drives the radio), "armatak" (ArmaTAK's fork), "srs-a3" (SRS-A3's own MPU-5), "" (no MPU-5 radio mod).</summary>
         public string Mode { get; private set; } = "";
         public string Build { get; private set; } = "";
         public bool HasRadio { get; private set; }
