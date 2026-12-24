@@ -340,7 +340,9 @@ namespace ArmaTakMap
                 case "navigate": BuildNavigatePage(); break;
                 case "mapsadvanced": BuildMapsAdvancedPage(); break;
                 case "mapsterrains": BuildOtherTerrainsPage(); break;
+#if !NO_UPDATER
                 case "update": BuildUpdatePage(); break;
+#endif
                 case "radios": BuildRadiosPage(); break;
                 case "harris": BuildHarrisPage(); break;
                 case "harris-ch": BuildHarrisChannelsPage(); break;
@@ -1027,8 +1029,12 @@ namespace ArmaTakMap
             Side.Text("Program: " + Application.ExecutablePath, Color.Gray, 12);
             Side.Text("Settings file: " + _settings.Path, Color.Gray, 12);
             Side.Text("Log: " + (AppLog.FilePath ?? "(not started)"), Color.Gray, 12);
+#if NO_UPDATER
+            Side.Text("This edition has no updater: it never looks for a newer TABTAK and can't install one.", Color.Gray, 12);
+#else
             Side.Text(UpdateStatus(), UpdateCheck.IsNewer(_update, Settings.AppVersion) ? Color.Orange : Color.Gray, 12);
             Side.Button("Check for updates…", () => ShowPage("update"));
+#endif
             Side.Heading("Help");
             Side.Button("User manual", () => OpenDoc(true), half: true);
             Side.Button("Button guide", () => OpenDoc(false), half: true);
@@ -2275,7 +2281,9 @@ namespace ArmaTakMap
             MedevacTick();
             PluginTick();
             WaveRelayTick();
+#if !NO_UPDATER
             UpdateTick();
+#endif
             MapSyncTick();
             // Joining or leaving an Arma mission switches between ArmaTAK's account and the built-in one.
             if (DateTime.UtcNow - _takChosenAt > TimeSpan.FromSeconds(2)) UseTakServer();
