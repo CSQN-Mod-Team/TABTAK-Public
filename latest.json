@@ -1,5 +1,8 @@
 {
   "version": "0.9.52",
   "url": "https://github.com/Roborob1234/TABTAK-Public/releases",
-  "notes": "TABTAK asks once whether it may share anonymous usage data: which tools are used, not who uses them. Nothing is sent unless you say yes, and Settings changes it at any time. Bug reports no longer have callsigns, marker names or your Windows name in them. The map draws faster with many contacts. Radios > WaveRelay also shows SRS-A3's own MPU-5, with versions of ArmaTAK and SRS-A3 that support it."
+  "notes": "TABTAK asks once whether it may share anonymous usage data: which tools are used, not who uses them. Nothing is sent unless you say yes, and Settings changes it at any time. Bug reports no longer have callsigns, marker names or your Windows name in them. The map draws faster with many contacts. Radios > WaveRelay also shows SRS-A3's own MPU-5, with versions of ArmaTAK and SRS-A3 that support it.",
+  "download": "https://github.com/Roborob1234/TABTAK-Public/releases/download/v0.9.52/TABTAK-0.9.52-public.zip",
+  "size": 12056542,
+  "sha256": "249b3f21edfea9a283303c58c0946720b9f7cb1156657113a4ebcc09fcbf3c9b"
 }
