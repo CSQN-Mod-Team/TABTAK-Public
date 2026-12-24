@@ -256,6 +256,14 @@ namespace ArmaTakMap
             if (!line && !bull) sb.Append($"<fillColor value=\"{fill.ToString(CultureInfo.InvariantCulture)}\"/>");
             if (line || bull) sb.Append($"<color argb=\"{stroke.ToString(CultureInfo.InvariantCulture)}\"/>");
             sb.Append($"<contact callsign=\"{X(ev.Callsign)}\"/>");
+            if (ev.Sidc != null && ev.Sidc.StartsWith("G", StringComparison.Ordinal))
+            {
+                // The 2525C code and its texts, or the others would see plain lines.
+                sb.Append($"<__milsym id=\"{X(ev.Sidc)}\">");
+                foreach (var m in ev.Modifiers) sb.Append($"<unitmodifier code=\"{X(m.Key)}\">{X(m.Value)}</unitmodifier>");
+                if (ev.MilsymPoint.HasValue) sb.Append($"<link point=\"{N(ev.MilsymPoint.Value.Lat)},{N(ev.MilsymPoint.Value.Lon)}\"/>");
+                sb.Append("</__milsym>");
+            }
             sb.Append($"<remarks>{X(ev.Remarks)}</remarks><archive/><labels_on value=\"true\"/><__tabtak/>");
             sb.Append("</detail></event>");
             return sb.ToString();

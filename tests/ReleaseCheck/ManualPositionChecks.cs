@@ -62,7 +62,7 @@ static partial class Program
         }
         int hq = Staff(0.002, 0.004), plain = Staff(-0.002, 0.004), mine = Staff(0, 0);
         Check(area, $"others with a manual position get the HQ symbol, users with GPS don't, and so do we ({hq}, {plain}, {mine} staff rows)", () => hq >= 8 && plain == 0 && mine >= 8);
-        Check(area, "they stay under the units switch on Layers, like any user", () => LayerFilter.KindOf(Store.Snapshot().First(t => t.Event.Uid == other), null) == "units");
+        Check(area, "they are under the players switch on Layers, like any user", () => LayerFilter.KindOf(Store.Snapshot().First(t => t.Event.Uid == other), null) == "players");
         Map.Toast = null; Shot("manual-position");
         Store.Remove(other); Store.Remove(gpsUser);
         Store.Self.ReceivedUtc = DateTime.UtcNow.AddMinutes(-30); Store.Expire();

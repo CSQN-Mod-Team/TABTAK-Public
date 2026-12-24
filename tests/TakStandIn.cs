@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -11,12 +12,14 @@ using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
+using System.Xml.Linq;
 using ArmaTakMap;
 
 /// <summary>
 /// A stand-in TAK Server for the unit tests: HTTPS enrollment (/Marti/api/tls/config and
 /// signClient/v2, Basic auth, signs the CSR with its own CA) and a TLS streaming port that wants a
 /// client certificate from that CA. It sends one marker and waits for the client's position report.
+/// <see cref="Relay"/> routes events between clients the way TAK Server 5.9 does.
 /// </summary>
 static class TakStandIn
 {
@@ -38,8 +41,9 @@ static class TakStandIn
         int enrollPort = ((IPEndPoint)enroll.LocalEndpoint).Port, streamPort = ((IPEndPoint)stream.LocalEndpoint).Port;
         string csrCn = null, gotPli = null, gotMarker = null;
         int enrollCalls = 0;
-        string subscribedUid = null;
+string subscribedUid = null;
         var removed = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        var subscriptions = new ConcurrentDictionary<string, bool>();   // uids subscribed to the mission
         string uploadName = null, uploadType = null, addedHashes = null, gotPkgItem = null; int uploadBytes = 0;
 
         var enrollThread = new Thread(() =>
@@ -71,7 +75,7 @@ static class TakStandIn
                         if (method == "GET" && path == "/Marti/api/missions")
                             reply = "{\"version\":\"3\",\"type\":\"Mission\",\"data\":[{\"name\":\"ArmaTAK BLUFOR\",\"description\":\"\",\"groups\":[\"ARMATAK_BLUFOR\"],\"uids\":[{\"data\":\"prebuilt-1\",\"details\":{\"type\":\"u-d-r\",\"name\":\"x\"}}]}],\"nodeId\":\"n\"}";
                         else if (method == "PUT" && path.StartsWith("/Marti/api/missions/ArmaTAK%20BLUFOR/subscription?uid="))
-                        { subscribedUid = Uri.UnescapeDataString(path.Substring(path.IndexOf("uid=") + 4)); reply = "{}"; status = 201; }
+                        { subscribedUid = Uri.UnescapeDataString(path.Substring(path.IndexOf("uid=") + 4)); subscriptions[subscribedUid] = true; reply = "{}"; status = 201; }
                         else if (method == "GET" && path == "/Marti/api/missions/ArmaTAK%20BLUFOR/cot")
                             reply = "<?xml version=\"1.0\"?><events><event version=\"2.0\" uid=\"prebuilt-1\" type=\"u-d-r\" how=\"h-e\" time=\"2026-12-06T04:00:00Z\" start=\"2026-12-06T04:00:00Z\" stale=\"2026-12-06T04:01:00Z\"><point lat=\"39.8\" lon=\"25.2\" hae=\"0\"/><detail><contact callsign=\"Phase line built early\"/><link point=\"39.80,25.20\"/><link point=\"39.80,25.25\"/><link point=\"39.85,25.25\"/><link point=\"39.85,25.20\"/></detail></event><event version=\"2.0\" uid=\"offline-gone\" type=\"u-r-b-c-c\" how=\"h-e\" time=\"2026-12-06T04:00:00Z\" start=\"2026-12-06T04:00:00Z\" stale=\"2027-12-06T04:00:00Z\"><point lat=\"39.8\" lon=\"25.2\" hae=\"0\"/><detail><shape><ellipse major=\"100\" minor=\"100\" angle=\"360\"/></shape><contact callsign=\"Range rings 1\"/></detail></event></events>";
                         else if (method == "PUT" && path.StartsWith("/Marti/api/missions/ArmaTAK%20BLUFOR/contents?creatorUid="))
@@ -177,14 +181,14 @@ static class TakStandIn
         check(link.HeardAt >= link.ConnectedAt, "TAK Server: when the server was last heard is kept");
 
         var self = new CotEvent { Uid = "player-1", Type = "a-f-G-U-C-I", Lat = 39.81, Lon = 25.21, Hae = 100, Course = 90, Speed = 1 };
-        check(link.Send(TakFraming.SelfReport(self, "Alpha 1", "0.9.3")), "TAK Server: own position queued");
+        check(link.SendSelf("player-1", TakFraming.SelfReport(self, "Alpha 1", "0.9.3")), "TAK Server: own position queued");
         // Data Sync: the side's mission is subscribed and its graphics, built before anyone joined, are drawn
         // and kept although their stale time has long passed.
         deadline = DateTime.UtcNow.AddSeconds(15);
         while (DateTime.UtcNow < deadline && (store.Snapshot().Find(t => t.Event.Uid == "prebuilt-1") == null || link.PublishMission == null)) Thread.Sleep(50);
         var pre = store.Snapshot().Find(t => t.Event.Uid == "prebuilt-1");
         check(pre != null && pre.ExpiresUtc == DateTime.MaxValue && pre.Package == "mission:ArmaTAK BLUFOR", "TAK Server: graphics in the side's Data Sync mission drawn and kept (" + link.MissionStatus + ")");
-        check(subscribedUid != null && subscribedUid.Length > 0, "TAK Server: subscribed to the mission (uid " + subscribedUid + ")");
+        check(Wait(() => link.WhyNotShared("ArmaTAK BLUFOR") == null) && subscribedUid == "player-1", "TAK Server: subscribed to the mission as the uid the server has for us (" + subscribedUid + ")");
         check(link.PublishMission == "ArmaTAK BLUFOR", "TAK Server: our markers go into the BLUFOR mission");
         check(store.Expire() == false && store.Snapshot().Find(t => t.Event.Uid == "prebuilt-1") != null, "TAK Server: mission graphics don't expire");
         check(store.Snapshot().Find(t => t.Event.Uid == "offline-gone") == null, "TAK Server: a mark deleted while out of reach does not come back from the mission");
@@ -331,8 +335,174 @@ static class TakStandIn
             check(TakServerLink.Explain(new AuthenticationException("A call to SSPI failed, see inner exception.", new Exception("the real reason."))) == "the secure connection failed (the real reason)"
                 && TakServerLink.Explain(new IOException("timed out connecting")) == "timed out connecting", "TAK Server: a failed secure connection says why");
         }
+        Registration(check, srvCert, ca, dir, enrollPort, subscriptions);
         enroll.Stop(); stream.Stop();
         try { Directory.Delete(dir, true); } catch { }
+    }
+
+    static bool Wait(Func<bool> done, int seconds = 10)
+    {
+        var until = DateTime.UtcNow.AddSeconds(seconds);
+        while (DateTime.UtcNow < until && !done()) Thread.Sleep(25);
+        return done();
+    }
+
+    /// <summary>
+    /// The server learns a connection's uid from its first event whose contact has an endpoint and a callsign, and
+    /// never changes it. A mission address counts only from a uid it knows and that is subscribed to the mission, and
+    /// then reaches the mission's subscribers; a contact address reaches the connection with that uid.
+    /// </summary>
+    static void Registration(Action<bool, string> check, X509Certificate2 srvCert, X509Certificate2 ca, string dir, int enrollPort, ConcurrentDictionary<string, bool> subscriptions)
+    {
+        const string Mission = "ArmaTAK BLUFOR";
+        using var relay = new Relay(srvCert, subscriptions);
+        var profile = new TakServerProfile { Host = "localhost", EnrollPort = enrollPort, StreamPort = relay.Port, MissionPort = enrollPort, Username = "blue", Password = "secret", Role = "west" };
+        string uidA = "uid-a";
+        var storeA = new TrackStore(); var storeB = new TrackStore();
+        using var a = new TakServerLink(storeA, dir) { ClientUid = () => uidA };
+        using var b = new TakServerLink(storeB, dir) { ClientUid = () => "uid-b" };
+        var happened = new ConcurrentQueue<string>(); a.Happened = happened.Enqueue;
+        string Report(string uid) => TakFraming.SelfReport(new CotEvent { Uid = uid, Type = "a-f-G-U-C", Lat = 39.8, Lon = 25.2 }, "Call " + uid, "0.9.52");
+        string Mark(string uid, double lat, string to = "") => CotWriter.For(new CotEvent { Uid = uid, Type = "b-m-p-s-m", Lat = lat, Lon = 25.2, Callsign = uid, DestUid = to });
+        bool BHas(string uid, double lat) => Wait(() => storeB.Snapshot().Find(t => t.Event.Uid == uid && Math.Abs(t.Event.Lat - lat) < 1e-6) != null, 5);
+
+        var parsed = CotParser.Parse(Report("uid-a"))[0];
+        check(parsed.Endpoint == "*:-1:stcp" && parsed.Callsign == "Call uid-a", "TAK registration: our position report has a contact endpoint and callsign (" + parsed.Endpoint + ")");
+
+        b.Use(profile);
+        check(Wait(() => b.Connected), "TAK registration: the other player connects (" + b.Status + ")");
+        b.SendSelf("uid-b", Report("uid-b"));
+        check(Wait(() => relay.Knows("uid-b") && b.WhyNotShared(Mission) == null), "TAK registration: the server knows the other player and they are in the mission");
+        a.Use(profile);
+        check(Wait(() => a.Connected && a.PublishMission == Mission && subscriptions.ContainsKey("uid-a")), "TAK registration: connected, no position yet (" + a.Status + ")");
+
+        // Without a position the server does not know us: a marker goes live, and is not remembered as in the mission.
+        var inMission = new HashSet<string>();
+        check(a.RegisteredUid == null && a.WhyNotShared(Mission) != null, "TAK registration: no uid before the first position report");
+        check(a.SendShared(Mark("early", 39.1), out var into) && into == null, "TAK registration: a marker before our position is not addressed to the mission (" + into + ")");
+        check(BHas("early", 39.1) && !relay.Dropped.Contains("early"), "TAK registration: and reaches the other player");
+        check(a.SendMark("move-1", Mark("move-1", 39.2), false, inMission, out into) && into == null && BHas("move-1", 39.2), "TAK publish (no position): a placed mark arrives");
+        check(a.SendMark("move-1", Mark("move-1", 39.21), true, inMission, out into) && into == null && BHas("move-1", 39.21) && inMission.Count == 0, "TAK publish (no position): moved and published, it arrives and is not recorded as in the mission");
+        check(a.SendMark("move-1", Mark("move-1", 39.22), true, inMission, out into) && into == null && BHas("move-1", 39.22), "TAK publish (no position): and again");
+        // An entry written by an older TABTAK, which recorded marks the server had dropped.
+        inMission.Add("old-1");
+        check(a.SendMark("old-1", Mark("old-1", 39.3), false, inMission, out into) && into == null && BHas("old-1", 39.3), "TAK publish (no position): a mark already listed by an older version still arrives");
+
+        // A data package item carrying someone's endpoint must not become our identity.
+        var item = CotParser.Parse("<event version=\"2.0\" uid=\"pkg-user\" type=\"a-f-G-U-C\" how=\"h-e\" time=\"2026-01-01T00:00:00Z\" start=\"2026-01-01T00:00:00Z\" stale=\"2026-01-01T00:01:00Z\"><point lat=\"39.4\" lon=\"25.2\" hae=\"0\"/><detail><contact callsign=\"Someone\" endpoint=\"*:-1:stcp\"/></detail></event>")[0];
+        string published = null;
+        a.PublishPackage(Mission, null, new[] { TakFraming.PackageItemCot(item, DateTime.UtcNow) }, r => published = r);
+        check(Wait(() => published != null) && published.StartsWith("0 of 1 items into " + Mission) && published.Contains("1 sent live only"), "TAK publish (no position): a package says it did not go into the mission (" + published + ")");
+        check(BHas("pkg-user", 39.4) && !relay.Knows("pkg-user"), "TAK registration: a package item does not register its uid");
+
+        check(a.SendSelf("uid-a", Report("uid-a")) && a.RegisteredUid == "uid-a", "TAK registration: the first position report registers us");
+        check(Wait(() => relay.Knows("uid-a") && a.WhyNotShared(Mission) == null), "TAK registration: the server has our uid and we are in the mission");
+        check(a.SendMark("move-2", Mark("move-2", 39.5), false, inMission, out into) && into == null && BHas("move-2", 39.5), "TAK publish: a placed mark arrives");
+        check(a.SendMark("move-2", Mark("move-2", 39.51), true, inMission, out into) && into == Mission && BHas("move-2", 39.51) && relay.Stored.Contains("move-2") && inMission.Contains("move-2"), "TAK publish: moved and published, it goes into the mission and reaches the user in it");
+        check(a.SendMark("move-2", Mark("move-2", 39.52), true, inMission, out into) && into == Mission && BHas("move-2", 39.52), "TAK publish: moved and published again");
+        check(a.SendMark("move-2", Mark("move-2", 39.53), false, inMission, out into) && into == Mission && BHas("move-2", 39.53), "TAK publish: a later move of a published mark follows it into the mission");
+        check(a.SendMark("old-1", Mark("old-1", 39.31), false, inMission, out into) && into == Mission && BHas("old-1", 39.31) && relay.Stored.Contains("old-1"), "TAK publish: a mark listed by an older version goes into the mission now");
+        check(a.SendShared(Mark("direct", 39.6, "uid-b"), out into) && BHas("direct", 39.6), "TAK registration: something sent to one contact reaches them");
+
+        // Our uid changes (joining or leaving an Arma mission): connect again so the server learns it.
+        int before = relay.Connections;
+        uidA = "uid-a2";
+        var started = DateTime.UtcNow;
+        check(!a.SendSelf("uid-a2", Report("uid-a2")), "TAK registration: a changed uid is not sent over the old registration");
+        check(Wait(() => relay.Connections == before + 1 && a.Connected && a.RegisteredUid == null), "TAK registration: the link connects again");
+        check((DateTime.UtcNow - started).TotalSeconds < 1.8, "TAK registration: at once, without the retry wait");
+        check(a.SendSelf("uid-a2", Report("uid-a2")) && Wait(() => relay.Knows("uid-a2") && subscriptions.ContainsKey("uid-a2") && a.WhyNotShared(Mission) == null), "TAK registration: the new uid is registered and subscribed");
+        check(a.SendMark("move-2", Mark("move-2", 39.54), false, inMission, out into) && into == Mission && BHas("move-2", 39.54), "TAK registration: markers go into the mission under the new uid");
+        check(a.LastError == "" && !happened.Any(h => h.StartsWith("drop") || h.StartsWith("fail")) && happened.Count(h => h == "connects") == 1, "TAK registration: not counted as a failure or a new connection (" + string.Join(", ", happened) + ")");
+
+        // Flipping straight back: no second reconnect yet, and nothing is lost meanwhile.
+        uidA = "uid-a";
+        for (int i = 0; i < 3; i++) a.SendSelf("uid-a", Report("uid-a"));
+        Thread.Sleep(1500);
+        check(relay.Connections == before + 1 && a.Connected && a.RegisteredUid == "uid-a2", "TAK registration: a uid flipping back does not reconnect again at once");
+        check(a.SendMark("move-2", Mark("move-2", 39.55), false, inMission, out into) && into == Mission && BHas("move-2", 39.55), "TAK registration: markers still arrive meanwhile");
+        check(relay.Dropped.IsEmpty, "TAK registration: the server dropped nothing (" + string.Join(", ", relay.Dropped) + ")");
+        a.Stop();
+        check(a.RegisteredUid == null, "TAK registration: forgotten with the connection");
+    }
+
+    /// <summary>The streaming side of TAK Server 5.9, as far as registration and addressing go.</summary>
+    sealed class Relay : IDisposable
+    {
+        class Client { public SslStream Ssl; public string Uid; }
+        readonly TcpListener _listener = new TcpListener(IPAddress.Loopback, 0);
+        readonly List<Client> _clients = new List<Client>();
+        readonly ConcurrentDictionary<string, bool> _subscriptions;
+        public readonly ConcurrentQueue<string> Stored = new ConcurrentQueue<string>(), Dropped = new ConcurrentQueue<string>();
+        public int Connections;
+        public int Port => ((IPEndPoint)_listener.LocalEndpoint).Port;
+        public bool Knows(string uid) { lock (_clients) return _clients.Any(c => c.Uid == uid); }
+
+        public Relay(X509Certificate2 cert, ConcurrentDictionary<string, bool> subscriptions)
+        {
+            _subscriptions = subscriptions;
+            _listener.Start();
+            new Thread(() =>
+            {
+                try
+                {
+                    while (true)
+                    {
+                        var tcp = _listener.AcceptTcpClient();
+                        new Thread(() => { try { Serve(tcp, cert); } catch { } }) { IsBackground = true }.Start();
+                    }
+                }
+                catch { }
+            }) { IsBackground = true }.Start();
+        }
+
+        void Serve(TcpClient tcp, X509Certificate2 cert)
+        {
+            using var _tcp = tcp;
+            using var ssl = new SslStream(tcp.GetStream(), false, (s, c, chain, errors) => c != null);
+            ssl.AuthenticateAsServer(cert, true, SslProtocols.Tls12, false);
+            var me = new Client { Ssl = ssl };
+            lock (_clients) { _clients.Add(me); Connections++; }
+            try
+            {
+                var sb = new StringBuilder(); var buf = new byte[8192]; int n;
+                while ((n = ssl.Read(buf, 0, buf.Length)) > 0)
+                {
+                    sb.Append(Encoding.UTF8.GetString(buf, 0, n));
+                    foreach (var xml in TakFraming.TakeEvents(sb)) Route(me, xml);
+                }
+            }
+            finally { lock (_clients) _clients.Remove(me); }
+        }
+
+        void Route(Client from, string xml)
+        {
+            var e = XElement.Parse(xml);
+            if ((string)e.Attribute("type") == "t-x-c-t") return;
+            string uid = (string)e.Attribute("uid");
+            var contact = e.Element("detail")?.Element("contact");
+            var dests = e.Element("detail")?.Element("marti")?.Elements("dest").ToList() ?? new List<XElement>();
+            lock (_clients)
+            {
+                if (from.Uid == null && contact?.Attribute("endpoint") != null && contact.Attribute("callsign") != null) from.Uid = uid;
+                IEnumerable<Client> to = _clients.Where(c => c != from);
+                if (dests.Any(d => d.Attribute("mission") != null))
+                {
+                    if (from.Uid == null || !_subscriptions.ContainsKey(from.Uid)) { Dropped.Enqueue(uid); return; }
+                    Stored.Enqueue(uid);
+                    to = to.Where(c => c.Uid != null && _subscriptions.ContainsKey(c.Uid));
+                }
+                else if (dests.Count > 0)
+                {
+                    to = to.Where(c => dests.Any(d => (string)d.Attribute("uid") == c.Uid)).ToList();
+                    if (!to.Any()) { Dropped.Enqueue(uid); return; }
+                }
+                var bytes = Encoding.UTF8.GetBytes(xml);
+                foreach (var c in to.ToList()) try { c.Ssl.Write(bytes); c.Ssl.Flush(); } catch { }
+            }
+        }
+
+        public void Dispose() => _listener.Stop();
     }
 
     static (string, string, Dictionary<string, string>, byte[]) ReadHttp(Stream s)

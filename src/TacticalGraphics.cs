@@ -11,13 +11,14 @@ namespace ArmaTakMap
     /// control points, the way ATAK and ArmaTAK send them:
     ///   axes of advance / counterattack: centre line tip first, arrowhead width point inside __milsym;
     ///   directions of attack: tip first; block: bar end, bar end, stem end; delay: tip, end of line, arc point;
-    ///   retain: centre, radius point; screen / guard / cover: vertex, tip, tip.
+    ///   retain: centre, radius point; screen / guard / cover: vertex, tip, tip;
+    ///   support by fire: the two ends of the firing position, then the tip of each one's arrow.
     /// Areas, phase lines and boundaries keep their outline and get their 2525C label (NAI 1, PL GOLD ...).
     /// Single-point graphics (decision points ...) are markers and use the pre-rendered symbols instead.
     /// </summary>
     public static class TacticalGraphics
     {
-        public enum Kind { None, Axis, Arrow, Block, Delay, Retain, Screen, Area, PhaseLine, Boundary, Line }
+        public enum Kind { None, Axis, Arrow, Block, Delay, Retain, Screen, SupportByFire, Area, PhaseLine, Boundary, Line }
 
         public static bool IsGraphic(CotEvent e) => e.Sidc != null && e.Sidc.Length >= 10 && e.Sidc[0] == 'G';
 
@@ -34,6 +35,8 @@ namespace ArmaTakMap
             if (c == 'T' && f.StartsWith("L", StringComparison.Ordinal)) return Kind.Delay;
             if (c == 'T' && f.StartsWith("Q", StringComparison.Ordinal)) return Kind.Retain;
             if (c == 'T' && (f.StartsWith("US", StringComparison.Ordinal) || f.StartsWith("UG", StringComparison.Ordinal) || f.StartsWith("UC", StringComparison.Ordinal))) return Kind.Screen;
+            // Before the areas: "OAS" would otherwise count as one of the offensive areas (OA..).
+            if (c == 'G' && f.StartsWith("OAS", StringComparison.Ordinal)) return Kind.SupportByFire;
             if (c == 'G' && f.StartsWith("GLP", StringComparison.Ordinal)) return Kind.PhaseLine;
             if (c == 'G' && f.StartsWith("GLB", StringComparison.Ordinal)) return Kind.Boundary;
             if ((c == 'G' && (f.StartsWith("GA", StringComparison.Ordinal) || f.StartsWith("OA", StringComparison.Ordinal) || f.StartsWith("DA", StringComparison.Ordinal) || f.StartsWith("SA", StringComparison.Ordinal)))
@@ -209,6 +212,27 @@ namespace ArmaTakMap
                         Arrowhead(g, pen, v, pts[i], head * 0.8f);
                     }
                     return v;
+                }
+                case Kind.SupportByFire:
+                {
+                    // Also drawn with three points, while the second arrow has still to be tapped.
+                    if (pts.Length < 3) return null;
+                    var a = pts[0]; var b = pts[1];
+                    var d = Norm(Sub(b, a));
+                    var n = Perp(d);
+                    var aim = pts.Length > 3 ? Mid(pts[2], pts[3]) : pts[2];
+                    var rear = Dot(Sub(aim, Mid(a, b)), n) > 0 ? new PointF(-n.X, -n.Y) : n;
+                    float foot = Math.Min(Math.Max(Len(Sub(b, a)) * 0.2f, 8 * dpi), 24 * dpi);
+                    g.DrawLine(pen, a, b);
+                    // The ends of the position turn back at 45 degrees, away from the arrows.
+                    g.DrawLine(pen, a, Add(a, Norm(Sub(rear, d)), foot));
+                    g.DrawLine(pen, b, Add(b, Norm(Add(rear, d)), foot));
+                    for (int i = 2; i < Math.Min(pts.Length, 4); i++)
+                    {
+                        g.DrawLine(pen, pts[i - 2], pts[i]);
+                        Arrowhead(g, pen, pts[i - 2], pts[i], head);
+                    }
+                    return Mid(a, b);
                 }
                 default:
                     return null; // areas and lines: the normal outline
