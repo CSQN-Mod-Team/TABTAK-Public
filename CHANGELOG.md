@@ -3,6 +3,13 @@
 What changed in each TABTAK version, newest first. Downloads are on the
 [Releases page](https://github.com/CSQN-Mod-Team/TABTAK-Public/releases). Add a section here with every version bump.
 
+## Unreleased
+
+- **Range rings, pinned lines and bullseyes open with a tap on any of their lines**, not only on the small dot at the
+  centre, which is easily off the screen or under your own symbol.
+- **A mark you delete stays deleted on the TAK Server.** If the server was out of reach, or the removal from the Data
+  Sync mission failed, TABTAK removes it at the next chance instead of showing it again.
+
 ## 0.9.52 (2026-12-24)
 
 - **Anonymous usage data, only if you say yes.** The first start of this version asks once. With Yes, TABTAK sends one

@@ -252,6 +252,15 @@ static partial class Program
                   && Attr(be, "bullseye", "title") == "Bullseye 1" && Attr(be, "contact", "callsign") == "Bullseye 1" && CotParser.Parse(be).FirstOrDefault()?.Bullseye != null);
         string beUid = Attr(be, "event", "uid");
 
+        // The centre of big or old rings is often off the screen, or under your own symbol: the circles themselves take a tap.
+        Call(Form, "ClosePanel"); Pump(100); Map.Select(null); Pump(100);
+        TapAt(rla + 450 * mLat, lon0 + 600 * mLon);
+        Check("measure", "a tap on a ring itself, well away from the centre dot, opens the rings' page with Delete",
+            () => ringsBack != null && Map.SelectedUid == ringsBack.Uid && Page == "details" && PanelButton("Delete from all maps") != null);
+        Call(Form, "ClosePanel"); Pump(100); Map.Select(null); Pump(100);
+        TapAt(rla + 375 * mLat, lon0 + 600 * mLon);
+        Check("measure", "a tap between two rings selects nothing", () => Map.SelectedUid == null);
+
         Call(Form, "ToggleMeasure"); Pump(300);
         Tap(PanelButton("☐ Start at my position").Rect); Pump(200);
         Tap(PanelButton("○ R&B line").Rect); Pump(200);
