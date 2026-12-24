@@ -53,7 +53,8 @@ Installed copies install whatever `latest.json` on `main` names, so the release 
 7. `tools/release-json.py --check` downloads the published zip, compares it and checks the signature.
 
 The no-updater edition (`NO_UPDATER=1 tools/public-build.sh`) is built from the same source. Its zip is not named in
-`latest.json` and needs no signature. The release check builds it and looks for anything of the updater in it.
+`latest.json` and needs no signature.
+Add it to each release as `TABTAK-<version>-no-updater.zip`, beside the ordinary zip. The release check builds it and looks for anything of the updater in it.
 Its guide is `NO_UPDATER=1 node tools/guide/build.js …`; its manual is inside the EXE, made by
 `tools/guide/manual-no-updater.py` (run it again when the manual changes).
 

@@ -82,6 +82,7 @@ The same TABTAK built with `NO_UPDATER=1 tools/public-build.sh <out> <ffmpeg-dir
 and can't install one: there is no update check, no banner and no Updates page, and Settings > About says so. Everything
 above about updates does not apply to it. Its guide and manual leave the updater out. To update, close TABTAK and copy
 the files of a newer no-updater zip over the old ones.
+Each release on the releases page has it as `TABTAK-<version>-no-updater.zip`, beside the ordinary `-public.zip`.
 
 ## Quick start
 
