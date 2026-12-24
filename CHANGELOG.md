@@ -16,6 +16,9 @@ What changed in each TABTAK version, newest first. Downloads are on the
   stays as it is, and your callsign is no longer filled in for you.
 - **The map draws faster with many contacts.** Names and symbols are kept as finished pictures instead of being drawn anew
   each time, and trails are plain lines instead of dotted ones.
+- **Radios > WaveRelay shows SRS-A3's own MPU-5**, for ops that use SRS radios instead of ACRE: TX1 and TX2 with talk
+  group, ear and volume, the radios you reach with the signal in dB, and signal lines between them on the map. It only
+  shows up with versions of ArmaTAK and SRS-A3 that support it. Nothing changes for the ACRE MPU-5.
 
 ## 0.9.51 (2026-12-24)
 
