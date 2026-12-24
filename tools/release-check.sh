@@ -32,6 +32,10 @@ done
 if dotnet build "$HERE/src" -c Release -p:Version=9.9.9 -p:IntermediateOutputPath="$OUT/next-obj/" -o "$OUT/next" -nologo -v q >"$OUT/build-next.log" 2>&1; then log "PASS  build src as 9.9.9 (to update to)"; else log "FAIL  build src as 9.9.9"; FAILS=$((FAILS+1)); fi
 export TABTAK_GATE_NEXT="$OUT/next/TABTAK.exe"; [ $WIN -eq 1 ] && TABTAK_GATE_NEXT="$(cygpath -w "$TABTAK_GATE_NEXT")"
 
+# The "no updater" edition must build from the same source and hold nothing of the updater.
+if dotnet build "$HERE/src" -c Release -p:NoUpdater=true -p:IntermediateOutputPath="$OUT/noupd-obj/" -o "$OUT/noupd" -nologo -v q >"$OUT/build-noupdater.log" 2>&1; then log "PASS  build src without the updater"; else log "FAIL  build src without the updater"; FAILS=$((FAILS+1)); fi
+NU="$($PY -I "$HERE/tools/check-no-updater.py" "$OUT/noupd/TABTAK.exe" 2>&1)" || FAILS=$((FAILS+1)); log "$NU"
+
 log "== Version $VER"
 V4="$VER.0"; [[ "$VER" =~ ^[0-9]+\.[0-9]+$ ]] && V4="$VER.0.0"
 grep -q "<Version>$VER.0</Version>\|<Version>$VER</Version>" "$HERE/src/ArmaTakMap.csproj" && log "PASS  csproj version" || { log "FAIL  csproj version is not $VER"; FAILS=$((FAILS+1)); }

@@ -29,10 +29,12 @@ namespace ArmaTakMap
         [STAThread]
         static int Main(string[] args)
         {
+#if !NO_UPDATER
             // v0.9.45: the updater tries a new TABTAK.exe before it installs it. Nothing is read or written.
             if (args.Length == 2 && args[0] == "--version-check") return UpdateCheck.Compare(args[1], Settings.AppVersion) == 0 ? 0 : 3;
             bool updated = args.Contains("--updated");
             args = args.Where(a => a != "--updated").ToArray();
+#endif
             Startup.UseDecimalPoint();
             Startup.BeforeWindow();
             var settings = Settings.Load();
@@ -52,14 +54,24 @@ namespace ArmaTakMap
             }
 
             // One copy owns the UDP ports. A second launch (e.g. from the tablet) wakes the first instead.
+#if !NO_UPDATER
             string restartInto = null; bool restartWatch = false;
+#endif
             using (var mutex = new Mutex(true, MutexName, out bool first))
             using (var wake = new EventWaitHandle(false, EventResetMode.AutoReset, WakeName))
             {
+#if NO_UPDATER
+                if (!first) { wake.Set(); return 0; }
+#else
                 if (!first) { wake.Set(); if (updated) Updater.SayUp(Settings.ExePath); return 0; }
+#endif
                 // v0.9.24: the log file (logs\tabtak.log; the last run's is kept as tabtak.1.log). Report a bug attaches both.
                 AppLog.Start();
+#if NO_UPDATER
+                AppLog.Info("No-updater edition.");
+#else
                 Updater.CleanUp(Settings.ExePath);
+#endif
                 AppLog.Info("Program " + System.Reflection.Assembly.GetExecutingAssembly().Location + (args.Length > 0 ? ", arguments: " + string.Join(" ", args) : ""));
 
                 // v0.9.24: an error that would close TABTAK is written to last-crash.txt, and the next start offers a bug report.
@@ -69,7 +81,9 @@ namespace ArmaTakMap
                 Application.SetCompatibleTextRenderingDefault(false);
                 // Tablet entries are only written on request (Add to Field Tablet or --register), never at start.
                 var form = new MainForm(settings);
+#if !NO_UPDATER
                 form.JustUpdated = updated;
+#endif
                 form.StartupNote = Settings.TakeStartupNote();
                 Application.ThreadException += (o, e) => form.OnAppError(e.Exception);
                 var waiter = new Thread(() =>
@@ -81,12 +95,16 @@ namespace ArmaTakMap
                 }) { IsBackground = true };
                 waiter.Start();
                 Application.Run(form);
+#if !NO_UPDATER
                 if (updated) Updater.SayUp(Settings.ExePath);
                 restartInto = form.RestartInto; restartWatch = form.RestartWatch;
+#endif
                 AppLog.Stop();
             }
+#if !NO_UPDATER
             // The window is closed, the settings are saved and the ports are free: start the installed version.
             if (restartInto != null) Updater.Restart(Settings.ExePath, Updater.Quote(args), restartInto, Settings.AppVersion, restartWatch);
+#endif
             return 0;
         }
     }

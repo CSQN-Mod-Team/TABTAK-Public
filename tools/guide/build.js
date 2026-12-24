@@ -1,5 +1,6 @@
 // Builds the PDF button guide: node build.js <shots dir> <version> <out.pdf> [changes.html] [chat.html]
 // <shots dir> is <release-check out>/feature-check/guide: the release check takes the screenshots.
+// NO_UPDATER=1 builds the guide of the no-updater edition: no Updates section, no "what's new" lines about updating.
 const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
 const { chromium } = require('playwright');
 const [shots, version, out, changesFile, chatFile] = process.argv.slice(2);
@@ -24,6 +25,12 @@ let html = fs.readFileSync(path.join(__dirname, 'guide.html'), 'utf8')
   .replace('{{CHAT}}', chatFile ? fs.readFileSync(chatFile, 'utf8') : '');
 // The chat and groups sections need the chat description (tools/guide/chat.html) as the fifth argument.
 if (!chatFile) html = html.replace(/<!--chat:start-->[\s\S]*?<!--chat:end-->/g, '');
+if (process.env.NO_UPDATER === '1') {
+  const section = /<!--updates:start-->[\s\S]*?<!--updates:end-->/;
+  if (!section.test(html)) throw new Error('guide.html has no updates markers');
+  html = html.replace(section, '<h2>Updating</h2>\n<p>This is the <b>no-updater edition</b> of TABTAK: it never looks for a newer version and can\'t install one. To update, close TABTAK, copy everything in a newer no-updater zip over the old files in your TABTAK folder, then start it again. Your settings, markers, maps and plugins are kept. On the releases page, take the file ending in <b>-no-updater.zip</b>: the other zip is the edition with the updater.</p>\n')
+    .replace(/<li><b>Signed updates[\s\S]*?<\/li>\s*/g, '');
+}
 const tmp = path.join(S, 'guide.html'); fs.writeFileSync(tmp, html);
 (async () => {
   const b = await chromium.launch(); const p = await b.newPage();

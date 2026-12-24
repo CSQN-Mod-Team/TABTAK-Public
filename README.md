@@ -76,6 +76,14 @@ Windows doesn't know this key: it still calls TABTAK's publisher unknown when yo
 
 TABTAK must be in a folder you may write to; otherwise it says so and offers the download page.
 
+### No-updater edition
+
+The same TABTAK built with `NO_UPDATER=1 tools/public-build.sh <out> <ffmpeg-dir>`. It never looks for a newer version
+and can't install one: there is no update check, no banner and no Updates page, and Settings > About says so. Everything
+above about updates does not apply to it. Its guide and manual leave the updater out. To update, close TABTAK and copy
+the files of a newer no-updater zip over the old ones.
+Each release on the releases page has it as `TABTAK-<version>-no-updater.zip`, beside the ordinary `-public.zip`.
+
 ## Quick start
 
 1. Copy `TABTAK.exe` (and `TABTAK.exe.config`, and the `video` folder for the video window) to a folder, for example
