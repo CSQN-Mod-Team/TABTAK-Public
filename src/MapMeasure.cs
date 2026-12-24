@@ -77,6 +77,36 @@ namespace ArmaTakMap
             return true;
         }
 
+        /// <summary>The range rings, pinned line or bullseye whose drawn line is under a screen point, or null. Their
+        /// centre dot alone was too little to hit: off the screen for big or old ones, or under your own symbol.</summary>
+        CotEvent MeasureAt(Point p)
+        {
+            CotEvent best = null; double bestD = S(12);
+            foreach (var t in Visible(TracksNow()))
+            {
+                var e = t.Event;
+                if (!e.IsMeasure || !Drawable(e)) continue;
+                double d = double.MaxValue;
+                if (e.IsRbLine) d = FromSegment(p, View.ToScreen(e.Points[0].Lat, e.Points[0].Lon), View.ToScreen(e.Points[1].Lat, e.Points[1].Lon));
+                else
+                    foreach (double radius in e.Bullseye != null ? new List<double> { e.Bullseye.Distance } : e.Rings)
+                    {
+                        var pts = EllipsePoints(e.Lat, e.Lon, radius, radius, 0);
+                        for (int i = 0; i < pts.Length; i++) d = Math.Min(d, FromSegment(p, pts[i], pts[(i + 1) % pts.Length]));
+                    }
+                if (d < bestD) { bestD = d; best = e; }
+            }
+            return best;
+        }
+
+        static double FromSegment(PointF p, PointF a, PointF b)
+        {
+            double dx = b.X - a.X, dy = b.Y - a.Y, len = dx * dx + dy * dy;
+            double at = len <= 0 ? 0 : Math.Max(0, Math.Min(1, ((p.X - a.X) * dx + (p.Y - a.Y) * dy) / len));
+            double x = a.X + at * dx - p.X, y = a.Y + at * dy - p.Y;
+            return Math.Sqrt(x * x + y * y);
+        }
+
         /// <summary>What a range and bearing object's page says under its type: the measurement itself.</summary>
         public static IEnumerable<string> MeasureDetail(CotEvent e)
         {

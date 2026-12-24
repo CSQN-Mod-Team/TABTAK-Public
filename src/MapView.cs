@@ -715,7 +715,7 @@ namespace ArmaTakMap
             }
             var near = NearestAt(p);
             if (near == null && PluginTap != null && PluginTap(p, View, _dpi)) return;
-            Select(near?.Uid);
+            Select((near ?? MeasureAt(p))?.Uid);
         }
 
         /// <summary>The nearest contact or marker within reach of a screen point, or null.</summary>

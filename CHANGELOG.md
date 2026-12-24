@@ -16,6 +16,10 @@ What changed in each TABTAK version, newest first. Downloads are on the
 - A mark that was moved no longer jumps back to its old place when the mission is read again.
 - Other TAK users on the server now count TABTAK users as players, in Layer filter too, and their positions go stale
   when they stop.
+- **Range rings, pinned lines and bullseyes open with a tap on any of their lines**, not only on the small dot at the
+  centre, which is easily off the screen or under your own symbol.
+- **A mark you delete stays deleted on the TAK Server.** If the server was out of reach, or the removal from the Data
+  Sync mission failed, TABTAK removes it at the next chance instead of showing it again.
 - **Hide the tools you don't use.** Edit top bar > **Hide tools**, then tap a tool: it leaves the Tools menu and the top
   bar. Edit top bar still shows hidden tools, faded, so you can add them back.
 

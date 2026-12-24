@@ -144,6 +144,7 @@ namespace ArmaTakMap
         {
             _store = store;
             _certDir = certDir;
+            try { if (File.Exists(RemovedFile)) _removed.AddRange(File.ReadAllLines(RemovedFile).Where(l => l.Length > 0)); } catch { }
         }
 
         /// <summary>Uses this account: reconnects if it differs from the current one; an empty one disconnects.</summary>
@@ -431,6 +432,14 @@ namespace ArmaTakMap
                             catch (IOException ex) { refused = ex.Message; }   // tried again next time
                         var events = CotParser.Parse(Marti("GET", baseUrl + "/missions/" + esc + "/cot", null))
                             .Where(e => !e.Type.StartsWith("y-a-", StringComparison.Ordinal) && !e.IsChat && !e.IsDelete).ToList();
+                        // Deleted here while the server was out of reach, or its removal failed: it stays off the map
+                        // and the mission (and whoever it handed it back to) is told again.
+                        foreach (var e in events.Where(e => WasRemoved(e.Uid)).ToList())
+                        {
+                            events.Remove(e);
+                            Send(CotWriter.Delete(e.Uid, e.Type));
+                            try { DeleteFromMission(p, name, e.Uid); } catch { }   // tried again with the next look
+                        }
                         _store.ApplyMission(name, events);
                         items += events.Count;
                     }
@@ -454,13 +463,49 @@ namespace ArmaTakMap
         /// <summary>Removes a marker or shape from the mission it went into (the live delete goes over the stream).</summary>
         public void RemoveFromMission(string uid)
         {
+            if (string.IsNullOrEmpty(uid)) return;
+            Remember(uid, true);   // also when out of reach: the next look at the missions sees to it
             var p = Profile; string m = PublishMission;
-            if (!Connected || p == null || m == null || string.IsNullOrEmpty(uid)) return;
+            if (!Connected || p == null || m == null) return;
             ThreadPool.QueueUserWorkItem(_ =>
             {
-                try { Marti("DELETE", $"https://{p.Host}:{p.MissionPort}/Marti/api/missions/{Uri.EscapeDataString(m)}/contents?uid={Uri.EscapeDataString(uid)}&creatorUid={Uri.EscapeDataString(ClientUid())}", null); }
+                try { DeleteFromMission(p, m, uid); }
                 catch { }
             });
+        }
+
+        void DeleteFromMission(TakServerProfile p, string mission, string uid) =>
+            Marti("DELETE", $"https://{p.Host}:{p.MissionPort}/Marti/api/missions/{Uri.EscapeDataString(mission)}/contents?uid={Uri.EscapeDataString(uid)}&creatorUid={Uri.EscapeDataString(ClientUid())}", null);
+
+        // ---------- what was deleted here ----------
+
+        /// <summary>Most deleted uids kept (mission-removals.txt beside the certificates).</summary>
+        public const int MaxRemoved = 500;
+        readonly List<string> _removed = new List<string>();
+        string RemovedFile => Path.Combine(_certDir, "mission-removals.txt");
+
+        public bool WasRemoved(string uid) { lock (_removed) return _removed.Contains(uid); }
+
+        /// <summary>Notes a uid as deleted here, or (removed false) as put into a mission again.</summary>
+        void Remember(string uid, bool removed)
+        {
+            lock (_removed)
+            {
+                if (!_removed.Remove(uid) && !removed) return;
+                if (removed) _removed.Add(uid);
+                if (_removed.Count > MaxRemoved) _removed.RemoveRange(0, _removed.Count - MaxRemoved);
+                try { Directory.CreateDirectory(_certDir); File.WriteAllLines(RemovedFile, _removed); }
+                catch (Exception ex) { AppLog.Error("The list of deleted marks could not be saved", ex); }
+            }
+        }
+
+        static readonly Regex EventUidRx = new Regex("<event\\b[^>]*?\\suid=\"([^\"]*)\"", RegexOptions.CultureInvariant);
+
+        /// <summary>Something sent into a mission is wanted there again, whatever was deleted before.</summary>
+        void Wanted(string xml)
+        {
+            var m = EventUidRx.Match(xml ?? "");
+            if (m.Success) Remember(System.Net.WebUtility.HtmlDecode(m.Groups[1].Value), false);
         }
 
         /// <summary>
@@ -480,6 +525,7 @@ namespace ArmaTakMap
                 foreach (var xml in cot)
                 {
                     string not = WhyNotShared(mission);
+                    if (not == null) Wanted(xml);
                     string x = not == null ? TakFraming.ToMission(xml, mission) : xml;   // else live only, never lost
                     var until = DateTime.UtcNow.AddSeconds(30);
                     while (!Send(x) && Connected && DateTime.UtcNow < until) Thread.Sleep(50);   // outbox full: wait for the stream
@@ -532,6 +578,7 @@ namespace ArmaTakMap
         {
             mission = PublishMission;
             if (WhyNotShared(mission) != null) mission = null;
+            if (mission != null) Wanted(xml);
             bool sent = Send(mission == null ? xml : TakFraming.ToMission(xml, mission));
             if (!sent) mission = null;
             return sent;
