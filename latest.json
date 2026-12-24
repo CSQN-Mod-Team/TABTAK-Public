@@ -1,5 +1,9 @@
 {
   "version": "0.9.51",
   "url": "https://github.com/Roborob1234/TABTAK-Public/releases",
-  "notes": "Get ArmaTAK 1.5.0 first if you play OPFOR, Independent or Civilian. DCS World aircraft show once and move smoothly. New: chat groups shared with ATAK and WinTAK, GARS grid, and your planning TAK account in missions that hand out none. Works better inside Rabbit Field Tablet: clicks leave the keyboard with Arma, only one pointer shows, and files in My Files open from TABTAK. Press Settings > Add to Field Tablet once to update the tablet entry."
+  "notes": "Get ArmaTAK 1.5.0 first if you play OPFOR, Independent or Civilian. DCS World aircraft show once and move smoothly. New: chat groups shared with ATAK and WinTAK, GARS grid, and your planning TAK account in missions that hand out none. Works better inside Rabbit Field Tablet: clicks leave the keyboard with Arma, only one pointer shows, and files in My Files open from TABTAK. Press Settings > Add to Field Tablet once to update the tablet entry.",
+  "download": "https://github.com/Roborob1234/TABTAK-Public/releases/download/v0.9.51/TABTAK-0.9.51-public.zip",
+  "size": 11908527,
+  "sha256": "9b638cbfff760332e03a42c3af1f8238181ace2c4366a0c381d4fa15f8213eee",
+  "signature": "dSfHXxojSwR2bT2DPPlnfYKKtTqc/f+V9M1orbfZO04C6QEuxzYMe/bXJc6r+GukvjlkQjkU2Kb0nYs9b/k+edF+nFNyUdbp0k680rQUgJJiKKi9ICqRFpDnBqcXjob6bO9LZterBC3itdVPJxeO0pNlXrfQ0h4oKZ8qvzhwH0lfn1XBc2UlA2jBLD1u81fk3zJ0tE8ngNVHOQzr8/c0/0CW4MqzEuhJSVcHpKwc23oO8VP0TEMpg0uFYWlbQHoxabGizFPD3yWcTayxk/iy9iehOCUyMU3V9uCZjsMvmQwOApyktLeXW81quVdz2Jw+SrY55v48bzA+BZzAEcPCDIzCs4Br0rgXaBF6Ubxvrs3IbRPb63mykXyA4MdwpPE6SKQ4KlBCsNIW6a4xi3H5w2wEN9UbVUyeAPPwfXP0832qXmIqXaMiX1UfX+EbhE8kMFIQ+skSqWhZnQobayLXnbiI4klmpqEjzUKoJIyZQ20PCnhqnuh+CtOR8Y/uCYa3"
 }
