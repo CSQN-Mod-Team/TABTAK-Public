@@ -113,7 +113,7 @@ namespace ArmaTakMap
             Side.Text("•  Names, callsigns or accounts\n•  Positions, markers or shapes\n•  Chat or anything else you type\n•  Which server you use, or its address\n•  Log files (they only leave this PC when you use Report a bug)\n•  A number that stands for you or this PC", Color.Silver, 13);
             Side.Heading("Who gets it");
             Side.Text("The makers of TABTAK, on their own server (" + UsageHost + "). Your IP address reaches the server while it sends, as with any website, but the server does not write it down. "
-                + "Daily summaries are kept for 12 months and then deleted. As there is no name or number in them, we can't tell which ones were yours. Questions: github.com/" + UpdateCheck.Repo + ".", Color.Silver, 13);
+                + "Daily summaries are kept for 12 months and then deleted. As there is no name or number in them, we can't tell which ones were yours. Questions: github.com/" + BugReport.DefaultRepo + ".", Color.Silver, 13);
             Side.Heading("Turning it off");
             Side.Text("Nothing more is counted or sent, and what was not sent yet is deleted at once. A summary that could not be sent for " + Usage.KeepDays + " days is deleted too.", Color.Silver, 13);
             if (_usage.On)

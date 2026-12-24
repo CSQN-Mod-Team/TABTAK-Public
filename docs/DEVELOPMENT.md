@@ -52,6 +52,9 @@ Installed copies install whatever `latest.json` on `main` names, so the release 
 6. Push `main`, then publish the release straight after.
 7. `tools/release-json.py --check` downloads the published zip, compares it and checks the signature.
 
+The no-updater edition (`NO_UPDATER=1 tools/public-build.sh`) is built from the same source. Its zip is not named in
+`latest.json` and needs no signature. The release check builds it and looks for anything of the updater in it.
+
 The updater writes only the files it knows (`src/Updater.cs`). A release that adds a new file or folder beside
 `TABTAK.exe` needs the updater taught about it one version earlier.
 

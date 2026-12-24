@@ -26,7 +26,13 @@
     <PublicRelease Condition="'$(PublicRelease)' == '' and !Exists('Resources/tabtak-tak.p12')">true</PublicRelease>
     <PublicRelease Condition="'$(PublicRelease)' == ''">false</PublicRelease>
     <DefineConstants Condition="'$(PublicRelease)' == 'true'">$(DefineConstants);PUBLIC_RELEASE</DefineConstants>
+    <!-- The "no updater" edition: -p:NoUpdater=true, or NO_UPDATER=1 tools/public-build.sh. TABTAK never looks for a
+         newer version and can't install one. -->
+    <DefineConstants Condition="'$(NoUpdater)' == 'true'">$(DefineConstants);NO_UPDATER</DefineConstants>
   </PropertyGroup>
+  <ItemGroup Condition="'$(NoUpdater)' == 'true'">
+    <Compile Remove="UpdateCheck.cs;UpdateCheckUi.cs;UpdateFetch.cs;Updater.cs;UpdateSign.cs" />
+  </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Resources/tabtak.ico" LogicalName="ArmaTakMap.tabtak.ico" />
     <EmbeddedResource Include="Resources/symbols.bin" LogicalName="ArmaTakMap.symbols.bin" />
