@@ -158,7 +158,7 @@ string subscribedUid = null;
         var happened = new System.Collections.Concurrent.ConcurrentQueue<string>(); link.Happened = happened.Enqueue;
 
         // Wrong password: a clear status, no connection.
-        link.Use(new TakServerProfile { Host = "localhost", EnrollPort = enrollPort, StreamPort = streamPort, Username = "blue", Password = "nope", Role = "west" });
+        link.Use(new TakServerProfile { Host = "127.0.0.1", EnrollPort = enrollPort, StreamPort = streamPort, Username = "blue", Password = "nope", Role = "west" });
         var deadline = DateTime.UtcNow.AddSeconds(10);
         while (DateTime.UtcNow < deadline && !link.Status.Contains("wrong username")) Thread.Sleep(50);
         check(link.Status.Contains("wrong username or password") && !link.Connected, "TAK Server: wrong password reported (" + link.Status + ")");
@@ -167,7 +167,7 @@ string subscribedUid = null;
 
         // Deleted while the server was out of reach: the mission still holds it when the connection comes back.
         link.RemoveFromMission("offline-gone");
-        link.Use(new TakServerProfile { Host = "localhost", EnrollPort = enrollPort, StreamPort = streamPort, MissionPort = enrollPort, Username = "blue", Password = "secret", Role = "west" });
+        link.Use(new TakServerProfile { Host = "127.0.0.1", EnrollPort = enrollPort, StreamPort = streamPort, MissionPort = enrollPort, Username = "blue", Password = "secret", Role = "west" });
         deadline = DateTime.UtcNow.AddSeconds(30);
         while (DateTime.UtcNow < deadline && !link.Connected) Thread.Sleep(50);
         check(link.Connected, "TAK Server: enrolled and connected (" + link.Status + ") calls=" + enrollCalls);
@@ -356,7 +356,7 @@ string subscribedUid = null;
     {
         const string Mission = "ArmaTAK BLUFOR";
         using var relay = new Relay(srvCert, subscriptions);
-        var profile = new TakServerProfile { Host = "localhost", EnrollPort = enrollPort, StreamPort = relay.Port, MissionPort = enrollPort, Username = "blue", Password = "secret", Role = "west" };
+        var profile = new TakServerProfile { Host = "127.0.0.1", EnrollPort = enrollPort, StreamPort = relay.Port, MissionPort = enrollPort, Username = "blue", Password = "secret", Role = "west" };
         string uidA = "uid-a";
         var storeA = new TrackStore(); var storeB = new TrackStore();
         using var a = new TakServerLink(storeA, dir) { ClientUid = () => uidA };

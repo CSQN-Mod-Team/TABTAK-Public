@@ -3,7 +3,7 @@
 What changed in each TABTAK version, newest first. Downloads are on the
 [Releases page](https://github.com/CSQN-Mod-Team/TABTAK-Public/releases). Add a section here with every version bump.
 
-## Not released yet
+## 0.9.53 (2026-12-25)
 
 - **Support by fire.** Shapes > **Support by fire** draws the MIL-STD-2525C task with four taps: both ends of the firing
   position, then where each arrow points. It is shared like any other shape, and TABTAK draws one from somebody else
@@ -22,6 +22,11 @@ What changed in each TABTAK version, newest first. Downloads are on the
   Sync mission failed, TABTAK removes it at the next chance instead of showing it again.
 - **Hide the tools you don't use.** Edit top bar > **Hide tools**, then tap a tool: it leaves the Tools menu and the top
   bar. Edit top bar still shows hidden tools, faded, so you can add them back.
+- **The Digital pointer points straight away.** Holding the map with the tool switched on no longer waits, also when it
+  was switched on from the menu.
+- **Combined elevation database.** TABTAK reads one DTED database from `combined/DTED` under the elevation folder, which
+  answers for any position. A terrain's own folder still wins while ArmaTAK names that terrain.
+- The SRS-A3 MPU-5 page no longer shows a network number, and calls talk group 16 OVERRIDE.
 
 ## 0.9.52 (2026-12-24)
 

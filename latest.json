@@ -1,9 +1,9 @@
 {
-  "version": "0.9.52",
+  "version": "0.9.53",
   "url": "https://github.com/Roborob1234/TABTAK-Public/releases",
-  "notes": "TABTAK asks once whether it may share anonymous usage data: which tools are used, not who uses them. Nothing is sent unless you say yes, and Settings changes it at any time. Bug reports no longer have callsigns, marker names or your Windows name in them. The map draws faster with many contacts. Radios > WaveRelay also shows SRS-A3's own MPU-5, with versions of ArmaTAK and SRS-A3 that support it.",
-  "download": "https://github.com/Roborob1234/TABTAK-Public/releases/download/v0.9.52/TABTAK-0.9.52-public.zip",
-  "size": 12056542,
-  "sha256": "249b3f21edfea9a283303c58c0946720b9f7cb1156657113a4ebcc09fcbf3c9b",
-  "signature": "hbq/p9wNECHn9fVE32ightEnuLh5444bSh9aUg1pmVQ4o1e9gwcRknX6IlqhwCG+VHUrQZ0e8zJYVT8LcQNIndYayn84iaqoY7RDHoG4HzgmZCqVz9uszqBXyfwKXas1YjeKBMXrmWZtBYyM+1tcBHxGZLbZiyWWfJ90eEOA3p/InvTohajVUTGGsevBQd0/dYYV4vAaCxqUh1Db+HGh7K9rrxu5NOb2oqtxd4egafqabFqcfSTIgfHuTDkLN40rs31WIhQ4mnAr6KVatXFvT1KMPSCDq5ByXXqm+RstaiWPxhmDvGk5875IeHHJpIBjIY1DwEL/0jKArzI0rG3gAYNT3Gol9JBekS+oMMj0EXRfwvOoMHwqRZcOixCD+e/ALDFZO7urb9MmvY13iEsvbFiRt7KYGYW9/ZsTKx+107uCLZPrSBGsoCdyvWwxTlMiBq5iixs527/caJF7NQV6iKHcSVsfWpYQDgOTdsoZe4olBzZp28g8/VfjGviXMAbV"
+  "notes": "On a TAK Server, direct chat between TABTAK users arrives and markers reach the Data Sync mission; everyone needs this version. Range rings, pinned lines and bullseyes open with a tap on any of their lines, and a deleted mark stays deleted. New: Shapes > Support by fire, hiding tools you don't use (Edit top bar), and a combined DTED elevation database (not yet tried on Windows with real data). The Digital pointer points straight away.",
+  "download": "https://github.com/Roborob1234/TABTAK-Public/releases/download/v0.9.53/TABTAK-0.9.53-public.zip",
+  "size": 12079731,
+  "sha256": "f4dde388d3c9185b1597e1bd53869c8bc6658cd7a5cb000bb54408191905adf6",
+  "signature": "EVf/skL7LkTIxUeeE2lbMU1jj69LpTaRIt4nhoEA5sNvjkf9v0Pc9lh5TTDMxwjifW5nK4aLn4tRVhRX+jgxgMSraSpjtEg8dn1f8eX6LkGpPCXpDbHflQYoVEJ1bGJrSBbeAQUq82MzuE3lwQ9vfSpTvAA2RZmv6mOOWzEIHdmvWVVdXSV1zJsRcDQs8o8CtZkdPAFhyaZzT2g8KrG3Dha9UfkhV4NVhbm4RSDxPuCKAWW7hgwJq2HSwRGB/m5+SXJQ4wi/626gRicu2dk1L6le89fQ4zFUCmo7apCih8eB0e9NlrMGdmDVm5vU48gv3KpyS1kQCzhcztKJAIDSbd6Ikldaktm9K2ivgLY16U9y+4v8BN9yBijo1R/GeITI0BYI2eePHQ3f3ykNNb7uHIdzGmdqtF9+u1Jwe2azplB9nVNHaZX8ULFxtPyk3uGEIGTd2k9JEr5dy9pCfI0i2f/OYeMrVz2mwelxyKEJrrry9zisLxC/DI5bI5n5puov"
 }

@@ -90,7 +90,9 @@ def certs(data, password=""):
     """The certificates in a p12, PEM or DER file, as DER. None when it can't be opened."""
     if PEM.search(data):
         pem = data
-    elif openssl(["x509", "-inform", "der", "-noout"], data).returncode == 0:
+    # -passin: openssl may see that the data is a p12 and ask for its password on the console, which on Windows waits
+    # there for ever. With a password that opens nothing it gives up, and the p12 is read below.
+    elif openssl(["x509", "-inform", "der", "-noout", "-passin", "pass:not-a-password"], data).returncode == 0:
         return [data]
     else:
         for legacy in ([], ["-legacy"]):
