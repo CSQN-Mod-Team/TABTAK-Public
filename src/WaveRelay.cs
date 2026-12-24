@@ -62,7 +62,7 @@ namespace ArmaTakMap
             if (slot > 0) parts.Add("TX" + slot);
             var m = Wr.Monitor(tg);
             if (m != null) parts.Add((WrSrs ? "" : "MON ") + (m.Ear == "BOTH" ? "B" : m.Ear) + (m.Volume < 0.995 ? " " + Math.Round(m.Volume * 100) + "%" : ""));
-            if (tg == 16 && parts.Count == 0) parts.Add(WrSrs ? "ALL CALL" : "EMERG");
+            if (tg == 16 && parts.Count == 0) parts.Add(WrSrs ? "OVERRIDE" : "EMERG");
             return parts.Count > 0 ? string.Join(" ", parts) : " ";
         }
 
@@ -205,7 +205,7 @@ namespace ArmaTakMap
 
             int on = Wr.Tx[_wrSlot - 1];
             var mon = on > 0 ? Wr.Monitor(on) : null;
-            Side.Text($"TX{_wrSlot}: " + (on == 0 ? "off" : TgName(on) + (on == 16 ? " (all call: goes to every talkgroup)" : "")
+            Side.Text($"TX{_wrSlot}: " + (on == 0 ? "off" : TgName(on) + (on == 16 ? " (goes to every talkgroup)" : "")
                       + (mon != null ? $", {(mon.Ear == "BOTH" ? "both ears" : mon.Ear == "L" ? "left ear" : "right ear")}, {Pct(mon.Volume)}" : "")), Color.Gainsboro, 12.5f);
             if (on > 0)
             {
