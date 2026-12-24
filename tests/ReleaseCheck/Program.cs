@@ -968,11 +968,11 @@ static partial class Program
         Check("waverelay", "SRS-A3, no MPU-5 carried: names SRS-A3's item", () => WaitFor(() => { Repaint(); return Map.Side.Items.OfType<TextItem>().Any(x => x.Text.Contains("MPU-5 (SRS-A3)")); }));
         const string srsMons = "<mon tg=\"1\" ear=\"L\" vol=\"1\" /><mon tg=\"5\" ear=\"BOTH\" vol=\"0.5\" />";
         Send(TeamPort, WrState(mode: "srs-a3", bank: "2210", tx: "1,5,0,0", active: 1, banks: "2210", mons: srsMons));
-        Check("waverelay", "SRS-A3: the display shows the network, nodes, TX1 and TX2, with no bank or gateway",
-            () => WaitFor(() => { Repaint(); var d = Map.Side.Items.OfType<KduDisplayItem>().FirstOrDefault(); return d != null && d.Lines.Length == 3 && d.Lines[0] == "NET 2210  3 NODES" && d.Lines[1] == "TX1 TG1  TX2 TG5" && d.Lines[2] == "READY"; })
+        Check("waverelay", "SRS-A3: the display shows nodes, TX1 and TX2, no network number or frequency, with no bank or gateway",
+            () => WaitFor(() => { Repaint(); var d = Map.Side.Items.OfType<KduDisplayItem>().FirstOrDefault(); return d != null && d.Lines.Length == 3 && d.Lines[0] == "MPU-5  3 NODES" && d.Lines[1] == "TX1 TG1  TX2 TG5" && d.Lines[2] == "READY"; })
                   && KduKey(0, "TX3") == null && KduKey(2, "GATEWAY") == null && KduKey(2, "MONITOR") == null);
-        Check("waverelay", "SRS-A3: talkgroups tagged with their talk key, ear and volume (TG16 ALL CALL)",
-            () => { var g = Map.Side.Items.OfType<KeyGridItem>().ElementAtOrDefault(1); return g != null && g.Keys.Count == 16 && g.Keys[0].Sub == "TX1 L" && g.Keys[4].Sub == "TX2 B 50%" && g.Keys[15].Sub == "ALL CALL"; });
+        Check("waverelay", "SRS-A3: talkgroups tagged with their talk key, ear and volume (TG16 OVERRIDE)",
+            () => { var g = Map.Side.Items.OfType<KeyGridItem>().ElementAtOrDefault(1); return g != null && g.Keys.Count == 16 && g.Keys[0].Sub == "TX1 L" && g.Keys[4].Sub == "TX2 B 50%" && g.Keys[15].Sub == "OVERRIDE"; });
         Map.Side.Scroll = 0; Repaint(); Tap(WrKey(0, "TX2").Rect); Pump(200);
         c = LastRadioCmd(() => Tap(WrKey(1, "TG16").Rect));
         Check("waverelay", "SRS-A3: one tap puts TG16 on TX2", () => Attr(c, "__tabtak_radio_cmd", "cmd") == "wrSetTx" && Attr(c, "__tabtak_radio_cmd", "value") == "2:16");

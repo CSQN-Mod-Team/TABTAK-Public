@@ -62,7 +62,7 @@ namespace ArmaTakMap
             if (slot > 0) parts.Add("TX" + slot);
             var m = Wr.Monitor(tg);
             if (m != null) parts.Add((WrSrs ? "" : "MON ") + (m.Ear == "BOTH" ? "B" : m.Ear) + (m.Volume < 0.995 ? " " + Math.Round(m.Volume * 100) + "%" : ""));
-            if (tg == 16 && parts.Count == 0) parts.Add(WrSrs ? "ALL CALL" : "EMERG");
+            if (tg == 16 && parts.Count == 0) parts.Add(WrSrs ? "OVERRIDE" : "EMERG");
             return parts.Count > 0 ? string.Join(" ", parts) : " ";
         }
 
@@ -176,7 +176,7 @@ namespace ArmaTakMap
         {
             if (_wrSlot > 2) _wrSlot = 1;
             string Slot(int s) => $"TX{s} " + (Wr.Tx[s - 1] > 0 ? TgName(Wr.Tx[s - 1]) : "OFF");
-            var screen = new System.Collections.Generic.List<string> { $"NET {Wr.Bank}  {Wr.Nodes} NODE{(Wr.Nodes == 1 ? "" : "S")}" };
+            var screen = new System.Collections.Generic.List<string> { $"MPU-5  {Wr.Nodes} NODE{(Wr.Nodes == 1 ? "" : "S")}" };
             // A named talkgroup needs a line to itself.
             if (Wr.Name(Wr.Tx[0]).Length + Wr.Name(Wr.Tx[1]).Length > 0) { screen.Add(Slot(1)); screen.Add(Slot(2)); }
             else screen.Add($"{Slot(1)}  {Slot(2)}");
@@ -205,7 +205,7 @@ namespace ArmaTakMap
 
             int on = Wr.Tx[_wrSlot - 1];
             var mon = on > 0 ? Wr.Monitor(on) : null;
-            Side.Text($"TX{_wrSlot}: " + (on == 0 ? "off" : TgName(on) + (on == 16 ? " (all call: goes to every talkgroup)" : "")
+            Side.Text($"TX{_wrSlot}: " + (on == 0 ? "off" : TgName(on) + (on == 16 ? " (goes to every talkgroup)" : "")
                       + (mon != null ? $", {(mon.Ear == "BOTH" ? "both ears" : mon.Ear == "L" ? "left ear" : "right ear")}, {Pct(mon.Volume)}" : "")), Color.Gainsboro, 12.5f);
             if (on > 0)
             {
@@ -264,7 +264,7 @@ namespace ArmaTakMap
             }
             int reach = nodes.Count(n => n.Reachable && n.Hops > 0);
             int age = (int)Math.Max(0, (DateTime.UtcNow - Wr.MeshUtc).TotalSeconds);
-            Side.Text($"{(WrSrs ? "Net" : "Bank")} {Wr.Bank} · {reach} of {Math.Max(0, nodes.Count - 1)} nodes reachable · updated {age} s ago. Tap a node to show it on the map.", Color.Gainsboro, 12.5f);
+            Side.Text((WrSrs ? "" : $"Bank {Wr.Bank} · ") + $"{reach} of {Math.Max(0, nodes.Count - 1)} nodes reachable · updated {age} s ago. Tap a node to show it on the map.", Color.Gainsboro, 12.5f);
             // SRS-A3's mesh has no throughput, but the signal of each radio heard directly.
             bool srs = WrSrs;
             var table = Side.Add(srs ? new TableItem { Columns = new[] { "Node", "SNR", "Hops", "Q" }, Weights = new[] { 48f, 18f, 16f, 18f }, Empty = "No nodes yet." }
