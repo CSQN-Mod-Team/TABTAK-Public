@@ -1,9 +1,5 @@
 {
   "version": "0.9.53",
   "url": "https://github.com/Roborob1234/TABTAK-Public/releases",
-  "notes": "On a TAK Server, direct chat between TABTAK users arrives and markers reach the Data Sync mission; everyone needs this version. Range rings, pinned lines and bullseyes open with a tap on any of their lines, and a deleted mark stays deleted. New: Shapes > Support by fire, hiding tools you don't use (Edit top bar), and a combined DTED elevation database (not yet tried on Windows with real data). The Digital pointer points straight away.",
-  "download": "https://github.com/Roborob1234/TABTAK-Public/releases/download/v0.9.52/TABTAK-0.9.52-public.zip",
-  "size": 12056542,
-  "sha256": "249b3f21edfea9a283303c58c0946720b9f7cb1156657113a4ebcc09fcbf3c9b",
-  "signature": "hbq/p9wNECHn9fVE32ightEnuLh5444bSh9aUg1pmVQ4o1e9gwcRknX6IlqhwCG+VHUrQZ0e8zJYVT8LcQNIndYayn84iaqoY7RDHoG4HzgmZCqVz9uszqBXyfwKXas1YjeKBMXrmWZtBYyM+1tcBHxGZLbZiyWWfJ90eEOA3p/InvTohajVUTGGsevBQd0/dYYV4vAaCxqUh1Db+HGh7K9rrxu5NOb2oqtxd4egafqabFqcfSTIgfHuTDkLN40rs31WIhQ4mnAr6KVatXFvT1KMPSCDq5ByXXqm+RstaiWPxhmDvGk5875IeHHJpIBjIY1DwEL/0jKArzI0rG3gAYNT3Gol9JBekS+oMMj0EXRfwvOoMHwqRZcOixCD+e/ALDFZO7urb9MmvY13iEsvbFiRt7KYGYW9/ZsTKx+107uCLZPrSBGsoCdyvWwxTlMiBq5iixs527/caJF7NQV6iKHcSVsfWpYQDgOTdsoZe4olBzZp28g8/VfjGviXMAbV"
+  "notes": "On a TAK Server, direct chat between TABTAK users arrives and markers reach the Data Sync mission; everyone needs this version. Range rings, pinned lines and bullseyes open with a tap on any of their lines, and a deleted mark stays deleted. New: Shapes > Support by fire, hiding tools you don't use (Edit top bar), and a combined DTED elevation database (not yet tried on Windows with real data). The Digital pointer points straight away."
 }
