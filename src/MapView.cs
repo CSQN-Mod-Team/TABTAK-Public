@@ -187,6 +187,9 @@ namespace ArmaTakMap
         public bool HoldToPoint;
         public Action<double, double> HoldPoint;
         public Action HoldPointEnd;
+        /// <summary>The PlaceAt the Digital pointer tool sets (v0.9.53). While the tool is armed, a hold points at once
+        /// and follows, as it does without the tool, instead of only placing on release.</summary>
+        public Action<double, double> PointerTool;
         /// <summary>True while a hold is pointing.</summary>
         public bool HoldPointing { get; private set; }
         System.Windows.Forms.Timer _holdTimer;
@@ -204,7 +207,9 @@ namespace ArmaTakMap
             if (!_mouseDown || _dragging || HoldPointing || !HoldToPoint) { if (!_mouseDown) HoldWatch(false); return; }
             if ((DateTime.UtcNow - _downUtc).TotalSeconds < LongPressSeconds) return;
             HoldWatch(false);
-            if (_holdButton != MouseButtons.Left || _sideDrag || _videoDown || Drawing != null || PlaceAt != null || _ctxItems != null || !OverMap(_down) || NearestAt(_down) != null) return;
+            bool armed = PlaceAt != null && PlaceAt == PointerTool;
+            if (_holdButton != MouseButtons.Left || _sideDrag || _videoDown || Drawing != null || (PlaceAt != null && !armed) || _ctxItems != null || !OverMap(_down) || (!armed && NearestAt(_down) != null)) return;
+            if (armed) PlaceAt = null;
             HoldPointing = true;
             View.FromScreen(_last.X, _last.Y, out double lat, out double lon);
             HoldPoint?.Invoke(lat, lon);
