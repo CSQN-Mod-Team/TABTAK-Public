@@ -38,8 +38,14 @@ put(p, pymupdf.Rect(46, top.y0 - 28, 550, 800),
     "<p>To update, close TABTAK, copy everything in a newer no-updater zip over the old files in your TABTAK folder, "
     "then start TABTAK again. Your settings, markers, maps, elevation, icon packs and plugins are kept. Keep your old "
     "zip: copying its files back returns you to that version.</p>"
-    "<p>Don't use the zip from the releases page for this: that is the edition with the updater.</p>")
+    "<p>On the releases page, take the file ending in <b>-no-updater.zip</b>: the other zip is the edition with the updater.</p>")
 wipe(d[last], pymupdf.Rect(40, 40, d[last].rect.width - 40, after.y0 - 8))
+
+# "Download the latest zip" under Install: say which of the two.
+n, r = find("Download the latest zip")
+line = next(pymupdf.Rect(b[:4]) for b in d[n].get_text("blocks") if pymupdf.Rect(b[:4]).intersects(r))
+wipe(d[n], pymupdf.Rect(line.x0 - 1, line.y0 + 1, 550, line.y1 - 1))
+put(d[n], pymupdf.Rect(line.x0, line.y0, 550, line.y1 + 6), "1. From the releases page, download the zip whose name ends in <b>-no-updater.zip</b>.")
 
 # The table rows about updates.
 for text, left, right in [

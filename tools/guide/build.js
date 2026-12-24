@@ -28,7 +28,7 @@ if (!chatFile) html = html.replace(/<!--chat:start-->[\s\S]*?<!--chat:end-->/g, 
 if (process.env.NO_UPDATER === '1') {
   const section = /<!--updates:start-->[\s\S]*?<!--updates:end-->/;
   if (!section.test(html)) throw new Error('guide.html has no updates markers');
-  html = html.replace(section, '<h2>Updating</h2>\n<p>This is the <b>no-updater edition</b> of TABTAK: it never looks for a newer version and can\'t install one. To update, close TABTAK, copy everything in a newer no-updater zip over the old files in your TABTAK folder, then start it again. Your settings, markers, maps and plugins are kept. Don\'t use the zip from the releases page for this: that is the edition with the updater.</p>\n')
+  html = html.replace(section, '<h2>Updating</h2>\n<p>This is the <b>no-updater edition</b> of TABTAK: it never looks for a newer version and can\'t install one. To update, close TABTAK, copy everything in a newer no-updater zip over the old files in your TABTAK folder, then start it again. Your settings, markers, maps and plugins are kept. On the releases page, take the file ending in <b>-no-updater.zip</b>: the other zip is the edition with the updater.</p>\n')
     .replace(/<li><b>Signed updates[\s\S]*?<\/li>\s*/g, '');
 }
 const tmp = path.join(S, 'guide.html'); fs.writeFileSync(tmp, html);
