@@ -41,7 +41,8 @@ static class TakStandIn
         int enrollPort = ((IPEndPoint)enroll.LocalEndpoint).Port, streamPort = ((IPEndPoint)stream.LocalEndpoint).Port;
         string csrCn = null, gotPli = null, gotMarker = null;
         int enrollCalls = 0;
-        string subscribedUid = null, removedUid = null;
+string subscribedUid = null;
+        var removed = new System.Collections.Concurrent.ConcurrentQueue<string>();
         var subscriptions = new ConcurrentDictionary<string, bool>();   // uids subscribed to the mission
         string uploadName = null, uploadType = null, addedHashes = null, gotPkgItem = null; int uploadBytes = 0;
 
@@ -76,11 +77,11 @@ static class TakStandIn
                         else if (method == "PUT" && path.StartsWith("/Marti/api/missions/ArmaTAK%20BLUFOR/subscription?uid="))
                         { subscribedUid = Uri.UnescapeDataString(path.Substring(path.IndexOf("uid=") + 4)); subscriptions[subscribedUid] = true; reply = "{}"; status = 201; }
                         else if (method == "GET" && path == "/Marti/api/missions/ArmaTAK%20BLUFOR/cot")
-                            reply = "<?xml version=\"1.0\"?><events><event version=\"2.0\" uid=\"prebuilt-1\" type=\"u-d-r\" how=\"h-e\" time=\"2026-12-06T04:00:00Z\" start=\"2026-12-06T04:00:00Z\" stale=\"2026-12-06T04:01:00Z\"><point lat=\"39.8\" lon=\"25.2\" hae=\"0\"/><detail><contact callsign=\"Phase line built early\"/><link point=\"39.80,25.20\"/><link point=\"39.80,25.25\"/><link point=\"39.85,25.25\"/><link point=\"39.85,25.20\"/></detail></event></events>";
+                            reply = "<?xml version=\"1.0\"?><events><event version=\"2.0\" uid=\"prebuilt-1\" type=\"u-d-r\" how=\"h-e\" time=\"2026-12-06T04:00:00Z\" start=\"2026-12-06T04:00:00Z\" stale=\"2026-12-06T04:01:00Z\"><point lat=\"39.8\" lon=\"25.2\" hae=\"0\"/><detail><contact callsign=\"Phase line built early\"/><link point=\"39.80,25.20\"/><link point=\"39.80,25.25\"/><link point=\"39.85,25.25\"/><link point=\"39.85,25.20\"/></detail></event><event version=\"2.0\" uid=\"offline-gone\" type=\"u-r-b-c-c\" how=\"h-e\" time=\"2026-12-06T04:00:00Z\" start=\"2026-12-06T04:00:00Z\" stale=\"2027-12-06T04:00:00Z\"><point lat=\"39.8\" lon=\"25.2\" hae=\"0\"/><detail><shape><ellipse major=\"100\" minor=\"100\" angle=\"360\"/></shape><contact callsign=\"Range rings 1\"/></detail></event></events>";
                         else if (method == "PUT" && path.StartsWith("/Marti/api/missions/ArmaTAK%20BLUFOR/contents?creatorUid="))
                         { addedHashes = Encoding.UTF8.GetString(body ?? new byte[0]); reply = "{}"; }
                         else if (method == "DELETE" && path.StartsWith("/Marti/api/missions/ArmaTAK%20BLUFOR/contents?uid="))
-                        { var q = path.Substring(path.IndexOf("uid=") + 4); removedUid = Uri.UnescapeDataString(q.Split('&')[0]); reply = "{}"; }
+                        { var q = path.Substring(path.IndexOf("uid=") + 4); removed.Enqueue(Uri.UnescapeDataString(q.Split('&')[0])); reply = "{}"; }
                         else { status = 404; reply = ""; }
                     }
                     // v0.9.27: a data package file uploaded to Enterprise Sync (raw body), answered with its hash.
@@ -164,6 +165,8 @@ static class TakStandIn
         check(happened.TryDequeue(out var h1) && h1 == "fail.login", "TAK Server: a wrong password is counted as a login failure (" + h1 + ")");
         check(link.LastError == "wrong username or password", "TAK Server: the reason alone is kept for the warning");
 
+        // Deleted while the server was out of reach: the mission still holds it when the connection comes back.
+        link.RemoveFromMission("offline-gone");
         link.Use(new TakServerProfile { Host = "localhost", EnrollPort = enrollPort, StreamPort = streamPort, MissionPort = enrollPort, Username = "blue", Password = "secret", Role = "west" });
         deadline = DateTime.UtcNow.AddSeconds(30);
         while (DateTime.UtcNow < deadline && !link.Connected) Thread.Sleep(50);
@@ -188,6 +191,12 @@ static class TakStandIn
         check(Wait(() => link.WhyNotShared("ArmaTAK BLUFOR") == null) && subscribedUid == "player-1", "TAK Server: subscribed to the mission as the uid the server has for us (" + subscribedUid + ")");
         check(link.PublishMission == "ArmaTAK BLUFOR", "TAK Server: our markers go into the BLUFOR mission");
         check(store.Expire() == false && store.Snapshot().Find(t => t.Event.Uid == "prebuilt-1") != null, "TAK Server: mission graphics don't expire");
+        check(store.Snapshot().Find(t => t.Event.Uid == "offline-gone") == null, "TAK Server: a mark deleted while out of reach does not come back from the mission");
+        deadline = DateTime.UtcNow.AddSeconds(10);
+        while (DateTime.UtcNow < deadline && !removed.Contains("offline-gone")) Thread.Sleep(50);
+        check(removed.Contains("offline-gone"), "TAK Server: and the mission is told to remove it, now that it can be");
+        using (var later = new TakServerLink(new TrackStore(), dir))
+            check(later.WasRemoved("offline-gone") && !later.WasRemoved("prebuilt-1"), "TAK Server: what was deleted is remembered after a restart");
         var mk = new CotEvent { Uid = "tablet-marker", Type = "b-m-p-s-m", Lat = 39.82, Lon = 25.22, Callsign = "OP" };
         check(link.SendShared(CotWriter.For(mk)), "TAK Server: marker queued");
         link.RemoveFromMission("tablet-marker");
@@ -210,8 +219,8 @@ static class TakStandIn
         check(gotPkgItem != null && gotPkgItem.Contains("<marti><dest mission=\"ArmaTAK BLUFOR\" /></marti>") || gotPkgItem != null && gotPkgItem.Contains("<marti><dest mission=\"ArmaTAK BLUFOR\"/></marti>"), "TAK Server: package item stored in the mission");
         check(gotPkgItem != null && gotPkgItem.Contains("iconsetpath=\"a/b/c.png\"") && !gotPkgItem.Contains("callsign=\"old\"") && !gotPkgItem.Contains("2020-01-02"), "TAK Server: package item kept its details, lost old routing, fresh stale time");
         deadline = DateTime.UtcNow.AddSeconds(10);
-        while (DateTime.UtcNow < deadline && removedUid == null) Thread.Sleep(50);
-        check(removedUid == "tablet-marker", "TAK Server: deleted marker removed from the mission");
+        while (DateTime.UtcNow < deadline && !removed.Contains("tablet-marker")) Thread.Sleep(50);
+        check(removed.Contains("tablet-marker"), "TAK Server: deleted marker removed from the mission");
 
         deadline = DateTime.UtcNow.AddSeconds(10);
         while (DateTime.UtcNow < deadline && !happened.Contains("drop.closed")) Thread.Sleep(50);
