@@ -16,6 +16,8 @@ What changed in each TABTAK version, newest first. Downloads are on the
 - A mark that was moved no longer jumps back to its old place when the mission is read again.
 - Other TAK users on the server now count TABTAK users as players, in Layer filter too, and their positions go stale
   when they stop.
+- **Hide the tools you don't use.** Edit top bar > **Hide tools**, then tap a tool: it leaves the Tools menu and the top
+  bar. Edit top bar still shows hidden tools, faded, so you can add them back.
 
 ## 0.9.52 (2026-12-24)
 

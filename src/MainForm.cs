@@ -23,6 +23,7 @@ namespace ArmaTakMap
         volatile bool _dirty = true;
         string _page;                 // which side-panel page is showing, or null when closed
         bool _editToolbar;
+        bool _hideTools;              // inside Edit top bar: tapping a tool hides it or shows it again
         Action _refreshPage;          // refreshes the visible page on the timer
         float _dpi = 1f;
 
@@ -82,7 +83,7 @@ namespace ArmaTakMap
 
             // v0.9.15: right-click (or long press) on a hostile offers the 9-line.
             _map.ContextItems = ev => WithNavItem(ev, VideoContextItems(ev).Concat(NineLineContextItems(ev) ?? new List<(string Label, Action Run)>()).Concat(PluginContactItems(ev)).ToList());
-            Side.Back = () => { if (_page == "menu") { if (_editToolbar) { _editToolbar = false; ShowPage("menu"); } else ClosePanel(); } else ShowPage("menu"); };
+            Side.Back = () => { if (_page == "menu") { if (_editToolbar) { _editToolbar = _hideTools = false; ShowPage("menu"); } else ClosePanel(); } else ShowPage("menu"); };
             Side.Close = ClosePanel;
             Controls.Add(_map);
 
@@ -236,10 +237,32 @@ namespace ArmaTakMap
             _map.Invalidate();
         }
 
+        /// <summary>Tools left out of the Tools menu; Edit top bar still shows them.</summary>
+        List<string> Hidden => _settings.HiddenTools.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries).ToList();
+
+        /// <summary>Hides a tool (taking it off the top bar too), or shows a hidden one again. Ids of tools that
+        /// aren't there now (a plugin that is off) stay in the list.</summary>
+        void ToggleHidden(string id)
+        {
+            var list = Hidden;
+            if (!list.Remove(id))
+            {
+                list.Add(id);
+                if (Pinned.Contains(id)) TogglePin(id);
+            }
+            _settings.HiddenTools = string.Join(",", list);
+            _settings.Save();
+        }
+
         void TogglePin(string id)
         {
             var list = Pinned;
-            if (list.Contains(id)) list.Remove(id); else list.Add(id);
+            if (list.Contains(id)) list.Remove(id);
+            else
+            {
+                list.Add(id);
+                if (Hidden.Contains(id)) ToggleHidden(id);   // a tool on the top bar is never hidden
+            }
             _settings.Toolbar = string.Join(",", list);
             ApplyToolbar();
         }
@@ -255,7 +278,7 @@ namespace ArmaTakMap
         {
             _page = null;
             _refreshPage = null;
-            _editToolbar = false;
+            _editToolbar = _hideTools = false;
             _builtPage = null;    // a page opened again starts at the top (the menu has 19 tiles and scrolls since v0.9.15)
             Side.Open = false;
             Side.Clear();
@@ -336,29 +359,44 @@ namespace ArmaTakMap
 
         void BuildMenuPage()
         {
-            Side.Title = _editToolbar ? "Choose top-bar tools" : "Tools";
+            Side.Title = !_editToolbar ? "Tools" : _hideTools ? "Hide tools" : "Choose top-bar tools";
             var pinned = Pinned;
+            var hidden = Hidden;
+            if (_editToolbar)
+            {
+                Side.Button("Top bar", () => { _hideTools = false; ShowPage("menu"); }, !_hideTools, true);
+                Side.Button("Hide tools", () => { _hideTools = true; ShowPage("menu"); }, _hideTools, true);
+            }
             var grid = Side.Add(new TilesItem());
             foreach (var t in _tools)
             {
                 string id = t.Id;
+                bool isHidden = hidden.Contains(id);
+                if (isHidden && !_editToolbar) continue;
                 grid.Tiles.Add(new Tile
                 {
                     Name = t.Name, Glyph = t.Glyph, On = t.IsActive?.Invoke() ?? false,
                     Outlined = _editToolbar && pinned.Contains(id),
+                    Dimmed = isHidden,
                     OnClick = () =>
                     {
-                        if (_editToolbar) { TogglePin(id); ShowPage("menu"); return; }
+                        if (_editToolbar)
+                        {
+                            if (_hideTools) ToggleHidden(id); else TogglePin(id);
+                            ShowPage("menu"); return;
+                        }
                         _tools.First(x => x.Id == id).Run();
                         if (_page == "menu") ShowPage("menu"); // refresh toggle states
                     },
                 });
             }
             AddPluginTiles(grid);   // v0.9.28: tiles added by plugins (not pinnable to the top bar)
-            Side.Text(_editToolbar
-                ? "Tap a tool to add it to the top bar or take it off. Tools with a green border are on the top bar."
-                : "Tools not on the top bar are always here.");
-            Side.Button(_editToolbar ? "Done" : "Edit top bar…", () => { _editToolbar = !_editToolbar; ShowPage("menu"); }, _editToolbar);
+            Side.Text(!_editToolbar
+                ? "Tools not on the top bar are here. Edit top bar also shows any you have hidden."
+                : _hideTools
+                    ? "Tap a tool to hide it from this menu and the top bar. Tap a hidden (faded) tool to show it again."
+                    : "Tap a tool to add it to the top bar or take it off. Tools with a green border are on the top bar. Faded tools are hidden: tap one to add it back.");
+            Side.Button(_editToolbar ? "Done" : "Edit top bar…", () => { _editToolbar = !_editToolbar; _hideTools = false; ShowPage("menu"); }, _editToolbar);
             Side.Text(Settings.AppTitle, Color.Gray, 12);
         }
 
@@ -886,7 +924,7 @@ namespace ArmaTakMap
             }, true);
             Side.Text(TypingHint, Color.Gray, 12);
             Side.Heading("Display");
-            Side.Button("Choose top-bar tools…", () => { _editToolbar = true; ShowPage("menu"); });
+            Side.Button("Choose top-bar tools…", () => { _editToolbar = true; _hideTools = false; ShowPage("menu"); });
             Side.Button((_map.ShowPanPad ? "Hide" : "Show") + " pan buttons", () => { _map.ShowPanPad = !_map.ShowPanPad; ShowPage("settings"); });
             Side.Button("Range & bearing readout: " + (_map.RbLabelPlace == "cursor" ? "by the cursor" : "bottom left"), () =>
             {
