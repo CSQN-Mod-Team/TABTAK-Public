@@ -155,7 +155,12 @@ namespace ArmaTakMap
         /// <summary>v0.9.37: look for a newer TABTAK at start and once a day (UpdateCheck=), from UpdateUrl=
         /// (a latest.json, or a GitHub releases/latest answer).</summary>
         public bool UpdateCheck = true;
+#if NO_UPDATER
+        /// <summary>Not used in this edition. Both lines are kept so that a settings.ini also used by the other edition stays as it was.</summary>
+        public string UpdateUrl = "";
+#else
         public string UpdateUrl = ArmaTakMap.UpdateCheck.DefaultUrl;
+#endif
 
         public string Path { get; private set; }
 
@@ -341,8 +346,12 @@ namespace ArmaTakMap
             s.UpdateCheck = B("UpdateCheck", s.UpdateCheck);
             s.MapSync = B("MapSync", s.MapSync);
             if (d.TryGetValue("MapSyncHours", out var msh) && int.TryParse(msh, out var mshv)) s.MapSyncHours = Math.Max(1, Math.Min(168, mshv));
+#if NO_UPDATER
+            s.UpdateUrl = Str("UpdateUrl", s.UpdateUrl).Trim();
+#else
             s.UpdateUrl = ArmaTakMap.UpdateCheck.Moved(Str("UpdateUrl", s.UpdateUrl).Trim());
             if (!ArmaTakMap.UpdateCheck.SafeSource(s.UpdateUrl)) s.UpdateUrl = ArmaTakMap.UpdateCheck.DefaultUrl;
+#endif
             if (!BugReport.ValidRepo(s.BugReportRepo) || s.BugReportRepo.Equals(BugReport.OldRepo, StringComparison.OrdinalIgnoreCase)) s.BugReportRepo = BugReport.DefaultRepo;
             // v0.6 added chat and markers: put them on a top bar saved by an older version once.
             if (I("SettingsVersion", 0) < 6)
@@ -515,7 +524,11 @@ namespace ArmaTakMap
                     "HoldToPoint=" + (HoldToPoint ? "true" : "false"),
                     "DockedFollow=" + (DockedFollow ? "true" : "false"),
                     "TabletEntryNote=" + (TabletEntryNote ? "true" : "false"),
+#if NO_UPDATER
+                    "# Not used: this edition of TABTAK doesn't check for updates",
+#else
                     "# Look for a newer TABTAK at start and once a day (installs one only when you press Update now)",
+#endif
                     "UpdateCheck=" + (UpdateCheck ? "true" : "false"),
                     "UpdateUrl=" + UpdateUrl,
                 }));

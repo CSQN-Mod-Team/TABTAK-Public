@@ -26,14 +26,22 @@
     <PublicRelease Condition="'$(PublicRelease)' == '' and !Exists('Resources/tabtak-tak.p12')">true</PublicRelease>
     <PublicRelease Condition="'$(PublicRelease)' == ''">false</PublicRelease>
     <DefineConstants Condition="'$(PublicRelease)' == 'true'">$(DefineConstants);PUBLIC_RELEASE</DefineConstants>
+    <!-- The "no updater" edition: -p:NoUpdater=true, or NO_UPDATER=1 tools/public-build.sh. TABTAK never looks for a
+         newer version and can't install one. -->
+    <DefineConstants Condition="'$(NoUpdater)' == 'true'">$(DefineConstants);NO_UPDATER</DefineConstants>
   </PropertyGroup>
+  <ItemGroup Condition="'$(NoUpdater)' == 'true'">
+    <Compile Remove="UpdateCheck.cs;UpdateCheckUi.cs;UpdateFetch.cs;Updater.cs;UpdateSign.cs" />
+  </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Resources/tabtak.ico" LogicalName="ArmaTakMap.tabtak.ico" />
     <EmbeddedResource Include="Resources/symbols.bin" LogicalName="ArmaTakMap.symbols.bin" />
     <EmbeddedResource Include="Resources/geoid.bin" LogicalName="ArmaTakMap.geoid.bin" />
     <EmbeddedResource Include="Resources/world.bin" LogicalName="ArmaTakMap.world.bin" />
     <!-- The user manual, opened from Settings (v0.9.46). It is inside the EXE so that every updater brings it. -->
-    <EmbeddedResource Include="../docs/TABTAK-User-Manual.pdf" LogicalName="ArmaTakMap.manual.pdf" />
+    <EmbeddedResource Condition="'$(NoUpdater)' != 'true'" Include="../docs/TABTAK-User-Manual.pdf" LogicalName="ArmaTakMap.manual.pdf" />
+    <!-- The same without the parts about the updater: tools/guide/manual-no-updater.py. -->
+    <EmbeddedResource Condition="'$(NoUpdater)' == 'true'" Include="../docs/TABTAK-User-Manual-no-updater.pdf" LogicalName="ArmaTakMap.manual.pdf" />
     <!-- Arma map marker icons (ArmaTAK Markers iconset, CC0), made by ArmaTAK tools/markers/emit.py (v0.9.12). -->
     <EmbeddedResource Include="Resources/armaicons.bin" LogicalName="ArmaTakMap.armaicons.bin" />
     <!-- v0.9.22: NOAA World Magnetic Model coefficients 1985-2025, the same files DCS World uses (Data\MagVar\COF). -->
