@@ -111,7 +111,7 @@ namespace ArmaTakMap
         public bool PluginDevMode = false;
         /// <summary>v0.9.28: program that runs .py plugins; empty = the Python launcher (py -3) on Windows, python3 elsewhere.</summary>
         public string PluginPython = "";
-        /// <summary>The last shape drawn with the Shapes tool: circle, rectangle, ellipse, polyline or free.</summary>
+        /// <summary>The last shape drawn with the Shapes tool: circle, rectangle, ellipse, polyline, free or sbf.</summary>
         public string Shape = "circle";
         /// <summary>Chat panel: on since v0.7 (ArmaTAK's player chat relay; no cTab needed).</summary>
         public bool Chat = true;
@@ -465,7 +465,7 @@ namespace ArmaTakMap
                     "PluginDevMode=" + (PluginDevMode ? "true" : "false"),
                     "# Program that runs .py plugins; empty = py -3 on Windows",
                     "PluginPython=" + PluginPython,
-                    "# The last shape drawn with the Shapes tool: circle, rectangle, ellipse, polyline or free",
+                    "# The last shape drawn with the Shapes tool: circle, rectangle, ellipse, polyline, free or sbf (support by fire)",
                     "Shape=" + Shape,
                     "# Tools on the top bar, left to right: basemap, contacts, chat, marker, shapes, rangebearing, import, labels, trails, elevation, fit, network, settings, tablet, clear, pan",
                     "Toolbar=" + Toolbar,

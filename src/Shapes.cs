@@ -14,10 +14,14 @@ namespace ArmaTakMap
     /// </summary>
     public class ShapeTool
     {
-        public static readonly string[] Kinds = { "circle", "rectangle", "ellipse", "polyline", "free" };
+        public static readonly string[] Kinds = { "circle", "rectangle", "ellipse", "polyline", "free", SupportByFire };
+
+        /// <summary>The 2525C support by fire task: a friendly, present G*GPOAS drawn from four control points,
+        /// the two ends of the firing position and then the tips of the two arrows.</summary>
+        public const string SupportByFire = "sbf", SupportByFireSidc = "GFGPOAS--------";
         public static readonly Dictionary<string, string> Names = new Dictionary<string, string>
         {
-            ["circle"] = "Circle", ["rectangle"] = "Rectangle", ["ellipse"] = "Ellipse", ["polyline"] = "Polyline", ["free"] = "Free draw",
+            ["circle"] = "Circle", ["rectangle"] = "Rectangle", ["ellipse"] = "Ellipse", ["polyline"] = "Polyline", ["free"] = "Free draw", [SupportByFire] = "Support by fire",
         };
 
         /// <summary>v0.9.46, the Measure tool's kinds: TAK's pinned range and bearing line (u-rb-a), range rings
@@ -54,6 +58,11 @@ namespace ArmaTakMap
                     case "circle": return n == 0 ? "Circle: tap the centre." : "Circle: tap the edge.";
                     case "rectangle": return n == 0 ? "Rectangle: tap one corner." : "Rectangle: tap the opposite corner.";
                     case "ellipse": return n == 0 ? "Ellipse: tap the centre." : n == 1 ? "Ellipse: tap the end of the long axis." : "Ellipse: tap to set the width.";
+                    case SupportByFire:
+                        return n == 0 ? "Support by fire: tap one end of the firing position." :
+                            n == 1 ? "Support by fire: tap the other end of the firing position." :
+                            n == 2 ? "Support by fire: tap where the arrow from the first end points." :
+                            "Support by fire: tap where the arrow from the second end points.";
                     case "polyline":
                         return n == 0 ? "Polyline: tap the first point." :
                             n == 1 ? "Polyline: tap the next point." :
@@ -83,6 +92,11 @@ namespace ArmaTakMap
                 case "ellipse":
                     Pts.Add(p);
                     if (Pts.Count == 3) Finish(); else Changed?.Invoke();
+                    break;
+                case SupportByFire:
+                    if (Pts.Count == 1 && Metres(Pts[0], p) < 0.5) return;   // a double tap on the first end
+                    Pts.Add(p);
+                    if (Pts.Count == 4) Finish(); else Changed?.Invoke();
                     break;
                 case "polyline":
                     if (Pts.Count >= 3 && nearFirst) { Pts.Add(Pts[0]); Finish(); return; }
@@ -128,7 +142,7 @@ namespace ArmaTakMap
         public CotEvent Build(GeoPoint? cursor)
         {
             var pts = new List<GeoPoint>(Pts);
-            int need = Kind == "ellipse" ? 3 : Kind == "polyline" || Kind == "free" ? int.MaxValue : 2;
+            int need = Kind == SupportByFire ? 4 : Kind == "ellipse" ? 3 : Kind == "polyline" || Kind == "free" ? int.MaxValue : 2;
             if (cursor.HasValue && pts.Count > 0 && pts.Count < need && !(Kind == "free" && !Following)) pts.Add(cursor.Value);
             if (pts.Count < 2) return null;
             var now = DateTime.UtcNow;
@@ -173,6 +187,15 @@ namespace ArmaTakMap
                     double minor = pts.Count > 2 ? Math.Abs(CrossTrack(c, angle, pts[2])) : major / 2;
                     ev.Type = "u-d-c-e"; ev.Lat = c.Lat; ev.Lon = c.Lon;
                     ev.HasEllipse = true; ev.EllipseMajor = major; ev.EllipseMinor = Math.Max(1, minor); ev.EllipseAngle = angle;
+                    break;
+                }
+                case SupportByFire:
+                {
+                    // Arrows that cross were tapped the other way round: each tip goes with its own end.
+                    if (pts.Count == 4 && Cross(pts[0], pts[2], pts[1], pts[3])) (pts[2], pts[3]) = (pts[3], pts[2]);
+                    ev.Type = "u-d-f"; ev.Sidc = SupportByFireSidc; ev.FillArgb = 0;
+                    ev.Points.AddRange(pts);
+                    ev.Lat = (pts[0].Lat + pts[1].Lat) / 2; ev.Lon = (pts[0].Lon + pts[1].Lon) / 2;
                     break;
                 }
                 case "rectangle":
@@ -235,11 +258,23 @@ namespace ArmaTakMap
             return e * Math.Cos(a) - n * Math.Sin(a);
         }
 
+        /// <summary>Do the lines a-b and c-d cross?</summary>
+        static bool Cross(GeoPoint a, GeoPoint b, GeoPoint c, GeoPoint d)
+        {
+            double Side(GeoPoint from, GeoPoint to, GeoPoint p)
+            {
+                Local(from, to, out double e1, out double n1); Local(from, p, out double e2, out double n2);
+                return e1 * n2 - n1 * e2;
+            }
+            return Side(a, b, c) * Side(a, b, d) < 0 && Side(c, d, a) * Side(c, d, b) < 0;
+        }
+
         /// <summary>Moves the whole shape so its anchor point is at lat, lon.</summary>
         public static void MoveTo(CotEvent ev, double lat, double lon)
         {
             double dLat = lat - ev.Lat, dLon = lon - ev.Lon;
             for (int i = 0; i < ev.Points.Count; i++) ev.Points[i] = new GeoPoint(ev.Points[i].Lat + dLat, ev.Points[i].Lon + dLon);
+            if (ev.MilsymPoint.HasValue) ev.MilsymPoint = new GeoPoint(ev.MilsymPoint.Value.Lat + dLat, ev.MilsymPoint.Value.Lon + dLon);
             ev.Lat = lat; ev.Lon = lon;
         }
     }
