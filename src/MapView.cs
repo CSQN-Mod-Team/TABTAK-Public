@@ -168,6 +168,8 @@ namespace ArmaTakMap
         public Func<double, double, List<(string Label, Action Run)>> MapContextItems;
         /// <summary>v0.9.28: plugins' map layers, drawn over drawings and under contacts.</summary>
         public Action<Graphics, Viewport, float> PluginOverlay;
+        /// <summary>The signal between the MPU-5s on the player's mesh, drawn as lines (Radios > WaveRelay). Null for none.</summary>
+        public List<WaveRelayLink> SignalLinks;
         /// <summary>v0.9.28: a tap on a plugin's map item (true when one took it).</summary>
         public Func<Point, Viewport, float, bool> PluginTap;
         List<(string Label, Action Run)> _ctxItems;
@@ -887,6 +889,7 @@ namespace ArmaTakMap
             foreach (var t in tracks.Where(t => t.Event.IsDrawing && Drawable(t.Event))) DrawShape(g, t.Event);
             foreach (var t in tracks.Where(t => t.Event.Outline != null && !t.Event.IsDrawing && Drawable(t.Event))) DrawOutline(g, t.Event);
             if (PluginOverlay != null) { var st = g.Save(); PluginOverlay(g, View, _dpi); g.Restore(st); }
+            DrawSignalLinks(g);
             if (Drawing != null) DrawDraft(g);
             if (ShowTrails)
                 foreach (var t in tracks.Where(t => t.Trail.Count > 1 && t.Event.Type.StartsWith("a-", StringComparison.Ordinal)))
@@ -1417,6 +1420,32 @@ namespace ArmaTakMap
                 using (var pen = new Pen(Color.Yellow, S(2)))
                     g.DrawEllipse(pen, p.X - s * 1.8f, p.Y - s * 1.8f, s * 3.6f, s * 3.6f);
             if (ShowLabels && !e.HideLabel) DrawLabel(g, e.DisplayName, p.X + (e.Type.StartsWith("a-", StringComparison.Ordinal) ? S(22) : s * 1.6f), p.Y - S(7), alpha, e.Type.StartsWith("a-", StringComparison.Ordinal) ? 1 : 2);
+        }
+
+        /// <summary>A line for each radio link, with its signal in dB: green, or orange near the end of its range.</summary>
+        void DrawSignalLinks(Graphics g)
+        {
+            var links = SignalLinks;
+            if (links == null) return;
+            foreach (var l in links)
+            {
+                if ((l.A.Lat == 0 && l.A.Lon == 0) || (l.B.Lat == 0 && l.B.Lon == 0)) continue;
+                var a = View.ToScreen(l.A.Lat, l.A.Lon);
+                var b = View.ToScreen(l.B.Lat, l.B.Lon);
+                var color = l.Weak ? Color.Orange : Color.FromArgb(80, 220, 120);
+                using (var halo = new Pen(Color.FromArgb(150, 0, 0, 0), S(3.8f)))
+                using (var pen = new Pen(color, S(2f)))
+                using (var dot = new SolidBrush(color))
+                {
+                    g.DrawLine(halo, a, b);
+                    g.DrawLine(pen, a, b);
+                    // A dot at each end: a relay has no symbol of its own on the map.
+                    foreach (var p in new[] { a, b }) g.FillEllipse(dot, p.X - S(3), p.Y - S(3), S(6), S(6));
+                }
+                var mid = new PointF((a.X + b.X) / 2, (a.Y + b.Y) / 2);
+                if (Math.Abs(a.X - b.X) + Math.Abs(a.Y - b.Y) > S(50) && ClientRectangle.Contains(Point.Round(mid)))
+                    DrawLabel(g, l.Db + " dB", mid.X + S(4), mid.Y - S(7), 255);
+            }
         }
 
         /// <summary>

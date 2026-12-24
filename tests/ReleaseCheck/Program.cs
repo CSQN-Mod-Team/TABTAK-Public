@@ -838,19 +838,19 @@ static partial class Program
     // ---------- Radios > WaveRelay (v0.9.9) ----------
 
     static string WrState(bool radio = true, string mode = "armatak", string bank = "32.0", string tx = "3,5,0,0", int active = 5, int slot = -1,
-                          bool gw = false, string banks = "32.0|33.5", string mons = "<mon tg=\"1\" ear=\"L\" vol=\"1\" /><mon tg=\"2\" ear=\"BOTH\" vol=\"0.75\" /><mon tg=\"5\" ear=\"R\" vol=\"0.5\" />", string error = "")
+                          bool gw = false, string banks = "32.0|33.5", string mons = "<mon tg=\"1\" ear=\"L\" vol=\"1\" /><mon tg=\"2\" ear=\"BOTH\" vol=\"0.75\" /><mon tg=\"5\" ear=\"R\" vol=\"0.5\" />", string error = "", string names = "")
     {
         var now = DateTime.UtcNow;
         return $"<?xml version=\"1.0\" encoding=\"UTF-8\" ?><event type=\"y-a-r-w\" version=\"2.0\" how=\"h-e\" uid=\"T-SELF.wr\" time=\"{T(now)}\" start=\"{T(now)}\" stale=\"{T(now.AddSeconds(15))}\"><point ce=\"9999999\" le=\"9999999\" hae=\"0\" lat=\"0\" lon=\"0\" /><detail>" +
-               $"<__tabtak_wr mode=\"{mode}\" build=\"2026.11.11-pickup-v6 (ArmaTAK)\" radio=\"{(radio ? 1 : 0)}\" id=\"ACRE_MPU5_ID_1\" bank=\"{bank}\" active=\"{active}\" slot=\"{slot}\" tx=\"{tx}\" gw=\"{(gw ? 1 : 0)}\" txing=\"{(slot > 0 ? 1 : 0)}\" nodes=\"3\" banks=\"{banks}\" ack=\"\" error=\"{error}\">{mons}</__tabtak_wr></detail></event>";
+               $"<__tabtak_wr mode=\"{mode}\" build=\"2026.11.11-pickup-v6 (ArmaTAK)\" radio=\"{(radio ? 1 : 0)}\" id=\"ACRE_MPU5_ID_1\" bank=\"{bank}\" active=\"{active}\" slot=\"{slot}\" tx=\"{tx}\" gw=\"{(gw ? 1 : 0)}\" txing=\"{(slot > 0 ? 1 : 0)}\" nodes=\"3\" banks=\"{banks}\" names=\"{names}\" ack=\"\" error=\"{error}\">{mons}</__tabtak_wr></detail></event>";
     }
 
-    static string WrMesh(double lat, double lon)
+    static string WrMesh(double lat, double lon, string links = "")
     {
         var now = DateTime.UtcNow;
         string N(string id, string name, string kind, double dLat, double dLon, int hops, int q, double mbps, string status, bool gw = false) =>
             $"<node id=\"{id}\" name=\"{name}\" kind=\"{kind}\" lat=\"{(lat + dLat).ToString("0.000000", System.Globalization.CultureInfo.InvariantCulture)}\" lon=\"{(lon + dLon).ToString("0.000000", System.Globalization.CultureInfo.InvariantCulture)}\" hops=\"{hops}\" q=\"{q}\" mbps=\"{mbps.ToString(System.Globalization.CultureInfo.InvariantCulture)}\" gw=\"{(gw ? 1 : 0)}\" status=\"{status}\" tg=\"5\" dist=\"0\" />";
-        return $"<?xml version=\"1.0\" encoding=\"UTF-8\" ?><event type=\"y-a-r-m\" version=\"2.0\" how=\"h-e\" uid=\"T-SELF.wr.mesh\" time=\"{T(now)}\" start=\"{T(now)}\" stale=\"{T(now.AddSeconds(20))}\"><point ce=\"9999999\" le=\"9999999\" hae=\"0\" lat=\"0\" lon=\"0\" /><detail><__tabtak_wr_mesh>" +
+        return $"<?xml version=\"1.0\" encoding=\"UTF-8\" ?><event type=\"y-a-r-m\" version=\"2.0\" how=\"h-e\" uid=\"T-SELF.wr.mesh\" time=\"{T(now)}\" start=\"{T(now)}\" stale=\"{T(now.AddSeconds(20))}\"><point ce=\"9999999\" le=\"9999999\" hae=\"0\" lat=\"0\" lon=\"0\" /><detail><__tabtak_wr_mesh links=\"{links}\">" +
                N("MPU5-Self-0001", "You", "player", 0, 0, 0, 100, 100, "ONLINE") +
                N("MPU5-Smith-1234", "1-1 Lead", "player", 0.01, 0.01, 1, 88, 100, "ONLINE", true) +
                N("GSA-2:41", "ACRE Ground Spike", "gsa", 0.02, -0.01, 1, 80, 100, "ONLINE") +
@@ -982,16 +982,37 @@ static partial class Program
         Check("waverelay", "SRS-A3: VOL + raises it from 50 % to 60 %", () => Attr(c, "__tabtak_radio_cmd", "cmd") == "wrVolume" && Attr(c, "__tabtak_radio_cmd", "value") == "5:0.6");
         c = LastRadioCmd(() => Tap(WrKey(2, "TX2 OFF").Rect));
         Check("waverelay", "SRS-A3: TX2 OFF switches the key off", () => Attr(c, "__tabtak_radio_cmd", "cmd") == "wrSetTx" && Attr(c, "__tabtak_radio_cmd", "value") == "2:0");
+        Send(TeamPort, WrState(mode: "srs-a3", bank: "2210", tx: "1,5,0,0", active: 1, banks: "2210", mons: srsMons, names: "Command||Medevac||JTAC"));
+        Check("waverelay", "SRS-A3: the server's names for the talkgroups show on the display, the talk keys and the grid",
+            () => WaitFor(() => { Repaint(); var d = Map.Side.Items.OfType<KduDisplayItem>().FirstOrDefault(); return d != null && d.Lines.Length == 4 && d.Lines[1] == "TX1 TG1 Command" && d.Lines[2] == "TX2 TG5 JTAC"; })
+                  && KduKey(0, "TX2").Sub == "TG5 JTAC" && KduKey(1, "TG3").Sub == "Medevac" && KduKey(1, "TG5").Sub == "TX2 B 50%" && KduKey(1, "TG2").Sub.Trim() == "");
         Map.Side.Scroll = 0; Repaint(); Shot("waverelay-srs-a3");
         Tap(PanelButton("Mesh").Rect); Pump(300);
         Send(TeamPort, WrMesh(mLat, mLon));
-        Check("waverelay", "SRS-A3: the mesh has no throughput column",
-            () => WaitFor(() => { Repaint(); var tb = Map.Side.Items.OfType<TableItem>().FirstOrDefault(); return tb != null && tb.Columns.Length == 3 && tb.Rows.Count == 5 && tb.Rows.All(r => r.Cells.Length == 3); }));
+        Check("waverelay", "SRS-A3: the mesh has no throughput column, and with no signal figures it says why",
+            () => WaitFor(() => { Repaint(); var tb = Map.Side.Items.OfType<TableItem>().FirstOrDefault(); return tb != null && tb.Columns[1] == "SNR" && !tb.Columns.Contains("Mbps") && tb.Rows.Count == 5 && tb.Rows.All(r => r.Cells.Length == 4 && r.Cells[1] == "–")
+                                          && Map.Side.Items.OfType<TextItem>().Any(x => x.Text.StartsWith("No signal figures")); }));
+        // The last three links are broken or name nodes that aren't there.
+        const string wrLinks = "0,1,21;0,2,14;1,3,6;0,0,9;0,9,9;x,1,9";
+        Send(TeamPort, WrMesh(mLat, mLon, wrLinks));
+        Check("waverelay", "SRS-A3: the mesh shows the signal in dB of the radios heard directly",
+            () => WaitFor(() => { Repaint(); var tb = Map.Side.Items.OfType<TableItem>().FirstOrDefault(); return tb != null && tb.Rows.Select(r => r.Cells[1]).SequenceEqual(new[] { "–", "21 dB", "14 dB", "–", "–" }); })
+                  && Store.WaveRelay.Links.Count == 3);
+        Check("waverelay", "SRS-A3: no signal lines on the map until they are switched on", () => Map.SignalLinks == null);
+        Tap(PanelButton("Signal lines on the map: off").Rect); Pump(400);
+        Map.FollowSelf = false; Map.View.Zoom = 12; Map.CenterOn(mLat + 0.025, mLon - 0.05); Repaint();
+        Check("waverelay", "SRS-A3: the switch draws a line for each link", () => PanelButton("Signal lines on the map: on") != null && Map.SignalLinks != null && Map.SignalLinks.Count == 3 && Map.SignalLinks.Count(l => l.Weak) == 1);
+        Map.Side.Scroll = 0; Repaint();
         Shot("waverelay-srs-a3-mesh");
         Tap(PanelButton("< WaveRelay").Rect); Pump(300);
 
         Tap(PanelButton("< Radios").Rect); Pump(300);
         Check("waverelay", "back to Radios", () => Page == "radios");
+        lock (Sent) Sent.Clear();
+        SetField(Form, "_wrMeshAsked", DateTime.UtcNow.AddSeconds(-11)); Pump(600);
+        Check("waverelay", "SRS-A3: the signal lines stay and keep asking ArmaTAK with the page closed", () => Map.SignalLinks != null && Attr(LastSent("y-a-r-c"), "__tabtak_radio_cmd", "cmd") == "wrMesh");
+        Send(TeamPort, WrState()); Pump(600);
+        Check("waverelay", "the signal lines go when the radio is ACRE's", () => Map.SignalLinks == null);
     }
 
     static void RadioChecks()
@@ -3186,6 +3207,7 @@ static partial class Program
         // TABTAK_GATE_ONLY=plugins runs just the plugin checks.
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "plugins") { TakeEnv("TABTAK_GATE_ONLY"); Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); PluginChecks(); return; }
         // TABTAK_GATE_ONLY=install runs just the checks of plugins dropped onto the window (TABTAK_GATE_PLUGIN_ZIP names a real one).
+        if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "radios") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); RadioChecks(); return; }
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "install") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); InstallChecks(); return; }
         // TABTAK_GATE_ONLY=packs runs just the checks of a plugin that provides things (TABTAK_GATE_PLUGIN names its folder).
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "packs") { PackChecks(); SdkExampleChecks(); return; }

@@ -532,6 +532,15 @@ namespace ArmaTakMap
         public bool Reachable => Hops >= 0;
     }
 
+    /// <summary>The signal between two mesh nodes, signal to noise in dB (SRS-A3's MPU-5).</summary>
+    public class WaveRelayLink
+    {
+        public WaveRelayNode A, B;
+        public int Db;
+        /// <summary>Near the end of its range, where SRS-A3's radio starts to fade.</summary>
+        public bool Weak => Db < 7;
+    }
+
     /// <summary>
     /// The player's MPU-5 / Wave Relay (Radios > WaveRelay), from ArmaTAK: y-a-r-w carries the state (bank, TX1-TX4
     /// talkgroups, monitored talkgroups with ear and volume, gateway), y-a-r-m the simulated mesh. Commands go back
@@ -563,6 +572,10 @@ namespace ArmaTakMap
         public string Error { get; private set; } = "";
         public List<WaveRelayNode> Mesh { get; private set; } = new List<WaveRelayNode>();
         public DateTime MeshUtc { get; private set; }
+        /// <summary>The signal between the nodes in Mesh. Empty when ArmaTAK sends none (ACRE's MPU-5, or an SRS-A3 server with range off).</summary>
+        public List<WaveRelayLink> Links { get; private set; } = new List<WaveRelayLink>();
+        /// <summary>The server's names for the talkgroups (SRS-A3), TG1 first.</summary>
+        string[] _names = new string[0];
         public int Version { get; private set; }
         public event Action Changed;
 
@@ -592,6 +605,7 @@ namespace ArmaTakMap
                     Transmitting = (string)st.Attribute("txing") == "1";
                     Nodes = I(st, "nodes", 0);
                     Banks = ((string)st.Attribute("banks") ?? "").Split(new[] { '|' }, StringSplitOptions.RemoveEmptyEntries);
+                    _names = ((string)st.Attribute("names") ?? "").Split('|');
                     Ack = (string)st.Attribute("ack") ?? "";
                     Error = (string)st.Attribute("error") ?? "";
                     Monitors = st.Elements("mon").Select(m => new WaveRelayMonitor
@@ -609,6 +623,14 @@ namespace ArmaTakMap
                         Status = (string)n.Attribute("status") ?? "", Lat = D(n, "lat", 0), Lon = D(n, "lon", 0), Mbps = D(n, "mbps", 0),
                         DistanceM = D(n, "dist", 0), Hops = I(n, "hops", -1), Quality = I(n, "q", 0), Tg = I(n, "tg", 0), Gateway = (string)n.Attribute("gw") == "1",
                     }).ToList();
+                    var links = new List<WaveRelayLink>();
+                    foreach (var part in ((string)mesh.Attribute("links") ?? "").Split(';').Take(512))
+                    {
+                        var f = part.Split(',');
+                        if (f.Length == 3 && N(f[0], out int a) && N(f[1], out int b) && N(f[2], out int db)
+                            && a >= 0 && b >= 0 && a != b && a < Mesh.Count && b < Mesh.Count) links.Add(new WaveRelayLink { A = Mesh[a], B = Mesh[b], Db = db });
+                    }
+                    Links = links;
                     MeshUtc = DateTime.UtcNow;
                     Version++;
                 }
@@ -619,6 +641,12 @@ namespace ArmaTakMap
         static int I(System.Xml.Linq.XElement e, string a, int def) => int.TryParse((string)e.Attribute(a), NumberStyles.Integer, CultureInfo.InvariantCulture, out int v) ? v : def;
         static double D(System.Xml.Linq.XElement e, string a, double def) => double.TryParse((string)e.Attribute(a), NumberStyles.Float, CultureInfo.InvariantCulture, out double v) && !double.IsNaN(v) && !double.IsInfinity(v) ? v : def;
 
+        static bool N(string s, out int v) => int.TryParse(s, NumberStyles.Integer, CultureInfo.InvariantCulture, out v);
+
+        /// <summary>The server's name for a talkgroup, or "".</summary>
+        public string Name(int tg) { lock (_lock) return tg >= 1 && tg <= _names.Length ? _names[tg - 1].Trim() : ""; }
+        /// <summary>The signal between this player's radio and a node, or null when they are not in direct reach.</summary>
+        public int? OwnDb(WaveRelayNode n) { lock (_lock) return Links.FirstOrDefault(l => (l.A == n && l.B.Hops == 0) || (l.B == n && l.A.Hops == 0))?.Db; }
         public WaveRelayMonitor Monitor(int tg) { lock (_lock) return Monitors.FirstOrDefault(m => m.Tg == tg); }
         /// <summary>The TX slot (1-4) a talkgroup is on, or 0.</summary>
         public int SlotOf(int tg) { int i = Array.IndexOf(Tx, tg); return tg > 0 && i >= 0 ? i + 1 : 0; }

@@ -2140,6 +2140,7 @@ namespace ArmaTakMap
             ManualPositionTick();
             MedevacTick();
             PluginTick();
+            WaveRelayTick();
             UpdateTick();
             MapSyncTick();
             // Joining or leaving an Arma mission switches between ArmaTAK's account and the built-in one.
