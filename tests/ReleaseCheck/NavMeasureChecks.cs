@@ -185,7 +185,7 @@ static partial class Program
         shot = Capture("marker-outline");
         Check("line weight", "a marker sent with an outline (<shape><polyline>) is still a marker, with the outline drawn around it",
             () => Get("OUTLINE-1").Event.Outline?.Count == 4 && Get("OUTLINE-1").Event.OutlineClosed && !Get("OUTLINE-1").Event.IsDrawing
-                  && Painted(shot, Map.View.ToScreen(ola + 80 * mLat, olo), cyan) && Painted(shot, Map.View.ToScreen(ola, olo + 80 * mLon), cyan));
+                  && Painted(shot, Map.View.ToScreen(ola + 80 * mLat, olo), cyan) && Painted(shot, Map.View.ToScreen(ola, olo - 80 * mLon), cyan));
         shot.Dispose();
         Capture("measure-received");
 
