@@ -185,7 +185,7 @@ static partial class Program
         shot = Capture("marker-outline");
         Check("line weight", "a marker sent with an outline (<shape><polyline>) is still a marker, with the outline drawn around it",
             () => Get("OUTLINE-1").Event.Outline?.Count == 4 && Get("OUTLINE-1").Event.OutlineClosed && !Get("OUTLINE-1").Event.IsDrawing
-                  && Painted(shot, Map.View.ToScreen(ola + 80 * mLat, olo), cyan) && Painted(shot, Map.View.ToScreen(ola, olo + 80 * mLon), cyan));
+                  && Painted(shot, Map.View.ToScreen(ola + 80 * mLat, olo), cyan) && Painted(shot, Map.View.ToScreen(ola, olo - 80 * mLon), cyan));
         shot.Dispose();
         Capture("measure-received");
 
@@ -251,6 +251,15 @@ static partial class Program
             () => be != null && Math.Abs(Dv(Attr(be, "bullseye", "distance")) - 250) < 6 && Attr(be, "bullseye", "bearingRef") == (Bearings.UseMagnetic ? "M" : "T")
                   && Attr(be, "bullseye", "title") == "Bullseye 1" && Attr(be, "contact", "callsign") == "Bullseye 1" && CotParser.Parse(be).FirstOrDefault()?.Bullseye != null);
         string beUid = Attr(be, "event", "uid");
+
+        // The centre of big or old rings is often off the screen, or under your own symbol: the circles themselves take a tap.
+        Call(Form, "ClosePanel"); Pump(100); Map.Select(null); Pump(100);
+        TapAt(rla + 450 * mLat, lon0 + 600 * mLon);
+        Check("measure", "a tap on a ring itself, well away from the centre dot, opens the rings' page with Delete",
+            () => ringsBack != null && Map.SelectedUid == ringsBack.Uid && Page == "details" && PanelButton("Delete from all maps") != null);
+        Call(Form, "ClosePanel"); Pump(100); Map.Select(null); Pump(100);
+        TapAt(rla + 375 * mLat, lon0 + 600 * mLon);
+        Check("measure", "a tap between two rings selects nothing", () => Map.SelectedUid == null);
 
         Call(Form, "ToggleMeasure"); Pump(300);
         Tap(PanelButton("☐ Start at my position").Rect); Pump(200);
@@ -464,6 +473,27 @@ static partial class Program
             MouseEv("OnMouseDown", MouseButtons.Left, onItem); Pump(400); Map.HoldCheck(); bool heldOnItem = Map.HoldPointing; MouseEv("OnMouseUp", MouseButtons.Left, onItem); Pump(100);
             Check("hold point", "holding on a contact still opens its long-press menu", () => !heldOnItem && Map.ContextMenu != null && Map.ContextMenu.Any(m => m.Label == "Navigate to") && !(bool)Field(Form, "_dpOn"));
             Map.CloseContextMenu();
+            // With the menu open, holding on the part of the map beside it still points there.
+            TapButton("menu"); Pump(300); Repaint();
+            var beside = Scr(lat0 + 350 * mLat, lon0 - 700 * mLon);
+            MouseEv("OnMouseDown", MouseButtons.Left, beside); Pump(400); Map.HoldCheck();
+            Check("hold point", "holding on the map beside the open menu puts the digital pointer up", () => Map.Side.Open && Map.HoldPointing && (bool)Field(Form, "_dpOn"));
+            MouseEv("OnMouseUp", MouseButtons.Left, beside); Pump(200);
+            Check("hold point", "letting go takes it down, and the menu stays open", () => !(bool)Field(Form, "_dpOn") && Get(ptrUid) == null && Page == "menu");
+            // The same with the real timer: nothing here calls HoldCheck.
+            MouseEv("OnMouseDown", MouseButtons.Left, beside);
+            Check("hold point", "the hold starts by itself beside the open menu", () => WaitFor(() => Map.HoldPointing));
+            MouseEv("OnMouseUp", MouseButtons.Left, beside); Pump(200);
+            // v0.9.53: the Digital pointer tile arms the tool and leaves the menu open. Holding then points at once.
+            OpenTile("Digital pointer"); Pump(300); Repaint();
+            MouseEv("OnMouseDown", MouseButtons.Left, beside); Pump(400); Map.HoldCheck();
+            Check("hold point", "with the pointer tool armed from the menu, holding puts the pointer up before letting go", () => Map.HoldPointing && (bool)Field(Form, "_dpOn") && Map.PlaceAt == null);
+            var moved = Scr(lat0 + 250 * mLat, lon0 - 500 * mLon);
+            MouseEv("OnMouseMove", MouseButtons.Left, moved); Pump(100);
+            Check("hold point", "and it follows the pointer", () => Get(ptrUid) != null && Math.Abs(Get(ptrUid).Event.Lat - (lat0 + 250 * mLat)) < 3 * mLat);
+            MouseEv("OnMouseUp", MouseButtons.Left, moved); Pump(200);
+            Check("hold point", "letting go takes it down and the tool is no longer armed", () => !(bool)Field(Form, "_dpOn") && Get(ptrUid) == null && Map.PlaceAt == null);
+            Call(Form, "ClosePanel"); Pump(300); Repaint();
             MapView.LongPressSeconds = lp;
         }
         Cfg.HoldToPoint = false; Cfg.Save(); Map.HoldToPoint = false;

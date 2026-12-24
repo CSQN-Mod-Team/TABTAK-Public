@@ -8,6 +8,31 @@ What changed in each TABTAK version, newest first. Downloads are on the
 - **Screens inside Arma.** Turn it on under Settings to see your map on tablet screens in the game, laid out to be read
   small. It needs an ArmaTAK version that shows them.
 
+## 0.9.53 (2026-12-25)
+
+- **Support by fire.** Shapes > **Support by fire** draws the MIL-STD-2525C task with four taps: both ends of the firing
+  position, then where each arrow points. It is shared like any other shape, and TABTAK draws one from somebody else
+  as the symbol rather than as a filled area.
+- **On a TAK Server, direct chat to TABTAK users arrives, and markers reach the Data Sync mission.** The server never
+  learned which user a TABTAK connection was, so it threw both away. It learns it from your position: until TABTAK has
+  one, markers go out live but not into the mission. When your id changes, on joining or leaving an Arma mission,
+  TABTAK connects to the server again by itself.
+- **Publish works after moving a mark.** When a mark can't go into the mission, it is sent live and TABTAK says so.
+- A mark that was moved no longer jumps back to its old place when the mission is read again.
+- Other TAK users on the server now count TABTAK users as players, in Layer filter too, and their positions go stale
+  when they stop.
+- **Range rings, pinned lines and bullseyes open with a tap on any of their lines**, not only on the small dot at the
+  centre, which is easily off the screen or under your own symbol.
+- **A mark you delete stays deleted on the TAK Server.** If the server was out of reach, or the removal from the Data
+  Sync mission failed, TABTAK removes it at the next chance instead of showing it again.
+- **Hide the tools you don't use.** Edit top bar > **Hide tools**, then tap a tool: it leaves the Tools menu and the top
+  bar. Edit top bar still shows hidden tools, faded, so you can add them back.
+- **The Digital pointer points straight away.** Holding the map with the tool switched on no longer waits, also when it
+  was switched on from the menu.
+- **Combined elevation database.** TABTAK reads one DTED database from `combined/DTED` under the elevation folder, which
+  answers for any position. A terrain's own folder still wins while ArmaTAK names that terrain.
+- The SRS-A3 MPU-5 page no longer shows a network number, and calls talk group 16 OVERRIDE.
+
 ## 0.9.52 (2026-12-24)
 
 - **Anonymous usage data, only if you say yes.** The first start of this version asks once. With Yes, TABTAK sends one

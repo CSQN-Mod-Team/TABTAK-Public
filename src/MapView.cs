@@ -17,7 +17,7 @@ namespace ArmaTakMap
         public readonly Viewport View = new Viewport { CenterLat = 39.85, CenterLon = 25.2, Zoom = 10 };
         public readonly List<IMapLayer> Layers = new List<IMapLayer>();
         public TrackStore Store;
-        public ElevationGrid Elevation;
+        public IElevationSource Elevation;
         public bool ShowLabels = true, ShowTrails = true;
         /// <summary>For the picture in a bug report: nothing with a name in it is drawn.</summary>
         public bool NoNames;
@@ -187,6 +187,9 @@ namespace ArmaTakMap
         public bool HoldToPoint;
         public Action<double, double> HoldPoint;
         public Action HoldPointEnd;
+        /// <summary>The PlaceAt the Digital pointer tool sets (v0.9.53). While the tool is armed, a hold points at once
+        /// and follows, as it does without the tool, instead of only placing on release.</summary>
+        public Action<double, double> PointerTool;
         /// <summary>True while a hold is pointing.</summary>
         public bool HoldPointing { get; private set; }
         System.Windows.Forms.Timer _holdTimer;
@@ -204,7 +207,9 @@ namespace ArmaTakMap
             if (!_mouseDown || _dragging || HoldPointing || !HoldToPoint) { if (!_mouseDown) HoldWatch(false); return; }
             if ((DateTime.UtcNow - _downUtc).TotalSeconds < LongPressSeconds) return;
             HoldWatch(false);
-            if (_holdButton != MouseButtons.Left || _sideDrag || _videoDown || Drawing != null || PlaceAt != null || _ctxItems != null || !OverMap(_down) || NearestAt(_down) != null) return;
+            bool armed = PlaceAt != null && PlaceAt == PointerTool;
+            if (_holdButton != MouseButtons.Left || _sideDrag || _videoDown || Drawing != null || (PlaceAt != null && !armed) || _ctxItems != null || !OverMap(_down) || (!armed && NearestAt(_down) != null)) return;
+            if (armed) PlaceAt = null;
             HoldPointing = true;
             View.FromScreen(_last.X, _last.Y, out double lat, out double lon);
             HoldPoint?.Invoke(lat, lon);
@@ -718,7 +723,7 @@ namespace ArmaTakMap
             }
             var near = NearestAt(p);
             if (near == null && PluginTap != null && PluginTap(p, View, _dpi)) return;
-            Select(near?.Uid);
+            Select((near ?? MeasureAt(p))?.Uid);
         }
 
         /// <summary>The nearest contact or marker within reach of a screen point, or null.</summary>

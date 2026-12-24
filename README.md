@@ -1,4 +1,4 @@
-# TABTAK (v0.9.52)
+# TABTAK (v0.9.53)
 
 A small Windows Cursor-on-Target (CoT) map client for Arma 3. It listens for the CoT that the
 **ArmaTAK** mod sends and draws it on a map, and it runs as an app inside **Rabbit Field Tablet**.
@@ -16,7 +16,7 @@ A small Windows Cursor-on-Target (CoT) map client for Arma 3. It listens for the
 - Maps that follow the Arma terrain ArmaTAK reports (ATAK `customMapSource` XMLs, MBTiles, tile folders,
   GeoTIFF and world-file imagery), a built-in offline world map, DTED and GeoTIFF elevation, MGRS or GARS grid
   lines and **Go to**.
-- Drop markers and draw shapes (circle, rectangle, ellipse, polyline, free draw) that appear on the Arma map
+- Drop markers and draw shapes (circle, rectangle, ellipse, polyline, free draw, support by fire) that appear on the Arma map
   through ArmaTAK; range and bearing, true or magnetic.
 - Chat with other players through ArmaTAK's player chat relay (no cTab and nothing in Arma's chat): everyone, one player,
   or a group you make, shared with ATAK and WinTAK.
@@ -229,6 +229,9 @@ detected by its `tilemapresource.xml`; set `ImageryTms=true|false` in settings t
 or an ESRI ASCII grid (`.asc`). With no imagery it is drawn as tinted shaded relief; over imagery it
 adds hill shading. Elevation under the cursor shows in the status bar.
 
+**Combined database:** a DTED tree in `Elevation\combined\DTED\e036\n32.dt2` (plain or gzipped) covers any
+position. Cells are read as they are needed. A terrain's own folder in `Elevation` still wins while you are on it.
+
 Imagery and elevation must be in the same real-world coordinates ArmaTAK uses for the terrain
 (for Altis, ArmaTAK places the island at its calibrated location in the Aegean).
 
@@ -344,7 +347,7 @@ TABTAK installs what `latest.json` on `main` names, so the release and `latest.j
 
 The release check saves the guide's screenshots in `<out>/feature-check/guide/`:
 
-    node tools/guide/build.js out/feature-check/guide 0.9.52 TABTAK-0.9.52-Guide.pdf tools/guide/changes-0.9.52.html
+    node tools/guide/build.js out/feature-check/guide 0.9.53 TABTAK-0.9.53-Guide.pdf tools/guide/changes-0.9.53.html
 
 
 ## Licence and third-party code

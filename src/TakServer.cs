@@ -117,7 +117,19 @@ namespace ArmaTakMap
         public Func<string> ClientUid = () => "TABTAK-" + Environment.MachineName;
         X509Certificate2 _client, _ca;
         readonly AutoResetEvent _missionPoke = new AutoResetEvent(false);
-        readonly HashSet<string> _subscribed = new HashSet<string>();
+        /// <summary>The missions seen on this connection, each with the uid we are subscribed to it as (null: not yet).</summary>
+        readonly Dictionary<string, string> _subscribed = new Dictionary<string, string>();
+        volatile string _registeredUid;
+        /// <summary>Set while the link ends a connection itself, to register a new uid.</summary>
+        volatile bool _leaving;
+        DateTime _leftAt = DateTime.MinValue;
+
+        /// <summary>
+        /// The uid the server has for this connection, or null. It takes it from the first event whose contact has an
+        /// endpoint and a callsign (our position report) and keeps it until the connection ends. Direct chat, mission
+        /// markers and mission updates all go by it.
+        /// </summary>
+        public string RegisteredUid => _registeredUid;
 
         readonly TrackStore _store;
         readonly string _certDir;
@@ -132,6 +144,7 @@ namespace ArmaTakMap
         {
             _store = store;
             _certDir = certDir;
+            try { if (File.Exists(RemovedFile)) _removed.AddRange(File.ReadAllLines(RemovedFile).Where(l => l.Length > 0)); } catch { }
         }
 
         /// <summary>Uses this account: reconnects if it differs from the current one; an empty one disconnects.</summary>
@@ -152,16 +165,38 @@ namespace ArmaTakMap
         /// <summary>Queues CoT for the server. False if not connected (the caller sends it to ArmaTAK instead).</summary>
         public bool Send(string xml)
         {
-            if (!Connected || string.IsNullOrEmpty(xml)) return false;
+            if (!Connected || _leaving || string.IsNullOrEmpty(xml)) return false;
             // The server takes events one after another: drop the XML declaration.
             xml = XmlDeclRx.Replace(xml, "");
             return _outbox.TryAdd(xml);
+        }
+
+        /// <summary>
+        /// Queues our position report (<see cref="TakFraming.SelfReport"/>) with its uid. When the uid is no longer the
+        /// one the server has, the link connects again, at most every 30 s, and returns false: send it again.
+        /// </summary>
+        public bool SendSelf(string uid, string xml)
+        {
+            string known = _registeredUid;
+            if (Connected && !_leaving && known != null && known != uid && DateTime.UtcNow - _leftAt >= TimeSpan.FromSeconds(30))
+            {
+                _leftAt = DateTime.UtcNow;
+                _leaving = true;
+                AppLog.Info("TAK Server: connecting again, so the server learns our new id.");
+                // The writer closes the connection when it gets here, after what is already queued.
+                if (!_outbox.TryAdd(null)) try { _tcp?.Close(); } catch { }
+                return false;
+            }
+            if (!Send(xml)) return false;
+            if (_registeredUid == null) { _registeredUid = uid; _missionPoke.Set(); }
+            return true;
         }
 
         public void Stop()
         {
             _running = false;
             Connected = false;
+            _registeredUid = null; _leaving = false;
             try { _stream?.Dispose(); } catch { }
             try { _tcp?.Close(); } catch { }
             _thread?.Join(2000);
@@ -177,10 +212,12 @@ namespace ArmaTakMap
         void Run()
         {
             int backoff = 2;
+            bool again = false;   // connecting again to register a new uid: not counted, and at once
             while (_running)
             {
                 var p = Profile;
                 bool offered = false, made = false; _heard = false;
+                Thread writer = null;
                 try
                 {
                     var (client, ca) = LoadOrEnroll(p);
@@ -196,13 +233,16 @@ namespace ArmaTakMap
                     _stream = ssl;
                     DataSyncTimeouts = 0;
                     Interlocked.Exchange(ref _connectedAt, DateTime.UtcNow.Ticks);
+                    DropStale();
+                    lock (_subscribed) _subscribed.Clear();
+                    _leaving = false;   // asked for just as the last connection ended on its own
                     Connected = made = true;
-                    Happened?.Invoke("connects");
+                    if (!again) Happened?.Invoke("connects");
+                    again = false;
                     backoff = 2;
                     Status = $"Connected to {p.Host} as {p.Username} ({p.RoleLabel})";
-                    var writer = new Thread(() => WriteLoop(ssl)) { IsBackground = true, Name = "takserver-w" };
+                    writer = new Thread(() => WriteLoop(ssl)) { IsBackground = true, Name = "takserver-w" };
                     writer.Start();
-                    lock (_subscribed) _subscribed.Clear();
                     var missions = new Thread(() => MissionLoop(p, ssl)) { IsBackground = true, Name = "takserver-m" };
                     missions.Start();
                     ReadLoop(ssl);
@@ -210,20 +250,43 @@ namespace ArmaTakMap
                 catch (Exception ex)
                 {
                     if (!_running) break;
-                    // Turned away with this certificate: its temporary key may be gone (Windows can drop it), so the next try
-                    // opens the .p12 again.
-                    if (offered && !_heard && p.Reopen != null) try { p.Cert = p.Reopen(); } catch { }
-                    LastError = Explain(ex);
-                    Happened?.Invoke(made ? "drop." + Kind(ex, "closed") : "fail." + Kind(ex, offered ? "tls" : "other"));
-                    Status = $"TAK Server {p.Host}: {LastError} (retrying in {backoff} s)";
+                    if (!_leaving)
+                    {
+                        // Turned away with this certificate: its temporary key may be gone (Windows can drop it), so the next
+                        // try opens the .p12 again.
+                        if (offered && !_heard && p.Reopen != null) try { p.Cert = p.Reopen(); } catch { }
+                        LastError = Explain(ex);
+                        Happened?.Invoke(made ? "drop." + Kind(ex, "closed") : "fail." + Kind(ex, offered ? "tls" : "other"));
+                        Status = $"TAK Server {p.Host}: {LastError} (retrying in {backoff} s)";
+                        again = false;
+                    }
                 }
                 Connected = false;
+                _registeredUid = null;
                 _missionPoke.Set();
                 try { _stream?.Dispose(); } catch { }
                 try { _tcp?.Close(); } catch { }
+                if (_leaving)
+                {
+                    writer?.Join(2000);   // no wait follows, so see it gone before it can take what is meant for the next one
+                    _leaving = false; again = true; continue;
+                }
                 for (int i = 0; i < backoff * 10 && _running; i++) Thread.Sleep(100);
                 backoff = Math.Min(backoff * 2, 60);
             }
+        }
+
+        static readonly Regex MissionDestRx = new Regex(@"<dest mission=""[^""]*""\s*/>", RegexOptions.CultureInvariant);
+
+        /// <summary>
+        /// What the last connection left unsent, before the next one takes it: a position report would register a uid we
+        /// may no longer use, and the server drops a mission address until it has our uid, so that goes.
+        /// </summary>
+        void DropStale()
+        {
+            for (int n = _outbox.Count; n > 0 && _outbox.TryTake(out var left); n--)
+                if (left != null && !left.Contains(TakFraming.StreamingEndpoint))
+                    _outbox.TryAdd(MissionDestRx.Replace(left, "").Replace("<marti></marti>", ""));
         }
 
         /// <summary>The reason itself: .NET's TLS errors only say "see inner exception".</summary>
@@ -307,6 +370,7 @@ namespace ArmaTakMap
                     lastPing = DateTime.UtcNow;
                 }
                 else if (!_outbox.TryTake(out xml, 1000)) continue;
+                if (xml == null) { try { _tcp?.Close(); } catch { } return; }   // SendSelf: connect again
                 try
                 {
                     var b = Encoding.UTF8.GetBytes(xml);
@@ -351,21 +415,39 @@ namespace ArmaTakMap
                     Missions = names.ToArray();
                     PublishMission = TakFraming.PickMission(names, p.Role, p.RoleLabel);
                     int items = 0;
+                    string refused = null;
                     foreach (var name in names)
                     {
                         string esc = Uri.EscapeDataString(name);
-                        bool isNew;
-                        lock (_subscribed) isNew = _subscribed.Add(name);
-                        if (isNew) Marti("PUT", baseUrl + "/missions/" + esc + "/subscription?uid=" + Uri.EscapeDataString(ClientUid()), null);
+                        // As the uid the server has for us, and again when that turns out to be another.
+                        string uid = _registeredUid ?? ClientUid(), was;
+                        lock (_subscribed)
+                            if (!_subscribed.TryGetValue(name, out was) && ReferenceEquals(_stream, mine)) _subscribed[name] = null;
+                        if (was != uid)
+                            try
+                            {
+                                Marti("PUT", baseUrl + "/missions/" + esc + "/subscription?uid=" + Uri.EscapeDataString(uid), null);
+                                lock (_subscribed) if (ReferenceEquals(_stream, mine)) _subscribed[name] = uid;
+                            }
+                            catch (IOException ex) { refused = ex.Message; }   // tried again next time
                         var events = CotParser.Parse(Marti("GET", baseUrl + "/missions/" + esc + "/cot", null))
                             .Where(e => !e.Type.StartsWith("y-a-", StringComparison.Ordinal) && !e.IsChat && !e.IsDelete).ToList();
+                        // Deleted here while the server was out of reach, or its removal failed: it stays off the map
+                        // and the mission (and whoever it handed it back to) is told again.
+                        foreach (var e in events.Where(e => WasRemoved(e.Uid)).ToList())
+                        {
+                            events.Remove(e);
+                            Send(CotWriter.Delete(e.Uid, e.Type));
+                            try { DeleteFromMission(p, name, e.Uid); } catch { }   // tried again with the next look
+                        }
                         _store.ApplyMission(name, events);
                         items += events.Count;
                     }
                     lock (_subscribed)
-                        foreach (var gone in _subscribed.Where(n => !names.Contains(n)).ToList()) { _subscribed.Remove(gone); _store.ApplyMission(gone, new CotEvent[0]); }
+                        foreach (var gone in _subscribed.Keys.Where(n => !names.Contains(n)).ToList()) { _subscribed.Remove(gone); _store.ApplyMission(gone, new CotEvent[0]); }
                     MissionStatus = names.Count == 0 ? "No Data Sync missions for this account."
-                        : $"Data Sync: {string.Join(", ", names)} ({items} items)" + (PublishMission != null ? $"; your markers go into {PublishMission}" : "");
+                        : $"Data Sync: {string.Join(", ", names)} ({items} items)" + (PublishMission != null ? $"; your markers go into {PublishMission}" + (_registeredUid == null ? " once the server has your position" : "") : "")
+                        + (refused != null ? "; " + refused : "");
                 }
                 catch (Exception ex)
                 {
@@ -373,6 +455,7 @@ namespace ArmaTakMap
                     if (ReferenceEquals(_stream, mine))
                         if ((ex as WebException)?.Status == WebExceptionStatus.Timeout) DataSyncTimeouts++; else DataSyncTimeouts = 0;
                 }
+                if (!ReferenceEquals(_stream, mine)) break;   // the poke is for the next connection's loop
                 _missionPoke.WaitOne(30000);
             }
         }
@@ -380,13 +463,49 @@ namespace ArmaTakMap
         /// <summary>Removes a marker or shape from the mission it went into (the live delete goes over the stream).</summary>
         public void RemoveFromMission(string uid)
         {
+            if (string.IsNullOrEmpty(uid)) return;
+            Remember(uid, true);   // also when out of reach: the next look at the missions sees to it
             var p = Profile; string m = PublishMission;
-            if (!Connected || p == null || m == null || string.IsNullOrEmpty(uid)) return;
+            if (!Connected || p == null || m == null) return;
             ThreadPool.QueueUserWorkItem(_ =>
             {
-                try { Marti("DELETE", $"https://{p.Host}:{p.MissionPort}/Marti/api/missions/{Uri.EscapeDataString(m)}/contents?uid={Uri.EscapeDataString(uid)}&creatorUid={Uri.EscapeDataString(ClientUid())}", null); }
+                try { DeleteFromMission(p, m, uid); }
                 catch { }
             });
+        }
+
+        void DeleteFromMission(TakServerProfile p, string mission, string uid) =>
+            Marti("DELETE", $"https://{p.Host}:{p.MissionPort}/Marti/api/missions/{Uri.EscapeDataString(mission)}/contents?uid={Uri.EscapeDataString(uid)}&creatorUid={Uri.EscapeDataString(ClientUid())}", null);
+
+        // ---------- what was deleted here ----------
+
+        /// <summary>Most deleted uids kept (mission-removals.txt beside the certificates).</summary>
+        public const int MaxRemoved = 500;
+        readonly List<string> _removed = new List<string>();
+        string RemovedFile => Path.Combine(_certDir, "mission-removals.txt");
+
+        public bool WasRemoved(string uid) { lock (_removed) return _removed.Contains(uid); }
+
+        /// <summary>Notes a uid as deleted here, or (removed false) as put into a mission again.</summary>
+        void Remember(string uid, bool removed)
+        {
+            lock (_removed)
+            {
+                if (!_removed.Remove(uid) && !removed) return;
+                if (removed) _removed.Add(uid);
+                if (_removed.Count > MaxRemoved) _removed.RemoveRange(0, _removed.Count - MaxRemoved);
+                try { Directory.CreateDirectory(_certDir); File.WriteAllLines(RemovedFile, _removed); }
+                catch (Exception ex) { AppLog.Error("The list of deleted marks could not be saved", ex); }
+            }
+        }
+
+        static readonly Regex EventUidRx = new Regex("<event\\b[^>]*?\\suid=\"([^\"]*)\"", RegexOptions.CultureInvariant);
+
+        /// <summary>Something sent into a mission is wanted there again, whatever was deleted before.</summary>
+        void Wanted(string xml)
+        {
+            var m = EventUidRx.Match(xml ?? "");
+            if (m.Success) Remember(System.Net.WebUtility.HtmlDecode(m.Groups[1].Value), false);
         }
 
         /// <summary>
@@ -401,16 +520,21 @@ namespace ArmaTakMap
             if (!Connected || p == null || string.IsNullOrEmpty(mission)) { done?.Invoke("Not connected to a TAK Server: nothing was published."); return; }
             var th = new Thread(() =>
             {
-                int sent = 0;
+                int sent = 0, stored = 0;
+                string why = null;
                 foreach (var xml in cot)
                 {
-                    string x = TakFraming.ToMission(xml, mission);
+                    string not = WhyNotShared(mission);
+                    if (not == null) Wanted(xml);
+                    string x = not == null ? TakFraming.ToMission(xml, mission) : xml;   // else live only, never lost
                     var until = DateTime.UtcNow.AddSeconds(30);
                     while (!Send(x) && Connected && DateTime.UtcNow < until) Thread.Sleep(50);   // outbox full: wait for the stream
                     if (!Connected) break;
                     sent++;
+                    if (not == null) stored++; else why = not;
                 }
-                string result = $"{sent} of {cot.Count} items into {mission}";
+                string result = $"{stored} of {cot.Count} items into {mission}";
+                if (stored < sent) result += $"; {sent - stored} sent live only ({why})";
                 if (sent < cot.Count) result += " (the link dropped)";
                 if (file != null && File.Exists(file) && Connected)
                 {
@@ -433,8 +557,47 @@ namespace ArmaTakMap
             th.Start();
         }
 
-        /// <summary>Queues a marker or shape; while a mission is picked it is also stored in it (late joiners get it).</summary>
-        public bool SendShared(string xml) => Send(PublishMission == null ? xml : TakFraming.ToMission(xml, PublishMission));
+        /// <summary>
+        /// Why something addressed to this mission would not get there, or null. The server takes it only from a uid it
+        /// has for this connection that is subscribed to the mission, and drops it otherwise.
+        /// </summary>
+        public string WhyNotShared(string mission)
+        {
+            if (!Connected) return "not connected to the TAK Server";
+            if (mission == null) return "there is no Data Sync mission for this account";
+            string me = _registeredUid;
+            if (me == null) return "the TAK Server does not have your position yet";
+            lock (_subscribed) return _subscribed.TryGetValue(mission, out var uid) && uid == me ? null : "TABTAK has not joined the mission yet";
+        }
+
+        /// <summary>
+        /// Queues a marker or shape. While a mission is picked and can take it, it is also stored there (late joiners get
+        /// it) and <paramref name="mission"/> names it; otherwise it goes live only and that is null.
+        /// </summary>
+        public bool SendShared(string xml, out string mission)
+        {
+            mission = PublishMission;
+            if (WhyNotShared(mission) != null) mission = null;
+            if (mission != null) Wanted(xml);
+            bool sent = Send(mission == null ? xml : TakFraming.ToMission(xml, mission));
+            if (!sent) mission = null;
+            return sent;
+        }
+
+        public bool SendShared(string xml) => SendShared(xml, out _);
+
+        /// <summary>
+        /// A marker made here: into the mission when <paramref name="publish"/> asks or it is one of
+        /// <paramref name="inMission"/>, which it joins only when it really was addressed there.
+        /// </summary>
+        public bool SendMark(string uid, string xml, bool publish, ISet<string> inMission, out string mission)
+        {
+            mission = null;
+            if (!publish && !inMission.Contains(uid)) return Send(xml);
+            bool sent = SendShared(xml, out mission);
+            if (mission != null) inMission.Add(uid);
+            return sent;
+        }
 
         string Marti(string method, string url, string body) =>
             MartiBytes(method, url, body == null ? null : Encoding.UTF8.GetBytes(body), "application/json");
@@ -761,6 +924,8 @@ namespace ArmaTakMap
             x.SetAttributeValue("start", t);
             x.SetAttributeValue("stale", (nowUtc + CotWriter.MarkLife).ToString("yyyy-MM-ddTHH:mm:ss.fffZ", CultureInfo.InvariantCulture));
             x.Element("detail")?.Elements("marti").Remove();
+            // Someone's endpoint in a package must never be what the server registers this connection as.
+            x.Element("detail")?.Element("contact")?.Attribute("endpoint")?.Remove();
             return x.ToString(System.Xml.Linq.SaveOptions.DisableFormatting);
         }
 
@@ -889,6 +1054,9 @@ namespace ArmaTakMap
             return Convert.FromBase64String(b64);
         }
 
+        /// <summary>The contact endpoint ATAK sends on a streaming connection: "reach me through the server", not an address.</summary>
+        public const string StreamingEndpoint = "*:-1:stcp";
+
         /// <summary>Our own position as an ATAK-style position report, so TAK users and Zeus see us.</summary>
         public static string SelfReport(CotEvent self, string callsign, string version)
         {
@@ -907,7 +1075,8 @@ namespace ArmaTakMap
             sb.Append($"<point lat=\"{N(self.Lat)}\" lon=\"{N(self.Lon)}\" hae=\"{hae}\" ce=\"9999999.0\" le=\"9999999.0\"/>");
             sb.Append("<detail>");
             sb.Append($"<takv device=\"{X(Environment.MachineName)}\" platform=\"TABTAK\" os=\"Windows\" version=\"{X(version)}\"/>");
-            sb.Append($"<contact callsign=\"{X(callsign)}\"/>");
+            // With the endpoint, the server learns this connection's uid from it (see TakServerLink.RegisteredUid).
+            sb.Append($"<contact callsign=\"{X(callsign)}\" endpoint=\"{StreamingEndpoint}\"/>");
             sb.Append($"<uid Droid=\"{X(callsign)}\"/>");
             // Entered by hand, not GPS: marked the way ATAK marks it, and said in words for everyone else.
             if (self.ManualFix) sb.Append($"<precisionlocation geopointsrc=\"USER\" altsrc=\"{(double.IsNaN(self.Hae) ? "???" : "DTED")}\"/><remarks>{X(TrackStore.ManualRemark)}</remarks>");
