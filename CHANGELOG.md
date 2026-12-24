@@ -3,13 +3,16 @@
 What changed in each TABTAK version, newest first. Downloads are on the
 [Releases page](https://github.com/CSQN-Mod-Team/TABTAK-Public/releases). Add a section here with every version bump.
 
-## 0.9.53 (2026-12-25)
+## Not released yet
 
 - **Team dots, as in ATAK.** Settings > **Player symbols** draws players as a dot of their team colour with their
   role in it, instead of a 2525C symbol.
 - **Your own colour and dot symbol.** On the same page, pick your team colour and role. It goes out with your position.
   In an Arma mission this needs an ArmaTAK newer than 1.6.0.
 - **Your own 2525C symbol.** **Show my own 2525C symbol** draws your position as its symbol.
+
+## 0.9.53 (2026-12-25)
+
 - **Support by fire.** Shapes > **Support by fire** draws the MIL-STD-2525C task with four taps: both ends of the firing
   position, then where each arrow points. It is shared like any other shape, and TABTAK draws one from somebody else
   as the symbol rather than as a filled area.
