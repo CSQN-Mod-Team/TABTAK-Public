@@ -459,6 +459,14 @@ static class T
         var plain = CotParser.Parse(rect)[0];
         Check(plain.Sidc == null && !plain.Dashed && plain.Modifiers.Count == 0, "plain drawings carry no 2525C");
 
+        // --- A 2525C graphic made here (support by fire) goes out with its code and texts.
+        var sbf = new CotEvent { Uid = "sbf-1", Type = "u-d-f", Sidc = "GFGPOAS--------", Callsign = "Support by fire 1",
+                                 Points = { new GeoPoint(32.4, 36.7), new GeoPoint(32.4, 36.71), new GeoPoint(32.41, 36.698), new GeoPoint(32.41, 36.712) } };
+        sbf.Modifiers["T"] = "A <1>";
+        var sbfBack = CotParser.Parse(CotWriter.For(sbf))[0];
+        Check(sbfBack.Sidc == sbf.Sidc && sbfBack.Mod("T") == "A <1>" && sbfBack.Points.Count == 4 && !sbfBack.Closed, "support by fire: the 2525C code and texts go out with the shape");
+        Check(!CotShapes.Shape(new CotEvent { Uid = "s", Type = "u-d-f", Points = { new GeoPoint(1, 1), new GeoPoint(2, 2) } }).Contains("__milsym"), "plain shapes go out without a 2525C code");
+
         // --- Arma marker symbols (v0.9.12), exactly as ArmaTAK's map_symbol.rs writes them.
         var am = CotParser.Parse(File.ReadAllText(System.IO.Path.Combine(data, "armatak-marker-symbols.xml"))).ToDictionary(x => x.Uid);
         Check(am.Count == 4, "four Arma marker symbols parse: " + am.Count);
