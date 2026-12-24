@@ -39,7 +39,9 @@
     <EmbeddedResource Include="Resources/geoid.bin" LogicalName="ArmaTakMap.geoid.bin" />
     <EmbeddedResource Include="Resources/world.bin" LogicalName="ArmaTakMap.world.bin" />
     <!-- The user manual, opened from Settings (v0.9.46). It is inside the EXE so that every updater brings it. -->
-    <EmbeddedResource Include="../docs/TABTAK-User-Manual.pdf" LogicalName="ArmaTakMap.manual.pdf" />
+    <EmbeddedResource Condition="'$(NoUpdater)' != 'true'" Include="../docs/TABTAK-User-Manual.pdf" LogicalName="ArmaTakMap.manual.pdf" />
+    <!-- The same without the parts about the updater: tools/guide/manual-no-updater.py. -->
+    <EmbeddedResource Condition="'$(NoUpdater)' == 'true'" Include="../docs/TABTAK-User-Manual-no-updater.pdf" LogicalName="ArmaTakMap.manual.pdf" />
     <!-- Arma map marker icons (ArmaTAK Markers iconset, CC0), made by ArmaTAK tools/markers/emit.py (v0.9.12). -->
     <EmbeddedResource Include="Resources/armaicons.bin" LogicalName="ArmaTakMap.armaicons.bin" />
     <!-- v0.9.22: NOAA World Magnetic Model coefficients 1985-2025, the same files DCS World uses (Data\MagVar\COF). -->

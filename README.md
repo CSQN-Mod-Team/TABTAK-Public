@@ -80,7 +80,7 @@ TABTAK must be in a folder you may write to; otherwise it says so and offers the
 
 The same TABTAK built with `NO_UPDATER=1 tools/public-build.sh <out> <ffmpeg-dir>`. It never looks for a newer version
 and can't install one: there is no update check, no banner and no Updates page, and Settings > About says so. Everything
-above about updates, and the Updates page in the guide and manual, does not apply to it. To update, close TABTAK and copy
+above about updates does not apply to it. Its guide and manual leave the updater out. To update, close TABTAK and copy
 the files of a newer no-updater zip over the old ones.
 
 ## Quick start
