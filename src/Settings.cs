@@ -63,6 +63,8 @@ namespace ArmaTakMap
         public bool GarsGrid = false;
         public string GridColour = "white";
         public string Toolbar = "basemap,contacts,chat,marker,shapes,rangebearing,mgrsgrid,labels,trails,fit,network,emergency";
+        /// <summary>Tools left out of the Tools menu (Edit top bar > Hide tools).</summary>
+        public string HiddenTools = "";
         public static readonly string[] GridColours = { "white", "black", "yellow", "cyan" };
         /// <summary>The last terrain ArmaTAK reported (Arma worldName), and whether the Maps page shows only its maps.</summary>
         public string Terrain = "";
@@ -111,7 +113,7 @@ namespace ArmaTakMap
         public bool PluginDevMode = false;
         /// <summary>v0.9.28: program that runs .py plugins; empty = the Python launcher (py -3) on Windows, python3 elsewhere.</summary>
         public string PluginPython = "";
-        /// <summary>The last shape drawn with the Shapes tool: circle, rectangle, ellipse, polyline or free.</summary>
+        /// <summary>The last shape drawn with the Shapes tool: circle, rectangle, ellipse, polyline, free or sbf.</summary>
         public string Shape = "circle";
         /// <summary>Chat panel: on since v0.7 (ArmaTAK's player chat relay; no cTab needed).</summary>
         public bool Chat = true;
@@ -289,6 +291,7 @@ namespace ArmaTakMap
             s.Pointer = Str("Pointer", s.Pointer).Trim().ToLowerInvariant();
             if (s.Pointer != "on" && s.Pointer != "off") s.Pointer = "auto";
             s.Toolbar = Str("Toolbar", s.Toolbar);
+            s.HiddenTools = Str("HiddenTools", s.HiddenTools).Trim();
             s.RangeBearing = B("RangeBearing", s.RangeBearing);
             s.Terrain = Str("Terrain", s.Terrain).Trim().ToLowerInvariant(); s.TerrainMaps = B("TerrainMaps", s.TerrainMaps);
             s.TerrainCatalog = WithoutOldBuiltInList(Str("TerrainCatalog", s.TerrainCatalog)); s.MyMaps = Str("MyMaps", s.MyMaps);
@@ -465,10 +468,12 @@ namespace ArmaTakMap
                     "PluginDevMode=" + (PluginDevMode ? "true" : "false"),
                     "# Program that runs .py plugins; empty = py -3 on Windows",
                     "PluginPython=" + PluginPython,
-                    "# The last shape drawn with the Shapes tool: circle, rectangle, ellipse, polyline or free",
+                    "# The last shape drawn with the Shapes tool: circle, rectangle, ellipse, polyline, free or sbf (support by fire)",
                     "Shape=" + Shape,
                     "# Tools on the top bar, left to right: basemap, contacts, chat, marker, shapes, rangebearing, import, labels, trails, elevation, fit, network, settings, tablet, clear, pan",
                     "Toolbar=" + Toolbar,
+                    "# Tools left out of the Tools menu; Edit top bar still shows them",
+                    "HiddenTools=" + HiddenTools,
                     "# Chat and markers go to ArmaTAK's TAK chat input port (Addon Options > ArmaTAK, default 17013)",
                     "ChatHost=" + ChatHost,
                     "ChatPort=" + ChatPort,

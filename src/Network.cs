@@ -496,7 +496,8 @@ namespace ArmaTakMap
 
         /// <summary>
         /// The contents of a TAK Server Data Sync mission: kept until removed from the mission (no expiry), replacing
-        /// what the mission held before. Markers made on this tablet stay ours.
+        /// what the mission held before. Markers made on this tablet stay ours. A mark moved without being published
+        /// again is newer here than in the mission, and stays where it was moved to.
         /// </summary>
         public void ApplyMission(string mission, IEnumerable<CotEvent> events)
         {
@@ -510,7 +511,13 @@ namespace ArmaTakMap
                     if (string.IsNullOrEmpty(ev.Uid) || ev.Uid == SelfUid) continue;
                     if (_tracks.TryGetValue(ev.Uid, out var t) && OwnPackage != null && t.Package == OwnPackage) continue;
                     keep.Add(ev.Uid);
-                    _tracks[ev.Uid] = new Track { Event = ev, ReceivedUtc = now, ExpiresUtc = DateTime.MaxValue, Source = FeedRole.Team, Package = pkg };
+                    var show = ev;
+                    if (t != null && (t.Package == null || t.Package == pkg) && t.Event.Time > ev.Time)
+                    {
+                        if (t.Event.IsLive) continue;
+                        show = t.Event;
+                    }
+                    _tracks[ev.Uid] = new Track { Event = show, ReceivedUtc = now, ExpiresUtc = DateTime.MaxValue, Source = FeedRole.Team, Package = pkg };
                 }
                 foreach (var k in _tracks.Where(kv => kv.Value.Package == pkg && !keep.Contains(kv.Key)).Select(kv => kv.Key).ToList()) _tracks.Remove(k);
                 Version++;

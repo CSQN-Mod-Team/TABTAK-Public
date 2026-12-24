@@ -1109,9 +1109,9 @@ static partial class Program
 
         // Circle: tap the centre, tap the edge.
         TapButton("tool:shapes");
-        Check("shapes", "the Shapes tool starts drawing the last shape used (a circle the first time) and lists the five shapes",
+        Check("shapes", "the Shapes tool starts drawing the last shape used (a circle the first time) and lists the six shapes",
             () => Map.Drawing != null && Map.Drawing.Kind == "circle" && Page == "shapes"
-                  && new[] { "● Circle", "○ Rectangle", "○ Ellipse", "○ Polyline", "○ Free draw" }.All(t => PanelButton(t) != null));
+                  && new[] { "● Circle", "○ Rectangle", "○ Ellipse", "○ Polyline", "○ Free draw", "○ Support by fire" }.All(t => PanelButton(t) != null));
         Check("shapes", "the banner says what to tap: " + Map.Drawing.Hint, () => Map.Drawing.Hint.Contains("tap the centre"));
         lock (Sent) Sent.Clear();
         TapAt(lat0, lon0);
@@ -1174,6 +1174,32 @@ static partial class Program
         string ell = LastSent("u-d-c-e"); Keep("marker-shape-ellipse", ell);
         Check("shapes", $"three taps send an ellipse (u-d-c-e): long half-axis {Attr(ell, "ellipse", "major")} m, short {Attr(ell, "ellipse", "minor")} m, angle {Attr(ell, "ellipse", "angle")}° (wanted 300, 100, 45)",
             () => ell != null && Math.Abs(Dv(Attr(ell, "ellipse", "major")) - 300) < 10 && Math.Abs(Dv(Attr(ell, "ellipse", "minor")) - 100) < 10 && Math.Abs(Dv(Attr(ell, "ellipse", "angle")) - 45) < 2);
+
+        // Support by fire: both ends of the position, then where each arrow points.
+        Call(Form, "ClosePanel"); Pump(100);
+        TapButton("tool:shapes"); Tap(PanelButton("○ Support by fire").Rect); Pump(100);
+        lock (Sent) Sent.Clear();
+        double sLat = lat0 - 350 * mLat;
+        TapAt(sLat, lon0 - 100 * mLon); TapAt(sLat, lon0 + 100 * mLon); TapAt(sLat + 250 * mLat, lon0 - 220 * mLon); TapAt(sLat + 250 * mLat, lon0 + 220 * mLon);
+        string sbf = LastSent("u-d-f"); Keep("marker-shape-support-by-fire", sbf);
+        Check("shapes", "four taps send a support by fire position with its 2525C code, in friendly blue",
+            () => sbf != null && LinkPoints(sbf).Count == 4 && Attr(sbf, "__milsym", "id") == "GFGPOAS--------"
+                  && Attr(sbf, "contact", "callsign") == "Support by fire 1" && Attr(sbf, "strokeColor", "value") == unchecked((int)0xFF0060FF).ToString());
+        Shot("shape-support-by-fire");
+        Check("shapes", "a double tap is one end, arrows tapped the wrong way round are uncrossed, and it needs all four points", () =>
+        {
+            CotEvent made = null;
+            var tool = new ShapeTool { Finished = x => made = x };
+            tool.SetKind(ShapeTool.SupportByFire);
+            tool.Tap(32.400, 36.700, false, false); tool.Tap(32.400, 36.700, false, false);
+            bool one = tool.Pts.Count == 1;
+            tool.Tap(32.400, 36.710, false, false); tool.Tap(32.410, 36.712, false, false);
+            bool waiting = made == null && !tool.CanFinish;
+            tool.Tap(32.410, 36.698, false, false);
+            return one && waiting && made != null && made.Points.Count == 4 && made.Points[2].Lon == 36.698 && made.Points[3].Lon == 36.712;
+        });
+        Check("shapes", "support by fire is its own graphic; an objective stays an area",
+            () => TacticalGraphics.KindOf("GFGPOAS--------") == TacticalGraphics.Kind.SupportByFire && TacticalGraphics.KindOf("GFGPOAO--------") == TacticalGraphics.Kind.Area);
 
         // Polyline: open, finished with the Finish button; then closed by tapping the first point.
         Call(Form, "ClosePanel"); Pump(100);
@@ -3412,6 +3438,30 @@ static partial class Program
         Check("edit bar", "tapping it again unpins it", () => !Cfg.Toolbar.Split(',').Contains("elevation") && !Buttons().ContainsKey("tool:elevation"));
         Tap(PanelButton("Done").Rect); Pump(200);
         Check("edit bar", "Done returns to the normal menu", () => Map.Side.Title == "Tools");
+
+        // --- Hide tools.
+        bool InMenu(string name) { Repaint(); return Map.Side.Items.OfType<TilesItem>().First().Tiles.Any(x => x.Name == name); }
+        string barBefore = Cfg.Toolbar;
+        Tap(PanelButton("Edit top bar").Rect); Pump(200);
+        Tap(PanelButton("Hide tools").Rect); Pump(200);
+        CheckPageRender("hide-tools");
+        Tap(TileNamed("Elevation").Rect); Pump(200);
+        Tap(TileNamed("Contacts").Rect); Pump(200);
+        Check("hide tools", "a hidden tool stays on the edit page, faded", () => TileNamed("Elevation").Dimmed && TileNamed("Contacts").Dimmed);
+        Check("hide tools", "hiding a pinned tool takes it off the top bar", () => !Cfg.Toolbar.Split(',').Contains("contacts") && !Buttons().ContainsKey("tool:contacts"));
+        Check("hide tools", "what is hidden is saved in the settings file", () => Settings.Load().HiddenTools == "elevation,contacts");
+        Tap(PanelButton("Done").Rect); Pump(200);
+        Check("hide tools", "hidden tools are gone from the Tools menu", () => !InMenu("Elevation") && !InMenu("Contacts") && InMenu("Maps"));
+        Tap(PanelButton("Edit top bar").Rect); Pump(200);
+        Check("hide tools", "Edit top bar shows them again", () => InMenu("Elevation") && InMenu("Contacts"));
+        Tap(TileNamed("Contacts").Rect); Pump(200);
+        Check("hide tools", "tapping a hidden tool puts it back on the top bar", () => Cfg.Toolbar.Split(',').Contains("contacts") && !TileNamed("Contacts").Dimmed);
+        Tap(PanelButton("Hide tools").Rect); Pump(200);
+        Tap(TileNamed("Elevation").Rect); Pump(200);
+        Check("hide tools", "Hide tools shows a hidden tool again", () => Cfg.HiddenTools == "" && !TileNamed("Elevation").Dimmed);
+        Tap(PanelButton("Done").Rect); Pump(200);
+        Check("hide tools", "it is back in the Tools menu", () => InMenu("Elevation") && InMenu("Contacts"));
+        Cfg.Toolbar = barBefore; Cfg.Save(); Call(Form, "ApplyToolbar"); Pump(200); Repaint();
 
         // --- Contacts and details.
         OpenTile("Contacts");

@@ -390,6 +390,8 @@ namespace ArmaTakMap
     public class Tile
     {
         public string Name, Glyph; public bool On, Outlined; public Action OnClick;
+        /// <summary>A hidden tool, drawn faded while the top bar is being edited.</summary>
+        public bool Dimmed;
         /// <summary>A picture drawn instead of the glyph (a plugin's own tile icon), or null.</summary>
         public Bitmap Image;
         public RectangleF Rect;
@@ -420,6 +422,10 @@ namespace ArmaTakMap
                     int isz = (int)p.S(44);
                     g.DrawImage(t.Image ?? p.Icon(t.Glyph, isz, SidePanel.Accent), t.Rect.X + (t.Rect.Width - isz) / 2, t.Rect.Y + p.S(8), isz, isz);
                     g.DrawString(t.Name, f, Brushes.White, new RectangleF(t.Rect.X + p.S(2), t.Rect.Y, t.Rect.Width - p.S(4), t.Rect.Height - p.S(6)), fmt);
+                    if (t.Dimmed)
+                        using (var veil = new SolidBrush(Color.FromArgb(160, SidePanel.PanelBg)))
+                        using (var path = SidePanel.RoundRect(t.Rect, p.S(4)))
+                            g.FillPath(veil, path);
                 }
         }
         public override Action Click(Point pt, SidePanel p) => Tiles.FirstOrDefault(t => t.Rect.Contains(pt))?.OnClick;

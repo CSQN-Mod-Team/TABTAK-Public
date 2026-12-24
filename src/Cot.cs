@@ -77,7 +77,8 @@ namespace ArmaTakMap
         public bool ShowsHeading => !double.IsNaN(Course) && (FromArmaTak || double.IsNaN(Speed) || Speed > 0.3);
         /// <summary>Arma's worldName (lower case) from ArmaTAK: &lt;__armatak world="altis"/&gt; or $PATAK,WORLD,altis.</summary>
         public string World;
-        /// <summary>v0.9.51: another TABTAK's own report through the TAK Server (&lt;takv platform="TABTAK"/&gt;): it has no chat endpoint, but it gets chat.</summary>
+        /// <summary>v0.9.51: another TABTAK's own report through the TAK Server (&lt;takv platform="TABTAK"/&gt;): it gets chat, also
+        /// from a TABTAK up to 0.9.52, whose report had no contact endpoint.</summary>
         public bool FromTabtak;
         /// <summary>&lt;usericon iconsetpath&gt;: an ATAK iconset icon, e.g. an "ArmaTAK Markers" icon (ArmaIcons).</summary>
         public string IconsetPath;

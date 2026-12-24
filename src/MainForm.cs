@@ -23,6 +23,7 @@ namespace ArmaTakMap
         volatile bool _dirty = true;
         string _page;                 // which side-panel page is showing, or null when closed
         bool _editToolbar;
+        bool _hideTools;              // inside Edit top bar: tapping a tool hides it or shows it again
         Action _refreshPage;          // refreshes the visible page on the timer
         float _dpi = 1f;
 
@@ -82,7 +83,7 @@ namespace ArmaTakMap
 
             // v0.9.15: right-click (or long press) on a hostile offers the 9-line.
             _map.ContextItems = ev => WithNavItem(ev, VideoContextItems(ev).Concat(NineLineContextItems(ev) ?? new List<(string Label, Action Run)>()).Concat(PluginContactItems(ev)).ToList());
-            Side.Back = () => { if (_page == "menu") { if (_editToolbar) { _editToolbar = false; ShowPage("menu"); } else ClosePanel(); } else ShowPage("menu"); };
+            Side.Back = () => { if (_page == "menu") { if (_editToolbar) { _editToolbar = _hideTools = false; ShowPage("menu"); } else ClosePanel(); } else ShowPage("menu"); };
             Side.Close = ClosePanel;
             Controls.Add(_map);
 
@@ -236,10 +237,32 @@ namespace ArmaTakMap
             _map.Invalidate();
         }
 
+        /// <summary>Tools left out of the Tools menu; Edit top bar still shows them.</summary>
+        List<string> Hidden => _settings.HiddenTools.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries).ToList();
+
+        /// <summary>Hides a tool (taking it off the top bar too), or shows a hidden one again. Ids of tools that
+        /// aren't there now (a plugin that is off) stay in the list.</summary>
+        void ToggleHidden(string id)
+        {
+            var list = Hidden;
+            if (!list.Remove(id))
+            {
+                list.Add(id);
+                if (Pinned.Contains(id)) TogglePin(id);
+            }
+            _settings.HiddenTools = string.Join(",", list);
+            _settings.Save();
+        }
+
         void TogglePin(string id)
         {
             var list = Pinned;
-            if (list.Contains(id)) list.Remove(id); else list.Add(id);
+            if (list.Contains(id)) list.Remove(id);
+            else
+            {
+                list.Add(id);
+                if (Hidden.Contains(id)) ToggleHidden(id);   // a tool on the top bar is never hidden
+            }
             _settings.Toolbar = string.Join(",", list);
             ApplyToolbar();
         }
@@ -255,7 +278,7 @@ namespace ArmaTakMap
         {
             _page = null;
             _refreshPage = null;
-            _editToolbar = false;
+            _editToolbar = _hideTools = false;
             _builtPage = null;    // a page opened again starts at the top (the menu has 19 tiles and scrolls since v0.9.15)
             Side.Open = false;
             Side.Clear();
@@ -336,29 +359,44 @@ namespace ArmaTakMap
 
         void BuildMenuPage()
         {
-            Side.Title = _editToolbar ? "Choose top-bar tools" : "Tools";
+            Side.Title = !_editToolbar ? "Tools" : _hideTools ? "Hide tools" : "Choose top-bar tools";
             var pinned = Pinned;
+            var hidden = Hidden;
+            if (_editToolbar)
+            {
+                Side.Button("Top bar", () => { _hideTools = false; ShowPage("menu"); }, !_hideTools, true);
+                Side.Button("Hide tools", () => { _hideTools = true; ShowPage("menu"); }, _hideTools, true);
+            }
             var grid = Side.Add(new TilesItem());
             foreach (var t in _tools)
             {
                 string id = t.Id;
+                bool isHidden = hidden.Contains(id);
+                if (isHidden && !_editToolbar) continue;
                 grid.Tiles.Add(new Tile
                 {
                     Name = t.Name, Glyph = t.Glyph, On = t.IsActive?.Invoke() ?? false,
                     Outlined = _editToolbar && pinned.Contains(id),
+                    Dimmed = isHidden,
                     OnClick = () =>
                     {
-                        if (_editToolbar) { TogglePin(id); ShowPage("menu"); return; }
+                        if (_editToolbar)
+                        {
+                            if (_hideTools) ToggleHidden(id); else TogglePin(id);
+                            ShowPage("menu"); return;
+                        }
                         _tools.First(x => x.Id == id).Run();
                         if (_page == "menu") ShowPage("menu"); // refresh toggle states
                     },
                 });
             }
             AddPluginTiles(grid);   // v0.9.28: tiles added by plugins (not pinnable to the top bar)
-            Side.Text(_editToolbar
-                ? "Tap a tool to add it to the top bar or take it off. Tools with a green border are on the top bar."
-                : "Tools not on the top bar are always here.");
-            Side.Button(_editToolbar ? "Done" : "Edit top bar…", () => { _editToolbar = !_editToolbar; ShowPage("menu"); }, _editToolbar);
+            Side.Text(!_editToolbar
+                ? "Tools not on the top bar are here. Edit top bar also shows any you have hidden."
+                : _hideTools
+                    ? "Tap a tool to hide it from this menu and the top bar. Tap a hidden (faded) tool to show it again."
+                    : "Tap a tool to add it to the top bar or take it off. Tools with a green border are on the top bar. Faded tools are hidden: tap one to add it back.");
+            Side.Button(_editToolbar ? "Done" : "Edit top bar…", () => { _editToolbar = !_editToolbar; _hideTools = false; ShowPage("menu"); }, _editToolbar);
             Side.Text(Settings.AppTitle, Color.Gray, 12);
         }
 
@@ -932,7 +970,7 @@ namespace ArmaTakMap
             }, true);
             Side.Text(TypingHint, Color.Gray, 12);
             Side.Heading("Display");
-            Side.Button("Choose top-bar tools…", () => { _editToolbar = true; ShowPage("menu"); });
+            Side.Button("Choose top-bar tools…", () => { _editToolbar = true; _hideTools = false; ShowPage("menu"); });
             Side.Button((_map.ShowPanPad ? "Hide" : "Show") + " pan buttons", () => { _map.ShowPanPad = !_map.ShowPanPad; ShowPage("settings"); });
             Side.Button("Range & bearing readout: " + (_map.RbLabelPlace == "cursor" ? "by the cursor" : "bottom left"), () =>
             {
@@ -1664,7 +1702,7 @@ namespace ArmaTakMap
             if (Measuring) _measure.Reset();
             _map.PlaceAt = null;
             _shapes.SetKind(_settings.Shape);
-            _shapes.Argb = _shapeColour;
+            _shapes.Argb = ColourForShape(_shapes.Kind);
             _shapes.Changed = () => { if (_page == "shapes") ShowPageNow("shapes"); _map.Invalidate(); };
             _shapes.Finished = ShapeFinished;
             _map.Drawing = _shapes;
@@ -1693,6 +1731,11 @@ namespace ArmaTakMap
             _map.Select(ev.Uid);
         }
 
+        /// <summary>A support by fire position is a friendly task, so it starts in friendly blue; the shapes have
+        /// their own colour.</summary>
+        int ColourForShape(string kind) => kind == ShapeTool.SupportByFire ? _taskColour : _shapeColour;
+        int _taskColour = unchecked((int)0xFF0060FF);
+
         void BuildShapesPage()
         {
             Side.Title = "Shapes";
@@ -1703,10 +1746,11 @@ namespace ArmaTakMap
                 Side.Button((_shapes.Kind == kind ? "● " : "○ ") + ShapeTool.Names[kind], () =>
                 {
                     _shapes.SetKind(kind);
+                    _shapes.Argb = ColourForShape(kind);
                     _settings.Shape = kind; _settings.Save();   // the last shape is remembered
                     if (_map.Drawing == null) { _map.Drawing = _shapes; _map.DrawingEnded = EndShapes; }
                     ShowPageNow("shapes");
-                }, _shapes.Kind == kind, half: kind != "free");
+                }, _shapes.Kind == kind, half: kind != "free" && kind != ShapeTool.SupportByFire);
             }
             Side.Text(_map.Drawing != null ? _shapes.Hint : "Pick a shape to draw.", Color.Gainsboro, 13);
             if (_shapes.CanFinish) Side.Button("Finish", () => _shapes.Finish(), true, half: true);
@@ -1715,7 +1759,11 @@ namespace ArmaTakMap
             foreach (var (cname, argb) in MarkerColours)
             {
                 int a = argb;
-                Side.Button(cname, () => { _shapeColour = a; _shapes.Argb = a; ShowPageNow("shapes"); _map.Invalidate(); }, _shapeColour == a, half: true);
+                Side.Button(cname, () =>
+                {
+                    if (_shapes.Kind == ShapeTool.SupportByFire) _taskColour = a; else _shapeColour = a;
+                    _shapes.Argb = a; ShowPageNow("shapes"); _map.Invalidate();
+                }, ColourForShape(_shapes.Kind) == a, half: true);
             }
             Side.Button("Stop drawing", EndShapes);
             Side.Text("Every shape is drawn with taps, so it works in the tablet. When it is finished it goes to ArmaTAK, which draws it on the Arma map, and its page opens to name it, change its colour or delete it.", Color.Gray, 12);
@@ -1746,13 +1794,18 @@ namespace ArmaTakMap
         {
             string xml = CotWriter.For(ev);
             bool mission = toMission || _settings.AutoPublish || MissionUids.Contains(ev.Uid);
-            bool viaTak = mission ? _tak.SendShared(xml) : _tak.Send(xml);
-            if (viaTak && mission && _tak.PublishMission != null && MissionUids.Add(ev.Uid))
+            int listed = MissionUids.Count;
+            bool viaTak = _tak.SendMark(ev.Uid, xml, mission, MissionUids, out string into);
+            if (MissionUids.Count > listed)
             {
                 SaveMissionUids();
-                AppLog.Info($"Into TAK mission {_tak.PublishMission}: {AppLog.Name(ev.Callsign)} ({ev.Type}, uid {AppLog.Uid(ev.Uid)})");
+                AppLog.Info($"Into TAK mission {into}: {AppLog.Name(ev.Callsign)} ({ev.Type}, uid {AppLog.Uid(ev.Uid)})");
             }
             else if (viaTak && !mission) AppLog.Info($"Sent live only (AutoPublish off, not in the mission): {AppLog.Name(ev.Callsign)} (uid {AppLog.Uid(ev.Uid)})");
+            else if (viaTak && into == null && _tak.PublishMission != null) AppLog.Info($"Sent live only ({_tak.WhyNotShared(_tak.PublishMission)}): {AppLog.Name(ev.Callsign)} (uid {AppLog.Uid(ev.Uid)})");
+            // Publish says when it could not do what it says.
+            if (toMission && into == null && _settings.TakServer && _tak.Profile?.IsEmpty == false)
+                Toast($"Not put into the mission: {_tak.WhyNotShared(_tak.PublishMission) ?? "it could not be sent"}." + (viaTak ? " Sent live only." : ""));
             string err = viaTak ? null : CotWriter.Send(_settings.ChatHost, _settings.ChatPort, xml);
             _store.ApplyPackage(MinePackage, new[] { ev });
             SaveMarkers();
@@ -1835,7 +1888,11 @@ namespace ArmaTakMap
                 Side.Button(cname, () =>
                 {
                     ev.StrokeArgb = a; if (ev.IsDrawing) ev.FillArgb = a & 0x00FFFFFF; else _markerColour = a;
-                    if (ev.IsMeasure) _measure.Argb = a; else if (ev.IsDrawing) { _shapeColour = a; _shapes.Argb = a; }
+                    if (ev.IsMeasure) _measure.Argb = a; else if (ev.IsDrawing)
+                    {
+                        if (ev.Sidc == ShapeTool.SupportByFireSidc) _taskColour = a; else _shapeColour = a;
+                        _shapes.Argb = ColourForShape(_shapes.Kind);
+                    }
                     PublishMarker(ev); ShowPageNow("details");
                 }, ev.StrokeArgb == a, half: true);
             }
@@ -2223,10 +2280,11 @@ namespace ArmaTakMap
             // Joining or leaving an Arma mission switches between ArmaTAK's account and the built-in one.
             if (DateTime.UtcNow - _takChosenAt > TimeSpan.FromSeconds(2)) UseTakServer();
             // On the TAK Server, our position goes there too, so TAK users and Zeus see us.
-            if (_tak.Connected && _store.Self?.Event is CotEvent me && DateTime.UtcNow - _takSelfSent > TimeSpan.FromSeconds(5))
+            // A new connection gets it at once: that is how the server learns who we are.
+            if (_tak.Connected && _store.Self?.Event is CotEvent me && (_tak.RegisteredUid == null || DateTime.UtcNow - _takSelfSent > TimeSpan.FromSeconds(5)))
             {
                 _takSelfSent = DateTime.UtcNow;
-                _tak.Send(TakFraming.SelfReport(me, MyName, Settings.AppVersion));
+                _tak.SendSelf(me.Uid, TakFraming.SelfReport(me, MyName, Settings.AppVersion));
             }
             // Tell ArmaTAK when we are on the TAK Server (every 30 s, and at once when that changes), so its relays
             // stop doubling what the server already carries.

@@ -393,20 +393,32 @@ namespace ArmaTakMap
         /// <summary>A page of the plugin that stands in for Radios > Harris: it belongs to the Radios tool.</summary>
         bool OnHarrisStandIn => _page != null && HarrisStandIn(out _) is Plugin p && _page.StartsWith("pp:" + p.Id + ":");
 
+        static string PluginTileKey(Plugin p, string tileId) => "plugin:" + Uri.EscapeDataString(p.Id) + "/" + Uri.EscapeDataString(tileId);
+
         void AddPluginTiles(TilesItem grid)
         {
-            if (_plugins == null || _editToolbar) return;
+            if (_plugins == null) return;
+            var hidden = Hidden;
             HarrisStandIn(out var harris);
             foreach (var p in _plugins.Plugins.Where(x => x.Connected))
                 foreach (var t in p.Tiles.ToList())
                 {
                     if (t == harris) continue;   // it is under Radios
                     var plugin = p; string id = t.Id;
+                    string key = PluginTileKey(p, id);
+                    bool isHidden = hidden.Contains(key);
+                    // A plugin's tile can't go on the top bar: Edit top bar shows it only to hide it or bring it back.
+                    if (_editToolbar ? !_hideTools && !isHidden : isHidden) continue;
                     grid.Tiles.Add(new Tile
                     {
                         Name = t.Name, Glyph = t.Glyph, Image = PluginIcon(p, t.Icon, 64),
                         On = _page != null && _page.StartsWith("pp:" + p.Id + ":"),
-                        OnClick = () => SendPluginEvent(plugin, "tile", new Dictionary<string, object> { ["id"] = id }),
+                        Dimmed = isHidden,
+                        OnClick = () =>
+                        {
+                            if (_editToolbar) { ToggleHidden(key); ShowPage("menu"); return; }
+                            SendPluginEvent(plugin, "tile", new Dictionary<string, object> { ["id"] = id });
+                        },
                     });
                 }
         }
