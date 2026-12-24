@@ -1385,9 +1385,11 @@ namespace ArmaTakMap
             int alpha = old ? 130 : 255;
             float s = S(11);
 
+            bool dot = false;
             if (e.Type.StartsWith("a-", StringComparison.Ordinal))
             {
-                DrawUnitSymbol(g, e, p, s, alpha);
+                dot = ShowTeamDots && DrawTeamDot(g, e, p, alpha);
+                if (!dot) DrawUnitSymbol(g, e, p, s, alpha);
                 if (e.ShowsHeading)
                     DrawHeading(g, p, e.Course, s * 2.2f, Color.FromArgb(alpha, Color.White));
             }
@@ -1420,7 +1422,7 @@ namespace ArmaTakMap
             if (e.Uid == SelectedUid)
                 using (var pen = new Pen(Color.Yellow, S(2)))
                     g.DrawEllipse(pen, p.X - s * 1.8f, p.Y - s * 1.8f, s * 3.6f, s * 3.6f);
-            if (ShowLabels && !e.HideLabel) DrawLabel(g, e.DisplayName, p.X + (e.Type.StartsWith("a-", StringComparison.Ordinal) ? S(22) : s * 1.6f), p.Y - S(7), alpha, e.Type.StartsWith("a-", StringComparison.Ordinal) ? 1 : 2);
+            if (ShowLabels && !e.HideLabel) DrawLabel(g, e.DisplayName, p.X + (dot ? S(15) : e.Type.StartsWith("a-", StringComparison.Ordinal) ? S(22) : s * 1.6f), p.Y - S(7), alpha, e.Type.StartsWith("a-", StringComparison.Ordinal) ? 1 : 2);
         }
 
         /// <summary>A line for each radio link, with its signal in dB: green, or orange near the end of its range.</summary>
@@ -1666,15 +1668,55 @@ namespace ArmaTakMap
                 g.DrawLine(pen, p.X, p.Y, p.X + (float)(Math.Sin(r) * len), p.Y - (float)(Math.Cos(r) * len));
         }
 
+        /// <summary>Players as ATAK draws them: a dot of their team colour with the role in it (Settings > Player symbols).</summary>
+        public bool ShowTeamDots;
+        /// <summary>Our own position as its 2525C symbol.</summary>
+        public bool ShowOwnSymbol;
+
+        const float DotRadius = 10;
+
+        /// <summary>A team dot for a contact that has a team colour; false (nothing drawn) for one that has none.</summary>
+        bool DrawTeamDot(Graphics g, CotEvent e, PointF p, int alpha)
+        {
+            if (!TeamDots.TryRgb(e.GroupName, out int rgb)) return false;
+            var colour = Color.FromArgb(alpha, (rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255);
+            float r = S(DotRadius);
+            using (var fill = new SolidBrush(colour))
+            using (var pen = new Pen(Color.FromArgb(alpha, 15, 15, 15), S(1.5f)))
+            {
+                g.FillEllipse(fill, p.X - r, p.Y - r, r * 2, r * 2);
+                g.DrawEllipse(pen, p.X - r, p.Y - r, r * 2, r * 2);
+            }
+            // The role for a hand-set position is HQ, as it is in the report we send (TakFraming.SelfReport).
+            string letters = TeamDots.Letters(e.ManualFix ? "HQ" : e.GroupRole);
+            if (letters.Length == 0) return true;
+            bool light = colour.R * 299 + colour.G * 587 + colour.B * 114 > 128000;
+            using (var f = new Font("Segoe UI", S(letters == "+" ? 17 : 10), FontStyle.Bold, GraphicsUnit.Pixel))
+            using (var ink = new SolidBrush(Color.FromArgb(alpha, light ? Color.Black : Color.White)))
+            using (var centred = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap | StringFormatFlags.NoClip })
+                g.DrawString(letters, f, ink, p.X, p.Y + S(0.5f), centred);
+            return true;
+        }
+
         void DrawSelf(Graphics g, CotEvent e)
         {
             var p = View.ToScreen(e.Lat, e.Lon);
             float r = S(8);
-            if (e.ManualFix)
-            {   // no GPS, set by hand: the HQ symbol, with the red edge that says it is you
+            if (ShowTeamDots && !ShowOwnSymbol && TeamDots.TryRgb(e.GroupName, out _))
+            {   // our own team dot, with the red ring that says it is you
+                r = S(DotRadius);
+                if (!e.ManualFix && !double.IsNaN(e.Course)) DrawHeading(g, p, e.Course, r * 2.6f, Color.White);
+                DrawTeamDot(g, e, p, 255);
+                using (var ring = new Pen(Color.FromArgb(230, 40, 40), S(3))) g.DrawEllipse(ring, p.X - r - S(2), p.Y - r - S(2), (r + S(2)) * 2, (r + S(2)) * 2);
+                if (ShowLabels) DrawLabel(g, e.DisplayName, p.X + r * 1.8f, p.Y - S(7), 255, 0);
+                return;
+            }
+            if (e.ManualFix || ShowOwnSymbol)
+            {   // our 2525C symbol, with the red edge that says it is you. With no GPS, set by hand, it is the HQ symbol.
                 r = S(21);
                 using (var edge = new Pen(Color.FromArgb(230, 40, 40), S(3))) g.DrawRectangle(edge, p.X - r, p.Y - S(15), r * 2, S(30));
                 DrawUnitSymbol(g, e, p, S(11), 255);
+                if (!e.ManualFix && !double.IsNaN(e.Course)) DrawHeading(g, p, e.Course, S(30), Color.White);
                 if (ShowLabels) DrawLabel(g, e.DisplayName, p.X + r + S(5), p.Y - S(7), 255, 0);
                 return;
             }

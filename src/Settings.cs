@@ -105,6 +105,12 @@ namespace ArmaTakMap
         public string IconsetFolder = "";
         /// <summary>v0.9.25: draw 2525C symbols from an installed icon pack (when it has them) instead of the built-in ones.</summary>
         public bool IconPackSymbols = true;
+        /// <summary>Draw players as ATAK does, a team-colour dot with the role in it, instead of a 2525C symbol.</summary>
+        public bool TeamDots = false;
+        /// <summary>The player's own team colour and role (TeamDots names); "" = as the mission gives them.</summary>
+        public string MyTeam = "", MyRole = "";
+        /// <summary>Show our own position as its 2525C symbol instead of the blue dot.</summary>
+        public bool OwnSymbol = false;
         /// <summary>v0.9.28: folder of plugins (one folder each, with a plugin.json); empty = Plugins beside TABTAK.exe.</summary>
         public string PluginFolder = "";
         /// <summary>v0.9.28: only offer plugins whose fingerprint is in plugins-approved.txt beside TABTAK.exe (the unit's list).</summary>
@@ -301,6 +307,8 @@ namespace ArmaTakMap
             s.VideoDecoder = Str("VideoDecoder", s.VideoDecoder).Trim();
             s.IconsetFolder = Environment.ExpandEnvironmentVariables(Str("IconsetFolder", s.IconsetFolder)).Trim();
             s.IconPackSymbols = B("IconPackSymbols", s.IconPackSymbols);
+            s.TeamDots = B("TeamDots", s.TeamDots); s.OwnSymbol = B("OwnSymbol", s.OwnSymbol);
+            s.MyTeam = ArmaTakMap.TeamDots.Colour(Str("MyTeam", s.MyTeam)); s.MyRole = ArmaTakMap.TeamDots.Role(Str("MyRole", s.MyRole));
             s.PluginFolder = Environment.ExpandEnvironmentVariables(Str("PluginFolder", s.PluginFolder)).Trim();
             s.PluginsApprovedOnly = B("PluginsApprovedOnly", s.PluginsApprovedOnly);
             s.PluginDevMode = B("PluginDevMode", s.PluginDevMode);
@@ -460,6 +468,13 @@ namespace ArmaTakMap
                     "IconsetFolder=" + IconsetFolder,
                     "# Draw 2525C symbols from an installed icon pack instead of the built-in ones",
                     "IconPackSymbols=" + (IconPackSymbols ? "true" : "false"),
+                    "# Players as ATAK-style team dots (true) or 2525C symbols (false)",
+                    "TeamDots=" + (TeamDots ? "true" : "false"),
+                    "# Your own team colour and role, e.g. Cyan and Medic; empty = as the mission gives them",
+                    "MyTeam=" + MyTeam,
+                    "MyRole=" + MyRole,
+                    "# Show your own position as its 2525C symbol instead of the blue dot",
+                    "OwnSymbol=" + (OwnSymbol ? "true" : "false"),
                     "# Plugins (one folder each with a plugin.json; turned on one by one under Settings > Plugins); empty = Plugins beside TABTAK.exe",
                     "PluginFolder=" + PluginFolder,
                     "# Only offer plugins listed in plugins-approved.txt beside TABTAK.exe (the unit's vetted list)",

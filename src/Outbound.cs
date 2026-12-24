@@ -17,6 +17,20 @@ namespace ArmaTakMap
     public static class CotWriter
     {
         /// <summary>
+        /// Tells ArmaTAK the team colour and role the player picked, so it reports them for this player to everybody
+        /// else. "" hands that one back to the mission. An ArmaTAK that doesn't know this type ignores it.
+        /// </summary>
+        public static string MyIcon(string team, string role)
+        {
+            var now = DateTime.UtcNow;
+            string T(DateTime t) => t.ToString("yyyy-MM-ddTHH:mm:ss.fffZ", CultureInfo.InvariantCulture);
+            string X(string v) => SecurityElement.Escape(v ?? "");
+            return $"<?xml version=\"1.0\" encoding=\"UTF-8\"?><event version=\"2.0\" uid=\"TABTAK.icon\" type=\"y-a-t-m\" how=\"h-e\" time=\"{T(now)}\" start=\"{T(now)}\" stale=\"{T(now.AddSeconds(30))}\">" +
+                   "<point lat=\"0\" lon=\"0\" hae=\"9999999.0\" ce=\"9999999.0\" le=\"9999999.0\"/>" +
+                   $"<detail><__tabtak_icon team=\"{X(TeamDots.Colour(team))}\" role=\"{X(TeamDots.Role(role))}\"/></detail></event>";
+        }
+
+        /// <summary>
         /// How long the marks TABTAK sends (markers, shapes, 9-lines) stay up on other TAK clients: a year, so they
         /// never go stale and only disappear when deleted (v0.9.23). Only positions go stale.
         /// </summary>

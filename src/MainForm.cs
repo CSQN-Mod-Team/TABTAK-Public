@@ -59,6 +59,8 @@ namespace ArmaTakMap
             _map.ShowLabels = settings.Labels; _map.ShowTrails = settings.Trails; _map.ShowPanPad = settings.PanPad; _map.PointerMode = settings.Pointer; _map.ShowRangeBearing = settings.RangeBearing; _map.RbLabelPlace = settings.RangeBearingLabel;
             // v0.9.25: icon packs (separate downloads with their own licences) from the Iconsets folder.
             Iconsets.UseSymbols = settings.IconPackSymbols;
+            _map.ShowTeamDots = settings.TeamDots; _map.ShowOwnSymbol = settings.OwnSymbol;
+            _store.SetMyIcon(settings.MyTeam, settings.MyRole);
             Iconsets.Load(Iconsets.Folder(settings));
             LayerFilter.Load(settings.HiddenLayers);   // v0.9.31
             _map.ShowWorld = settings.WorldMap; _map.ShowImageryOutline = settings.ImageryOutline;
@@ -328,6 +330,7 @@ namespace ArmaTakMap
                 case "manualpos": BuildManualPositionPage(); break;
                 case "layers": BuildLayerFilterPage(); break;
                 case "iconpacks": BuildIconPacksPage(); break;
+                case "symbols": BuildSymbolsPage(); break;
                 case "details": BuildDetailsPage(); break;
                 case "chat": BuildChatPage(); break;
                 case "group-edit": BuildGroupEditPage(); break;
@@ -979,6 +982,7 @@ namespace ArmaTakMap
                 _dirty = true; ShowPage("settings");
             });
             Side.Button("Bearings: " + (Bearings.UseMagnetic ? "magnetic (°M, DCS model)" : "true (°T)") + "  ›", () => ShowPage("bearings"));
+            Side.Button("Player symbols: " + (_settings.TeamDots ? "team dots" : "2525C") + "  ›", () => ShowPage("symbols"));
             Side.Button("Icon packs: " + IconPacksSummary() + "  ›", () => ShowPage("iconpacks"));
             Side.Button("Plugins: " + PluginsSummary() + "  ›", () => ShowPage("plugins"));
             Side.Button("Tablet pointer: " + PointerLabel(_map.PointerMode), () =>
@@ -1249,6 +1253,70 @@ namespace ArmaTakMap
         {
             int n = Iconsets.All.Count;
             return n == 0 ? "none installed" : n == 1 ? Iconsets.All[0].Name : n + " installed";
+        }
+
+        DateTime _myIconSent = DateTime.MinValue;
+        bool _myIconChanged;
+
+        /// <summary>ATAK-style team dots, our own colour and role, and our own 2525C symbol.</summary>
+        void BuildSymbolsPage()
+        {
+            Side.Title = "Player symbols";
+            void Changed() { _settings.Save(); _dirty = true; ShowPageNow("symbols"); }
+            Side.Heading("Players on the map");
+            foreach (bool dots in new[] { false, true })
+            {
+                bool d = dots;
+                Side.Button((_settings.TeamDots == d ? "● " : "○ ") + (d ? "Team dots, as in ATAK" : "2525C symbols"), () =>
+                {
+                    _settings.TeamDots = _map.ShowTeamDots = d; Changed();
+                }, _settings.TeamDots == d);
+            }
+            Side.Text("A team dot has the player's team colour, with the letters of their role: TL, HQ, S (sniper), + (medic), FO, R (RTO) or K9. Vehicles, aircraft and contacts with no team colour keep their 2525C symbol.", Color.Gray, 12);
+
+            Side.Heading("Your team colour");
+            foreach (var name in new[] { "" }.Concat(TeamDots.Colours.Select(c => c.Name)))
+            {
+                string n = name;
+                Side.Button((_settings.MyTeam == n ? "● " : "○ ") + (n == "" ? "Automatic" : n), () => SetMyIcon(n, _settings.MyRole), _settings.MyTeam == n, half: true);
+            }
+            Side.Heading("Your dot symbol (role)");
+            foreach (var role in new[] { ("", "") }.Concat(TeamDots.Roles))
+            {
+                var (n, letters) = role;
+                string text = n == "" ? "Automatic" : letters == "" ? n + " (plain)" : n + " (" + letters + ")";
+                Side.Button((_settings.MyRole == n ? "● " : "○ ") + text, () => SetMyIcon(_settings.MyTeam, n), _settings.MyRole == n, half: true);
+            }
+            Side.Text("Automatic keeps what the mission gives you. Your choice goes out with your position, so ATAK, WinTAK and other TABTAK users see it. In an Arma mission ArmaTAK has to pass it on: it needs an ArmaTAK newer than 1.6.0.", Color.Gray, 12);
+
+            Side.Heading("Your own position");
+            Side.Button((_settings.OwnSymbol ? "● " : "○ ") + "Show my own 2525C symbol", () =>
+            {
+                _settings.OwnSymbol = _map.ShowOwnSymbol = !_settings.OwnSymbol; Changed();
+            }, _settings.OwnSymbol);
+            Side.Text("Draws you as your 2525C symbol, with a red box, instead of your dot.", Color.Gray, 12);
+            Side.Button("< Back to Settings", () => ShowPage("settings"));
+        }
+
+        void SetMyIcon(string team, string role)
+        {
+            _settings.MyTeam = team; _settings.MyRole = role; _settings.Save();
+            _store.SetMyIcon(team, role);
+            AppLog.Info($"Own icon: colour {(team == "" ? "automatic" : team)}, role {(role == "" ? "automatic" : role)}");
+            _myIconChanged = true; _takSelfSent = DateTime.MinValue;   // both go out at the next tick
+            _dirty = true; ShowPageNow("symbols");
+        }
+
+        /// <summary>
+        /// ArmaTAK reports us to everybody in a mission, so it is told our own colour and role: at once when they
+        /// change, and every 10 s after that, which covers a respawn and the next mission.
+        /// </summary>
+        void MyIconTick()
+        {
+            bool chosen = _settings.MyTeam != "" || _settings.MyRole != "";
+            if (!InArma || !(_myIconChanged || (chosen && DateTime.UtcNow - _myIconSent > TimeSpan.FromSeconds(10)))) return;
+            _myIconChanged = false; _myIconSent = DateTime.UtcNow;
+            CotWriter.Send(_settings.ChatHost, _settings.ChatPort, CotWriter.MyIcon(_settings.MyTeam, _settings.MyRole));
         }
 
         /// <summary>
@@ -2275,6 +2343,7 @@ namespace ArmaTakMap
             MedevacTick();
             PluginTick();
             WaveRelayTick();
+            MyIconTick();
             UpdateTick();
             MapSyncTick();
             // Joining or leaving an Arma mission switches between ArmaTAK's account and the built-in one.
