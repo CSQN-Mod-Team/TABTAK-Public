@@ -85,6 +85,7 @@ namespace ArmaTakMap
             var list = new List<Entry>();
             foreach (var dir in Directory.GetDirectories(root))
             {
+                if (string.Equals(Path.GetFileName(dir), CombinedElevation.Folder, StringComparison.OrdinalIgnoreCase)) continue;   // the combined database is not a terrain
                 var e = new Entry { World = Path.GetFileName(dir).ToLowerInvariant(), Dir = dir };
                 e.Cells.AddRange(Dted(dir));
                 if (e.Cells.Count > 0) list.Add(e);
@@ -105,7 +106,7 @@ namespace ArmaTakMap
 
         const int MaxCell = 200 << 20;
 
-        static byte[] ReadCell(string p)
+        internal static byte[] ReadCell(string p)
         {
             if (!p.EndsWith(".gz", StringComparison.OrdinalIgnoreCase)) return File.ReadAllBytes(p);
             using (var f = File.OpenRead(p))

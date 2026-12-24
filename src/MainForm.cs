@@ -601,13 +601,20 @@ namespace ArmaTakMap
             var given = ArmaTakMap.Plugins.PluginPacks.ElevationRoots.SelectMany(TerrainElevation.Index).ToList();
             var list = TerrainElevation.Index(root).Concat(given).ToList();
             string world = CurrentWorld;
+            var all = Combined(root);
             var e = TerrainElevation.ForWorld(list, world);
-            if (e == null && world == null && _store.Self?.Event is CotEvent me) e = TerrainElevation.ForPosition(list, me.Lat, me.Lon);
-            if (e == null && world == null) e = given.FirstOrDefault();   // no terrain known yet: as the built-in DTED did
-            string key = e != null ? "dted:" + e.Dir : world == null || world == "salkhad" ? "builtin" : "none:" + world;
+            // With a combined database and no terrain named, the database alone answers: it already puts Arma first.
+            if (e == null && world == null && all == null && _store.Self?.Event is CotEvent me) e = TerrainElevation.ForPosition(list, me.Lat, me.Lon);
+            if (e == null && world == null && all == null) e = given.FirstOrDefault();   // no terrain known yet: as the built-in DTED did
+            // The database answers where no terrain is named, or where there are no per-terrain folders to choose from.
+            // A terrain that is missing from those folders gets nothing: the database may hold another terrain's ground there.
+            string cell = e == null && all != null && (world == null || list.Count == 0) ? CellInView(all) : null;
+            string key = e != null ? "dted:" + e.Dir : cell != null ? "combined:" + all.Root + ":" + cell
+                : world == null || world == "salkhad" ? "builtin" : "none:" + world;
             if (!force && key == _elevKey) return;
             _elevKey = key; _elevEntry = e; _elevNote = null;
-            if (e != null)
+            if (cell != null) LoadCombinedRelief(all, cell, key);
+            else if (e != null)
             {
                 _elevNote = "Loading " + e.Name + " elevation…";
                 var entry = e;
@@ -619,7 +626,7 @@ namespace ArmaTakMap
                     void Done()
                     {
                         if (_elevKey != key) { layer?.Dispose(); return; }   // the terrain changed meanwhile
-                        if (layer != null) { SetRelief(layer); _elevNote = null; }
+                        if (layer != null) { SetRelief(layer); _elevNote = null; if (all != null) _map.Elevation = new LayeredElevation(layer.Grid, all); }
                         else { SetRelief(null); _elevNote = "Could not load the " + entry.Name + " elevation: " + err; }
                         if (_page == "basemap") ShowPage("basemap");
                     }
@@ -628,6 +635,43 @@ namespace ArmaTakMap
             }
             else if (key == "builtin" && ElevationGrid.HasBuiltIn) TryLoadElevation(ElevationGrid.BuiltIn, true);
             else { SetRelief(null); _elevNote = "No elevation for " + Terrain.Pretty(world) + " in " + root + "."; }
+        }
+
+        CombinedElevation _combined;
+
+        /// <summary>The combined database under the elevation folder, kept so that its cells stay loaded.</summary>
+        CombinedElevation Combined(string root)
+        {
+            var now = CombinedElevation.Find(root);
+            if (now == null) _combined = null;
+            else if (_combined == null || _combined.Root != now.Root) _combined = now;
+            return _combined;
+        }
+
+        /// <summary>The cell to shade: our own while we have a position, else the one in the middle of the map.</summary>
+        string CellInView(CombinedElevation all)
+        {
+            if (_store.Self?.Event is CotEvent me && all.Has(CombinedElevation.CellName(me.Lat, me.Lon))) return CombinedElevation.CellName(me.Lat, me.Lon);
+            return CombinedElevation.CellName(_map.View.CenterLat, _map.View.CenterLon);
+        }
+
+        void LoadCombinedRelief(CombinedElevation all, string cell, string key)
+        {
+            _map.Elevation = all;   // heights answer straight away; only the shading waits
+            System.Threading.Tasks.Task.Run(() =>
+            {
+                ReliefLayer layer = null;
+                try { var g = all.Cell(cell); if (g != null) layer = new ReliefLayer(g, "Combined DTED " + cell); }
+                catch (Exception ex) { AppLog.Info("Elevation shading for " + cell + " failed: " + ex.Message); }
+                void Done()
+                {
+                    if (_elevKey != key) { layer?.Dispose(); return; }
+                    SetRelief(layer);
+                    _map.Elevation = all;
+                    if (_page == "basemap") ShowPage("basemap");
+                }
+                if (IsHandleCreated && !IsDisposed) BeginInvoke((Action)Done); else Done();
+            });
         }
 
         void SetRelief(ReliefLayer layer)
@@ -748,6 +792,8 @@ namespace ArmaTakMap
                 if (given.Count > 0) Side.Text("From plugins: " + string.Join(", ", given) + ".", Color.Gray, 12);
                 Side.Text(n == 0 ? "No terrain elevation in " + TerrainElevation.Root(_settings) + (ElevationGrid.HasBuiltIn ? ": the built-in Salkhad DTED is used" : "") + ". Put the per-terrain DTED there, or choose its folder under Advanced settings."
                                  : $"DTED for {n} terrains in {TerrainElevation.Root(_settings)}. TABTAK loads the one for the terrain ArmaTAK reports.", Color.Gray, 12);
+                if (CombinedElevation.Find(TerrainElevation.Root(_settings)) != null)
+                    Side.Text("Combined database in " + Path.Combine(TerrainElevation.Root(_settings), CombinedElevation.Folder) + ": heights wherever the terrain's own don't reach.", Color.Gray, 12);
             }
             if (_settings.Elevation != ElevationGrid.BuiltIn && ElevationGrid.HasBuiltIn)
                 Side.Button("Use built-in Salkhad DTED", () => { UseElevation(ElevationGrid.BuiltIn); ShowPage("basemap"); });
@@ -2249,7 +2295,7 @@ namespace ArmaTakMap
             }
             if (_store.World != null && _store.World != _appliedWorld) FollowTerrain(_store.World);
             // No terrain name from ArmaTAK: pick the terrain's elevation by our position, now and then.
-            if (CurrentWorld == null && _settings.Elevation == TerrainElevation.Mode && DateTime.UtcNow - _elevChecked > TimeSpan.FromSeconds(2))
+            if ((CurrentWorld == null || _elevKey?.StartsWith("combined:") == true) && _settings.Elevation == TerrainElevation.Mode && DateTime.UtcNow - _elevChecked > TimeSpan.FromSeconds(2))
             { _elevChecked = DateTime.UtcNow; FollowElevation(false); }
             if (_dirty || _store.Version != _drawnVersion || _map.FollowSelf || _map.DcsMoved())
             {

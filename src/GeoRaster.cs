@@ -361,8 +361,14 @@ namespace ArmaTakMap
         }
     }
 
+    /// <summary>Anything that can say how high the ground is, in metres above mean sea level (NaN = not known).</summary>
+    public interface IElevationSource
+    {
+        double Sample(double lat, double lon);
+    }
+
     /// <summary>An elevation grid in metres with its georeference.</summary>
-    public class ElevationGrid
+    public class ElevationGrid : IElevationSource
     {
         public int Width, Height;
         public float[] Data;

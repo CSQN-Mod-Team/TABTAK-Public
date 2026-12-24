@@ -2142,6 +2142,30 @@ static partial class Program
         Report("nowhere");
         Check("terrain elevation", "a terrain with no DTED in the folder gets no elevation, and the Maps page says so", () =>
             WaitFor(() => Map.Elevation == null && Dem() == null, 5000) && WaitFor(() => { Call(Form, "ShowPageNow", "basemap"); return Map.Side.Items.OfType<TextItem>().Any(t => t.Text.StartsWith("No elevation for Nowhere")); }, 3000));
+
+        // The combined database: one DTED tree for everything, under the terrains' own heights.
+        WriteDted(Path.Combine(root, "combined", "DTED", "e010", "n10.dt0"), 10, 10, (la, lo) => In(la, 10.0, 10.9) * In(lo, 10.0, 10.9) == 1 ? 42 : -32767);
+        using (var z = new System.IO.Compression.GZipStream(File.Create(Path.Combine(root, "combined", "DTED", "e010", "n11.dt0.gz")), System.IO.Compression.CompressionMode.Compress))
+        {
+            string plain = Path.Combine(Out, "n11.dt0");
+            WriteDted(plain, 10, 11, (la, lo) => 77);
+            var bytes = File.ReadAllBytes(plain); z.Write(bytes, 0, bytes.Length);
+        }
+        var db = CombinedElevation.Find(root);
+        Check("combined elevation", "cells are picked by position, plain or gzipped; no cell and void posts give no height",
+            () => db != null && db.Sample(10.2, 10.2) == 42 && db.Sample(11.5, 10.5) == 77 && double.IsNaN(db.Sample(20.5, 20.5)) && double.IsNaN(db.Sample(10.95, 10.95)));
+        Report("alpha");
+        Check("combined elevation", "the terrain's own heights win, and the database answers outside them",
+            () => WaitFor(() => Dem()?.Name == "Alpha Island DTED" && Z(10.2, 10.2) == 100 && Z(10.8, 10.3) == 42, 8000));
+        Report("nowhere");
+        Check("combined elevation", "a terrain missing from the per-terrain folders still gets nothing", () => WaitFor(() => Map.Elevation == null, 5000));
+        string only = Path.Combine(Out, "elevation-combined-only");
+        WriteDted(Path.Combine(only, "combined", "DTED", "e010", "n10.dt0"), 10, 10, (la, lo) => 42);
+        Live.ElevationFolder = only; Call(Form, "UseElevation", TerrainElevation.Mode);
+        Check("combined elevation", "with only the database, heights and shading come from the cell we are in",
+            () => WaitFor(() => Z(10.2, 10.2) == 42 && Dem()?.Name == "Combined DTED e010/n10", 8000));
+        Live.ElevationFolder = root; Call(Form, "UseElevation", TerrainElevation.Mode);
+
         if (Extras) {
         Report("salkhad");
         Check("terrain elevation", "Salkhad without a folder entry uses the built-in Salkhad DTED", () => WaitFor(() => Dem()?.Name == ElevationGrid.BuiltInName, 5000));

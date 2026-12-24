@@ -17,7 +17,7 @@ namespace ArmaTakMap
         public readonly Viewport View = new Viewport { CenterLat = 39.85, CenterLon = 25.2, Zoom = 10 };
         public readonly List<IMapLayer> Layers = new List<IMapLayer>();
         public TrackStore Store;
-        public ElevationGrid Elevation;
+        public IElevationSource Elevation;
         public bool ShowLabels = true, ShowTrails = true;
         /// <summary>For the picture in a bug report: nothing with a name in it is drawn.</summary>
         public bool NoNames;
