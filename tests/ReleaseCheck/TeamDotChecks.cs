@@ -22,7 +22,7 @@ static partial class Program
             using (var shot = Capture("team-dot"))
             {
                 var p = Map.View.ToScreen(lat, lon);
-                return shot.GetPixel((int)Math.Round(p.X), (int)Math.Round(p.Y - 7 * Map.DeviceDpi / 96f));
+                return shot.GetPixel((int)Math.Round(p.X), (int)Math.Round(p.Y - 7));
             }
         };
         Func<Color, bool> darkGreen = c => c.G > 100 && c.G < 160 && c.R < 30 && c.B < 30;
@@ -42,12 +42,44 @@ static partial class Program
         Check(area, "Show my own 2525C symbol is saved", () => Map.ShowOwnSymbol && Settings.LoadFrom(Cfg.Path).OwnSymbol);
         Capture("team-dot-page").Dispose();
 
-        // Back to how the rest of the check expects it.
         Tap(PanelButton("● Show my own 2525C symbol").Rect); Pump(200);
+        // Our own position: our dot with the red ring, then our 2525C symbol with the red box. Both on one picture.
+        int n = 0;
+        foreach (var (colour, role) in new[] { ("Cyan", "Team Lead"), ("Yellow", "Medic"), ("Orange", "HQ"), ("Blue", "Forward Observer"), ("Red", "RTO") })
+        {
+            double la = lat + 0.0006 * (n % 2 == 0 ? 1 : -1), lo = lon - 0.004 + 0.0016 * n++;
+            Map.Store.Apply(new CotEvent { Uid = "DOT-R" + n, Type = "a-f-G-U-C-I", Callsign = role, GroupName = colour, GroupRole = role, Lat = la, Lon = lo, Time = DateTime.UtcNow, Stale = DateTime.UtcNow.AddMinutes(5) }, FeedRole.Team);
+        }
+        const double meLat = 39.8585;
+        Map.Store.Apply(new CotEvent { Uid = "DOT-ME", Type = "a-f-G-U-C-I", Callsign = "Me", Lat = meLat, Lon = lon, Time = DateTime.UtcNow, Stale = DateTime.UtcNow.AddMinutes(5) }, FeedRole.Self);
+        Call(Form, "ClosePanel"); Pump(100);
+        Func<int, int, Color> Me = (dx, dy) =>
+        {
+            Repaint();
+            using (var shot = Capture("team-dot-own"))
+            {
+                var p = Map.View.ToScreen(meLat, lon);
+                return shot.GetPixel((int)Math.Round(p.X) + dx, (int)Math.Round(p.Y) + dy);
+            }
+        };
+        var mine = Me(0, -5); var ring = Me(0, -12);
+        Check(area, $"our own dot has our colour and a red ring ({mine.R},{mine.G},{mine.B} inside, {ring.R},{ring.G},{ring.B} ring)",
+            () => mine.R > 200 && mine.B > 200 && mine.G < 60 && ring.R > 180 && ring.G < 90);
+        Call(Form, "ShowPage", "symbols"); Pump(200);
+        Tap(PanelButton("○ Show my own 2525C symbol").Rect); Pump(200);
+        Call(Form, "ClosePanel"); Pump(100);
+        var box = Me(-21, 8);
+        Check(area, $"our own 2525C symbol has the red box ({box.R},{box.G},{box.B})", () => box.R > 180 && box.G < 90 && box.B < 90);
+        Capture("team-dot-own-symbol").Dispose();
+        Call(Form, "ShowPage", "symbols"); Pump(200);
+        Tap(PanelButton("● Show my own 2525C symbol").Rect); Pump(200);
+
+        // Back to how the rest of the check expects it.
         Call(Form, "SetMyIcon", "", ""); Pump(100);
         Tap(PanelButton("○ 2525C symbols").Rect); Pump(200);
         Call(Form, "ClosePanel"); Pump(100);
         Map.Store.Apply(new CotEvent { Uid = "DOT-X", Type = "t-x-d-d", DeleteTarget = "DOT-1" }, FeedRole.Team);
+        foreach (var uid in new[] { "DOT-R1", "DOT-R2", "DOT-R3", "DOT-R4", "DOT-R5", "DOT-ME" }) Map.Store.Apply(new CotEvent { Uid = "DOT-X", Type = "t-x-d-d", DeleteTarget = uid }, FeedRole.Team);
         Map.View.Zoom = 15; Repaint();
     }
 }
