@@ -176,7 +176,7 @@ namespace ArmaTakMap
         {
             if (_wrSlot > 2) _wrSlot = 1;
             string Slot(int s) => $"TX{s} " + (Wr.Tx[s - 1] > 0 ? TgName(Wr.Tx[s - 1]) : "OFF");
-            var screen = new System.Collections.Generic.List<string> { $"NET {Wr.Bank}  {Wr.Nodes} NODE{(Wr.Nodes == 1 ? "" : "S")}" };
+            var screen = new System.Collections.Generic.List<string> { $"MPU-5  {Wr.Nodes} NODE{(Wr.Nodes == 1 ? "" : "S")}" };
             // A named talkgroup needs a line to itself.
             if (Wr.Name(Wr.Tx[0]).Length + Wr.Name(Wr.Tx[1]).Length > 0) { screen.Add(Slot(1)); screen.Add(Slot(2)); }
             else screen.Add($"{Slot(1)}  {Slot(2)}");
@@ -264,7 +264,7 @@ namespace ArmaTakMap
             }
             int reach = nodes.Count(n => n.Reachable && n.Hops > 0);
             int age = (int)Math.Max(0, (DateTime.UtcNow - Wr.MeshUtc).TotalSeconds);
-            Side.Text($"{(WrSrs ? "Net" : "Bank")} {Wr.Bank} · {reach} of {Math.Max(0, nodes.Count - 1)} nodes reachable · updated {age} s ago. Tap a node to show it on the map.", Color.Gainsboro, 12.5f);
+            Side.Text((WrSrs ? "" : $"Bank {Wr.Bank} · ") + $"{reach} of {Math.Max(0, nodes.Count - 1)} nodes reachable · updated {age} s ago. Tap a node to show it on the map.", Color.Gainsboro, 12.5f);
             // SRS-A3's mesh has no throughput, but the signal of each radio heard directly.
             bool srs = WrSrs;
             var table = Side.Add(srs ? new TableItem { Columns = new[] { "Node", "SNR", "Hops", "Q" }, Weights = new[] { 48f, 18f, 16f, 18f }, Empty = "No nodes yet." }
