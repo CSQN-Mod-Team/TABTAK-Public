@@ -101,6 +101,23 @@ namespace ArmaTakMap
             return true;
         }
 
+        /// <summary>The points to draw a trail with, or null when it is beside the view. Points less than a step from the one
+        /// before are left out, except the last: that is where the contact is.</summary>
+        public static PointF[] Trail(IEnumerable<PointF> pts, RectangleF view, float step)
+        {
+            var kept = new List<PointF>(); var last = PointF.Empty;
+            float left = float.MaxValue, top = float.MaxValue, right = float.MinValue, bottom = float.MinValue;
+            foreach (var p in pts)
+            {
+                left = Math.Min(left, p.X); top = Math.Min(top, p.Y); right = Math.Max(right, p.X); bottom = Math.Max(bottom, p.Y);
+                last = p;
+                if (kept.Count == 0 || Math.Abs(p.X - kept[kept.Count - 1].X) >= step || Math.Abs(p.Y - kept[kept.Count - 1].Y) >= step) kept.Add(p);
+            }
+            if (kept.Count == 0 || right < view.Left || left > view.Right || bottom < view.Top || top > view.Bottom) return null;
+            if (kept[kept.Count - 1] != last || kept.Count == 1) kept.Add(last);
+            return kept.ToArray();
+        }
+
         public static PointF[] ToPoints(List<Pt> pts)
         {
             var r = new PointF[pts.Count];

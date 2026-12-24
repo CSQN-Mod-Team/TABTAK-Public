@@ -900,9 +900,11 @@ namespace ArmaTakMap
             if (ShowTrails)
                 foreach (var t in tracks.Where(t => t.Trail.Count > 1 && t.Event.Type.StartsWith("a-", StringComparison.Ordinal)))
                 {
-                    var pts = t.Trail.Select(p => View.ToScreen(p.Lat, p.Lon)).ToArray();
-                    using (var pen = new Pen(Color.FromArgb(110, AffColor(t.Event.Affiliation)), S(1.5f)) { DashStyle = DashStyle.Dot })
-                        ViewClip.DrawDashed(g, pen, pts);
+                    // A plain line: on Windows the dots of 100 trails took 4 to 5 ms more at every repaint.
+                    var pts = ViewClip.Trail(t.Trail.Select(p => View.ToScreen(p.Lat, p.Lon)), new RectangleF(0, 0, VW, Height), S(2));
+                    if (pts == null) continue;
+                    using (var pen = new Pen(Color.FromArgb(80, AffColor(t.Event.Affiliation)), S(1.5f)) { LineJoin = LineJoin.Bevel })
+                        g.DrawLines(pen, pts);
                 }
             DrawSpiLines(g, tracks);
             DrawNineLineLines(g, tracks);
@@ -1036,7 +1038,7 @@ namespace ArmaTakMap
 
         protected override void Dispose(bool disposing)
         {
-            if (disposing) { _baseTimer?.Dispose(); _baseTimer = null; _repaintTimer?.Dispose(); _repaintTimer = null; _holdTimer?.Dispose(); _holdTimer = null; SmoothZoom = false; }
+            if (disposing) { _baseTimer?.Dispose(); _baseTimer = null; _repaintTimer?.Dispose(); _repaintTimer = null; _holdTimer?.Dispose(); _holdTimer = null; SmoothZoom = false; LetAllPicturesGo(); }
             base.Dispose(disposing);
         }
 
@@ -1387,32 +1389,14 @@ namespace ArmaTakMap
             {
                 // An Arma marker icon (ArmaTAK Markers iconset), tinted with the marker colour.
                 float d = S(ArmaIconSize);
-                var dest = new RectangleF(p.X - d / 2, p.Y - d / 2, d, d);
-                var mode = g.InterpolationMode;
-                g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-                if (alpha >= 255) g.DrawImage(img, dest);
-                else
-                    using (var ia = new System.Drawing.Imaging.ImageAttributes())
-                    {
-                        ia.SetColorMatrix(new System.Drawing.Imaging.ColorMatrix { Matrix33 = alpha / 255f });
-                        g.DrawImage(img, Rectangle.Round(dest), 0, 0, img.Width, img.Height, GraphicsUnit.Pixel, ia);
-                    }
-                g.InterpolationMode = mode;
+                DrawIcon(g, img, new RectangleF(p.X - d / 2, p.Y - d / 2, d, d), alpha);
             }
             else if (Iconsets.ByPath(e.IconsetPath) is Bitmap packImg)
             {
                 // v0.9.25: an icon from an installed icon pack (ATAK iconset), drawn as it is.
                 float d = S(ArmaIconSize);
                 float w = d * packImg.Width / Math.Max(packImg.Height, packImg.Width), h = d * packImg.Height / Math.Max(packImg.Height, packImg.Width);
-                var dest = new RectangleF(p.X - w / 2, p.Y - h / 2, w, h);
-                var mode = g.InterpolationMode;
-                g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-                using (var ia = new System.Drawing.Imaging.ImageAttributes())
-                {
-                    ia.SetColorMatrix(new System.Drawing.Imaging.ColorMatrix { Matrix33 = alpha / 255f });
-                    g.DrawImage(packImg, Rectangle.Round(dest), 0, 0, packImg.Width, packImg.Height, GraphicsUnit.Pixel, ia);
-                }
-                g.InterpolationMode = mode;
+                DrawIcon(g, packImg, Rectangle.Round(new RectangleF(p.X - w / 2, p.Y - h / 2, w, h)), alpha);
             }
             else
             {
@@ -1569,17 +1553,7 @@ namespace ArmaTakMap
             if (sym != null)
             {
                 float k = S(SymbolScale);
-                var dest = new RectangleF(p.X - sym.Anchor.X * k, p.Y - sym.Anchor.Y * k, sym.Image.Width * k, sym.Image.Height * k);
-                var mode = g.InterpolationMode;
-                g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-                if (alpha >= 255) g.DrawImage(sym.Image, dest);
-                else
-                    using (var ia = new System.Drawing.Imaging.ImageAttributes())
-                    {
-                        ia.SetColorMatrix(new System.Drawing.Imaging.ColorMatrix { Matrix33 = alpha / 255f });
-                        g.DrawImage(sym.Image, Rectangle.Round(dest), 0, 0, sym.Image.Width, sym.Image.Height, GraphicsUnit.Pixel, ia);
-                    }
-                g.InterpolationMode = mode;
+                var dest = DrawIcon(g, sym.Image, new RectangleF(p.X - sym.Anchor.X * k, p.Y - sym.Anchor.Y * k, sym.Image.Width * k, sym.Image.Height * k), alpha);
                 DrawAmplifiers(g, e, dest, alpha);
                 return;
             }
@@ -1699,29 +1673,22 @@ namespace ArmaTakMap
             placed.Clear();
             foreach (var l in _labelQueue.OrderBy(q => q.priority))
             {
-                using (var path = new GraphicsPath())
+                var label = LabelPicture(l.text, l.alpha);
+                var b = label.Box;
+                // Try the natural spot, then below, then above; skip the label if all collide.
+                float lh = b.Height + S(3);
+                float? dy = null;
+                foreach (var off in new[] { 0f, lh, -lh, 2 * lh })
                 {
-                    path.AddString(l.text, FontFamily.GenericSansSerif, (int)FontStyle.Bold, S(11), new PointF(0, 0), StringFormat.GenericDefault);
-                    var b = path.GetBounds();
-                    // Try the natural spot, then below, then above; skip the label if all collide.
-                    float lh = b.Height + S(3);
-                    float? dy = null;
-                    foreach (var off in new[] { 0f, lh, -lh, 2 * lh })
-                    {
-                        var r = new RectangleF(l.x + b.X, l.y + off + b.Y, b.Width, b.Height);
-                        r.Inflate(S(2), S(1));
-                        if (!placed.Any(pr => pr.IntersectsWith(r))) { placed.Add(r); dy = off; break; }
-                    }
-                    if (dy == null) continue;
-                    using (var m = new Matrix()) { m.Translate(l.x, l.y + dy.Value); path.Transform(m); }
-                    using (var halo = new Pen(Color.FromArgb(l.alpha * 200 / 255, 0, 0, 0), S(3)) { LineJoin = LineJoin.Round })
-                        g.DrawPath(halo, path);
-                    using (var br = new SolidBrush(Color.FromArgb(l.alpha, 255, 255, 255)))
-                        g.FillPath(br, path);
+                    var r = new RectangleF(l.x + b.X, l.y + off + b.Y, b.Width, b.Height);
+                    r.Inflate(S(2), S(1));
+                    if (!placed.Any(pr => pr.IntersectsWith(r))) { placed.Add(r); dy = off; break; }
                 }
+                if (dy != null && placed[placed.Count - 1].IntersectsWith(new RectangleF(0, 0, VW, Height))) ShowLabel(g, label, l.text, l.x, l.y + dy.Value, l.alpha);
             }
             LastLabels = _labelQueue.Select(q => q.text).ToArray();
             _labelQueue.Clear();
+            LetOldPicturesGo();
         }
 
         void DrawShape(Graphics g, CotEvent e)

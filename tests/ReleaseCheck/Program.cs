@@ -3055,6 +3055,7 @@ static partial class Program
         m.Dispose(); mb.Dispose(); relief.Dispose();
         ZoomChecks();
         PanChecks();
+        PictureChecks();
     }
 
     /// <summary>Fast zooming (0.9.44): the last basemap is stretched while the wheel turns, and drawn sharp when it stops.</summary>
@@ -3140,6 +3141,8 @@ static partial class Program
     {
         // TABTAK_GATE_ONLY=performance runs just the performance checks (quick tuning loop).
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "performance") { PerformanceChecks(); return; }
+        // TABTAK_GATE_ONLY=pictures runs just the checks of names, symbols and trails on the map.
+        if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "pictures") { PictureChecks(); return; }
         // TABTAK_GATE_ONLY=updater-files runs the updater checks that need no window.
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "updater-files") { UpdaterChecks(); return; }
         // Settings come from a portable settings.ini beside the EXE (the gate script writes it).
