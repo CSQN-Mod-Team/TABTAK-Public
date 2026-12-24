@@ -1656,7 +1656,7 @@ namespace ArmaTakMap
             if (Measuring) _measure.Reset();
             _map.PlaceAt = null;
             _shapes.SetKind(_settings.Shape);
-            _shapes.Argb = _shapeColour;
+            _shapes.Argb = ColourForShape(_shapes.Kind);
             _shapes.Changed = () => { if (_page == "shapes") ShowPageNow("shapes"); _map.Invalidate(); };
             _shapes.Finished = ShapeFinished;
             _map.Drawing = _shapes;
@@ -1685,6 +1685,11 @@ namespace ArmaTakMap
             _map.Select(ev.Uid);
         }
 
+        /// <summary>A support by fire position is a friendly task, so it starts in friendly blue; the shapes have
+        /// their own colour.</summary>
+        int ColourForShape(string kind) => kind == ShapeTool.SupportByFire ? _taskColour : _shapeColour;
+        int _taskColour = unchecked((int)0xFF0060FF);
+
         void BuildShapesPage()
         {
             Side.Title = "Shapes";
@@ -1695,10 +1700,11 @@ namespace ArmaTakMap
                 Side.Button((_shapes.Kind == kind ? "● " : "○ ") + ShapeTool.Names[kind], () =>
                 {
                     _shapes.SetKind(kind);
+                    _shapes.Argb = ColourForShape(kind);
                     _settings.Shape = kind; _settings.Save();   // the last shape is remembered
                     if (_map.Drawing == null) { _map.Drawing = _shapes; _map.DrawingEnded = EndShapes; }
                     ShowPageNow("shapes");
-                }, _shapes.Kind == kind, half: kind != "free");
+                }, _shapes.Kind == kind, half: kind != "free" && kind != ShapeTool.SupportByFire);
             }
             Side.Text(_map.Drawing != null ? _shapes.Hint : "Pick a shape to draw.", Color.Gainsboro, 13);
             if (_shapes.CanFinish) Side.Button("Finish", () => _shapes.Finish(), true, half: true);
@@ -1707,7 +1713,11 @@ namespace ArmaTakMap
             foreach (var (cname, argb) in MarkerColours)
             {
                 int a = argb;
-                Side.Button(cname, () => { _shapeColour = a; _shapes.Argb = a; ShowPageNow("shapes"); _map.Invalidate(); }, _shapeColour == a, half: true);
+                Side.Button(cname, () =>
+                {
+                    if (_shapes.Kind == ShapeTool.SupportByFire) _taskColour = a; else _shapeColour = a;
+                    _shapes.Argb = a; ShowPageNow("shapes"); _map.Invalidate();
+                }, ColourForShape(_shapes.Kind) == a, half: true);
             }
             Side.Button("Stop drawing", EndShapes);
             Side.Text("Every shape is drawn with taps, so it works in the tablet. When it is finished it goes to ArmaTAK, which draws it on the Arma map, and its page opens to name it, change its colour or delete it.", Color.Gray, 12);
@@ -1738,13 +1748,18 @@ namespace ArmaTakMap
         {
             string xml = CotWriter.For(ev);
             bool mission = toMission || _settings.AutoPublish || MissionUids.Contains(ev.Uid);
-            bool viaTak = mission ? _tak.SendShared(xml) : _tak.Send(xml);
-            if (viaTak && mission && _tak.PublishMission != null && MissionUids.Add(ev.Uid))
+            int listed = MissionUids.Count;
+            bool viaTak = _tak.SendMark(ev.Uid, xml, mission, MissionUids, out string into);
+            if (MissionUids.Count > listed)
             {
                 SaveMissionUids();
-                AppLog.Info($"Into TAK mission {_tak.PublishMission}: {AppLog.Name(ev.Callsign)} ({ev.Type}, uid {AppLog.Uid(ev.Uid)})");
+                AppLog.Info($"Into TAK mission {into}: {AppLog.Name(ev.Callsign)} ({ev.Type}, uid {AppLog.Uid(ev.Uid)})");
             }
             else if (viaTak && !mission) AppLog.Info($"Sent live only (AutoPublish off, not in the mission): {AppLog.Name(ev.Callsign)} (uid {AppLog.Uid(ev.Uid)})");
+            else if (viaTak && into == null && _tak.PublishMission != null) AppLog.Info($"Sent live only ({_tak.WhyNotShared(_tak.PublishMission)}): {AppLog.Name(ev.Callsign)} (uid {AppLog.Uid(ev.Uid)})");
+            // Publish says when it could not do what it says.
+            if (toMission && into == null && _settings.TakServer && _tak.Profile?.IsEmpty == false)
+                Toast($"Not put into the mission: {_tak.WhyNotShared(_tak.PublishMission) ?? "it could not be sent"}." + (viaTak ? " Sent live only." : ""));
             string err = viaTak ? null : CotWriter.Send(_settings.ChatHost, _settings.ChatPort, xml);
             _store.ApplyPackage(MinePackage, new[] { ev });
             SaveMarkers();
@@ -1827,7 +1842,11 @@ namespace ArmaTakMap
                 Side.Button(cname, () =>
                 {
                     ev.StrokeArgb = a; if (ev.IsDrawing) ev.FillArgb = a & 0x00FFFFFF; else _markerColour = a;
-                    if (ev.IsMeasure) _measure.Argb = a; else if (ev.IsDrawing) { _shapeColour = a; _shapes.Argb = a; }
+                    if (ev.IsMeasure) _measure.Argb = a; else if (ev.IsDrawing)
+                    {
+                        if (ev.Sidc == ShapeTool.SupportByFireSidc) _taskColour = a; else _shapeColour = a;
+                        _shapes.Argb = ColourForShape(_shapes.Kind);
+                    }
                     PublishMarker(ev); ShowPageNow("details");
                 }, ev.StrokeArgb == a, half: true);
             }
@@ -2215,10 +2234,11 @@ namespace ArmaTakMap
             // Joining or leaving an Arma mission switches between ArmaTAK's account and the built-in one.
             if (DateTime.UtcNow - _takChosenAt > TimeSpan.FromSeconds(2)) UseTakServer();
             // On the TAK Server, our position goes there too, so TAK users and Zeus see us.
-            if (_tak.Connected && _store.Self?.Event is CotEvent me && DateTime.UtcNow - _takSelfSent > TimeSpan.FromSeconds(5))
+            // A new connection gets it at once: that is how the server learns who we are.
+            if (_tak.Connected && _store.Self?.Event is CotEvent me && (_tak.RegisteredUid == null || DateTime.UtcNow - _takSelfSent > TimeSpan.FromSeconds(5)))
             {
                 _takSelfSent = DateTime.UtcNow;
-                _tak.Send(TakFraming.SelfReport(me, MyName, Settings.AppVersion));
+                _tak.SendSelf(me.Uid, TakFraming.SelfReport(me, MyName, Settings.AppVersion));
             }
             // Tell ArmaTAK when we are on the TAK Server (every 30 s, and at once when that changes), so its relays
             // stop doubling what the server already carries.

@@ -3,8 +3,19 @@
 What changed in each TABTAK version, newest first. Downloads are on the
 [Releases page](https://github.com/CSQN-Mod-Team/TABTAK-Public/releases). Add a section here with every version bump.
 
-## Not yet released
+## Not released yet
 
+- **Support by fire.** Shapes > **Support by fire** draws the MIL-STD-2525C task with four taps: both ends of the firing
+  position, then where each arrow points. It is shared like any other shape, and TABTAK draws one from somebody else
+  as the symbol rather than as a filled area.
+- **On a TAK Server, direct chat to TABTAK users arrives, and markers reach the Data Sync mission.** The server never
+  learned which user a TABTAK connection was, so it threw both away. It learns it from your position: until TABTAK has
+  one, markers go out live but not into the mission. When your id changes, on joining or leaving an Arma mission,
+  TABTAK connects to the server again by itself.
+- **Publish works after moving a mark.** When a mark can't go into the mission, it is sent live and TABTAK says so.
+- A mark that was moved no longer jumps back to its old place when the mission is read again.
+- Other TAK users on the server now count TABTAK users as players, in Layer filter too, and their positions go stale
+  when they stop.
 - **Hide the tools you don't use.** Edit top bar > **Hide tools**, then tap a tool: it leaves the Tools menu and the top
   bar. Edit top bar still shows hidden tools, faded, so you can add them back.
 
