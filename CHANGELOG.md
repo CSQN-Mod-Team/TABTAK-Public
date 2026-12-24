@@ -14,6 +14,8 @@ What changed in each TABTAK version, newest first. Downloads are on the
   taken out of the log, the settings, the error and the picture before the report is saved. The same name gets the same
   stand-in, such as (name 3), all through one report. A log written by an older TABTAK is left out. What you type
   stays as it is, and your callsign is no longer filled in for you.
+- **The map draws faster with many contacts.** Names and symbols are kept as finished pictures instead of being drawn anew
+  each time, and trails are plain lines instead of dotted ones.
 
 ## 0.9.51 (2026-12-24)
 
