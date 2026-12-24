@@ -124,6 +124,7 @@ namespace ArmaTakMap
             _map.MapContextItems = (lat, lon) => NavMapContextItems(lat, lon).Concat(PluginMapContextItems(lat, lon)).ToList();
             _map.HoldToPoint = _settings.HoldToPoint;
             _map.HoldPoint = HoldPoint;
+            _map.PointerTool = StartPointer;
             _map.HoldPointEnd = () => { if (_dpHeld) { _dpHeld = false; StopPointer(); } };
         }
 
