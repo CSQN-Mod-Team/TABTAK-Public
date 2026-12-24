@@ -293,7 +293,7 @@ namespace ArmaTakMap
             var st = g.Save();
             g.SmoothingMode = SmoothingMode.AntiAlias;
             // Where an arrow may sit: clear of the top bar, the left buttons and the readouts along the bottom.
-            var inset = RectangleF.FromLTRB(S(74), S(70), VW - S(26), Height - S(112));
+            var inset = RectangleF.FromLTRB(S(74), S(ScreenMode ? 112 : 70), VW - S(26), Height - S(112));
             var centre = new PointF(VW / 2f, Height / 2f);
             foreach (var n in Nav)
             {

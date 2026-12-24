@@ -276,6 +276,7 @@ namespace ArmaTakMap
             // keep the point under the cursor fixed
             var after = View.ToScreen(lat, lon);
             Pan(after.X - p.X, after.Y - p.Y);
+            if (ScreenMode && FollowSelf) CenterOnSelf();   // you stay where you are drawn
         }
 
         public void Pan(double dx, double dy)
@@ -311,7 +312,9 @@ namespace ArmaTakMap
         {
             var self = Store?.Self;
             if (self == null) return false;
-            CenterOn(self.Event.Lat, self.Event.Lon);
+            CenterOnOwn(self.Event.Lat, self.Event.Lon);
+            Invalidate();
+            ViewChanged?.Invoke();
             return true;
         }
 
@@ -882,7 +885,7 @@ namespace ArmaTakMap
             if (FollowSelf)
             {
                 var self = tracks.FirstOrDefault(t => t.Event.Uid == Store.SelfUid);
-                if (self != null) { View.CenterLat = self.Event.Lat; View.CenterLon = self.Event.Lon; }
+                if (self != null) CenterOnOwn(self.Event.Lat, self.Event.Lon);
             }
             else if (FollowTarget)
             {

@@ -19,6 +19,11 @@ static partial class Program
         Call(Form, "ClosePanel"); Pump(100);
         var factoryWas = MainForm.ScreenMemory; string imageryWas = Cfg.Imagery;
         Store.Clear();
+        // Clear contacts keeps what is saved on the tablet, so shapes drawn by earlier checks are still on the map. A shape
+        // has no symbol and its name starts at its first point, so the checks below, which count every item's point, start
+        // without them. Drawn shapes get checks of their own further down, and these are put back at the end.
+        var kept = Store.Snapshot().Where(t => t.Package != null).ToList();
+        foreach (var t in kept) Store.Remove(t.Event.Uid);
         Call(Form, "TryLoadImagery", Path.Combine(Repo, "tests", "data", "img", "demo.png"), true);
         Send(Cfg.SelfPort, Ev("SELF-1", "a-f-G-U-C", lat, lon, "Viper 1-1", "<track course=\"72\" speed=\"1\"/>"));
         WaitFor(() => Store.Self != null);
@@ -68,6 +73,11 @@ static partial class Program
         PointF Mid(RectangleF r) => new PointF(r.X + r.Width / 2, r.Y + r.Height / 2);
         void Button(string id) => Press(Mid(V().ScreenButtons.First(b => b.Id == id).Rect));
         double Bright() { using (var b = Picture()) { double sum = 0; int n = 0; for (int y = 0; y < b.Height; y += 5) for (int x = 0; x < b.Width; x += 5) { var c = b.GetPixel(x, y); sum += c.R + c.G + c.B; n++; } return sum / n / 3; } }
+        bool Own(double la, double lo)   // you are a little above the middle
+        {
+            var p = V().View.ToScreen(la, lo);
+            return Math.Abs(p.X - Got().Width / 2f) < 1.5f && Math.Abs(p.Y - Got().Height * MapView.ScreenSelfAt) < 1.5f;
+        }
         bool Centre(double la, double lo) => Math.Abs(V().View.CenterLat - la) < 2e-5 && Math.Abs(V().View.CenterLon - lo) < 2e-5;
 
         try
@@ -81,7 +91,7 @@ static partial class Program
             Ask(0, 0);
             Check(area, "asked for a picture: 1024 x 827 when no size is given", () => Frame() == 1 && Got() == new Size(1024, 827));
             Check(area, "the picture goes into the slot that was not in front, then front switches", () => Front() == 1);
-            Check(area, "the screen starts locked to yourself at the window map's zoom", () => V().FollowSelf && Centre(lat, lon) && V().View.Zoom == Map.View.Zoom);
+            Check(area, "the screen starts locked to yourself at the window map's zoom", () => V().FollowSelf && Own(lat, lon) && V().View.Zoom == Map.View.Zoom);
             Look();
             Check(area, "the next picture uses the other slot and the counter goes up", () => Front() == 0 && Frame() == 2);
             Step(100);
@@ -114,15 +124,27 @@ static partial class Program
             Check(area, "an input index far ahead: only the last 32 entries are taken", () => mem.Read(GameScreen.ReadAt) == mem.Read(GameScreen.WriteAt) && V().PaintErrors == 0);
             V().FollowSelf = true; V().View.Zoom = 15; V().SelectedUid = null; V().LightChoice = 0; Look();
 
+            var rest = V().ScreenButtons.Select(b => b.Rect).ToList();
+            RectangleF Of(string id) => V().ScreenButtons.First(b => b.Id == id).Rect;
+            Check(area, "the strip is along the top, the full width", () => V().ScreenStripRect.Top == 0 && V().ScreenStripRect.Left == 0
+                && Math.Abs(V().ScreenStripRect.Width - Got().Width) < 1);
+            Check(area, "every button is below the strip and above the lowest quarter; locate, + and - at the left, day/night at the right",
+                () => rest.All(r => r.Top > V().ScreenStripRect.Bottom && r.Bottom < Got().Height * 0.75f)
+                    && new[] { "self", "in", "out" }.All(i => Of(i).Right < 160) && Of("light").Right > Got().Width - 40);
+            Check(area, "the scale bar is at the right, below the middle and above the lowest quarter", () => V().ScreenScaleRect.Top > Got().Height * 0.5f
+                && V().ScreenScaleRect.Bottom < Got().Height * 0.75f && V().ScreenScaleRect.Right >= Got().Width - 2);
+            Console.WriteLine("button centres at 1024 x 827: " + string.Join(", ", V().ScreenButtons.Select(b =>
+                $"{b.Id} {(b.Rect.X + b.Rect.Width / 2) / 1024:0.000} {(b.Rect.Y + b.Rect.Height / 2) / 827:0.000}")));
+
             // ---- buttons ----
             Check(area, "buttons on the screen: locate, +, -, day/night and nothing else", () => string.Join(",", V().ScreenButtons.Select(b => b.Id)) == "self,in,out,light"
                 && V().ScreenButtons.All(b => b.Rect.Width >= 90 && b.Rect.Height >= 90) && V().ScreenButtons[3].Rect.Right > 980);
             double z = V().View.Zoom; Button("in");
-            Check(area, "+ zooms in, still on yourself", () => V().View.Zoom == z + 1 && V().FollowSelf && Centre(lat, lon));
+            Check(area, "+ zooms in, still on yourself", () => V().View.Zoom == z + 1 && V().FollowSelf && Own(lat, lon));
             Button("out");
             Check(area, "- zooms out", () => V().View.Zoom == z);
             Input(2, 3);
-            Check(area, "the game's zoom: three half steps in, about the centre", () => V().View.Zoom == z + 1.5 && Centre(lat, lon));
+            Check(area, "the game's zoom: three half steps in, still on yourself", () => V().View.Zoom == z + 1.5 && Own(lat, lon));
             Input(2, -3);
             Input(2, int.MaxValue); Input(2, int.MaxValue); Input(2, int.MaxValue); Input(2, int.MaxValue);
             Check(area, "zoom stays within the window map's range", () => V().View.Zoom <= 22);
@@ -166,6 +188,18 @@ static partial class Program
             }
             Check(area, "no name covers another name, a symbol, your position, a button or the strip", Clear);
             Save("crowd");
+            Check(area, "every name's pill has the same height", () => V().ScreenNames.Select(n => Math.Round(n.Rect.Height, 1)).Distinct().Count() == 1);
+            Check(area, "capital letters and figures sit in the middle of their pill", () =>
+            {
+                var r = V().ScreenNames.First(n => n.Text.StartsWith("OBJ ")).Rect;   // no letter below the line
+                using (var b = Picture())
+                {
+                    int top = int.MaxValue, bottom = 0;
+                    for (int y = (int)r.Top + 1; y < r.Bottom - 1; y++)
+                        for (int x = (int)r.Left + 6; x < r.Right - 6; x++) { var c = b.GetPixel(x, y); if (c.R > 180 && c.G > 180 && c.B > 180) { top = Math.Min(top, y); bottom = y; } }
+                    return top < bottom && Math.Abs((top - r.Top) - (r.Bottom - 1 - bottom)) <= 3;
+                }
+            });
             mem.Write(GameScreen.LightAt, 1); Look(); Save("crowd-dusk");
             mem.Write(GameScreen.LightAt, 2); Look(); Save("crowd-night");
             mem.Write(GameScreen.LightAt, 0); Look();
@@ -183,19 +217,21 @@ static partial class Program
                 && V().ScreenStrip[1].Contains(GeoMath.FormatDistance(GeoMath.Distance(me.Lat, me.Lon, t8.Lat, t8.Lon)))
                 && V().ScreenStrip[1].Contains(Bearings.Format(GeoMath.Bearing(me.Lat, me.Lon, t8.Lat, t8.Lon), me.Lat, me.Lon)));
             Check(area, "the selected one always has its name", () => V().ScreenNames.Any(n => n.Text == t8.Callsign));
+            Check(area, "the strip's second line moves no button", () => V().ScreenButtons.Select(b => b.Rect).SequenceEqual(rest)
+                && V().ScreenStripRect.Bottom < rest.Min(r => r.Top));
             Save("selected");
             Press(pick);
             Check(area, "a press on the selected one lets it go", () => V().SelectedUid == null && V().ScreenStrip.Count == 1);
             Press(pick); Press(Mid(V().ScreenStripRect));
             Check(area, "so does a press on the strip", () => V().SelectedUid == null);
 
-            var spot = new PointF(900, 200);
+            var spot = new PointF(900, 450);
             V().View.FromScreen((int)spot.X, (int)spot.Y, out double wantLat, out double wantLon);
             Press(spot);
             Check(area, "a press on empty map centres there and unlocks", () => !V().FollowSelf && Centre(wantLat, wantLon) && V().SelectedUid == null);
             Check(area, "the window map stays where it was", () => Map.FollowSelf);
             Button("self");
-            Check(area, "locate locks on yourself again", () => V().FollowSelf && Centre(lat, lon));
+            Check(area, "locate locks on yourself again", () => V().FollowSelf && Own(lat, lon));
             Button("self");
             Check(area, "a second press keeps it locked", () => V().FollowSelf);
 
@@ -213,6 +249,7 @@ static partial class Program
             Map.AlertBanners = new List<AlertBanner> { new AlertBanner { Text = "Troops in contact: Alpha 1-2, 35S LD 12345 67890, 450 m, 090°T from you" } };
             Look();
             Check(area, "an emergency alert is one red line between the buttons", () => V().ScreenBannerRect.Width > 500 && V().ScreenBannerRect.Height < 100 && Clear()
+                && V().ScreenBannerRect.Top > V().ScreenStripRect.Bottom
                 && !V().ScreenButtons.Any(b => b.Rect.IntersectsWith(V().ScreenBannerRect)));
             Save("alert");
             Map.AlertBanners = new List<AlertBanner>();
@@ -228,6 +265,30 @@ static partial class Program
             Check(area, "grid lines as on the window map", () => V().LastGrid != null && V().LastGrid.Lines.Count > 0);
             Save("grid");
             Map.ShowMgrsGrid = false;
+
+            // ---- shapes drawn on the tablet ----
+            var shapes = kept.Where(t => t.Event.IsDrawing).Select(t => t.Event).ToList();
+            {   // and two more in the middle of the crowd: a line under the names around you, and a box
+                CotEvent Shape(string uid, string name, params (double, double)[] points)
+                {
+                    var e = new CotEvent { Uid = uid, Type = "u-d-f", Callsign = name };
+                    foreach (var (x, y) in points) { V().View.FromScreen(x, y, out double la, out double lo); e.Points.Add(new GeoPoint(la, lo)); }
+                    e.Lat = e.Points[0].Lat; e.Lon = e.Points[0].Lon;
+                    return e;
+                }
+                shapes.Add(Shape("GS-LINE", "Phase line", (460, 640), (620, 470), (900, 420)));
+                shapes.Add(Shape("GS-BOX", "Box", (200, 450), (330, 450), (330, 560), (200, 560), (200, 450)));
+            }
+            Store.ApplyPackage("gamescreen-shapes", shapes); Look();
+            Check(area, $"with {shapes.Count} drawn shapes: no name covers a name, a symbol, a contact's point, a button, the scale bar or the strip", () =>
+            {
+                var names = V().ScreenNames.Select(n => n.Rect).ToList();
+                var others = V().ScreenButtons.Select(b => b.Rect).Concat(new[] { V().ScreenStripRect, V().ScreenScaleRect }).Concat(V().ScreenSymbols.Select(x => x.Rect)).ToList();
+                return names.Count >= 10 && !names.Where((r, i) => names.Skip(i + 1).Any(q => q.IntersectsWith(r))).Any() && !names.Any(r => others.Any(o => o.IntersectsWith(r)))
+                    && !names.Any(r => Store.Snapshot().Any(t => !t.Event.IsDrawing && r.Contains(V().View.ToScreen(t.Event.Lat, t.Event.Lon))));
+            });
+            Save("shapes");
+            Store.RemovePackage("gamescreen-shapes");
 
             V().FollowSelf = true; Look();
             var times = new List<double>();
@@ -265,6 +326,7 @@ static partial class Program
             Map.Layers.RemoveAll(l => { if (l is ReliefLayer) return false; l.Dispose(); return true; });
             if (!string.IsNullOrEmpty(imageryWas)) Call(Form, "TryLoadImagery", imageryWas, true);
             Map.FollowSelf = false;
+            foreach (var p in kept.GroupBy(t => t.Package)) Store.ApplyPackage(p.Key, p.Select(t => t.Event));
         }
     }
 }

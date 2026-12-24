@@ -15,6 +15,8 @@ namespace ArmaTakMap
     {
         /// <summary>Design width of the screen layout, in units.</summary>
         public const float ScreenWidth = 440f;
+        /// <summary>Where you are drawn while locked on yourself, as a share of the picture's height.</summary>
+        public const float ScreenSelfAt = 0.45f;
         /// <summary>This view is a screen inside the game. Set before its first drawing.</summary>
         public bool ScreenMode;
         /// <summary>Light from the game: 0 day, 1 dusk, 2 night.</summary>
@@ -36,6 +38,26 @@ namespace ArmaTakMap
         readonly List<NameAt> _screenNames = new List<NameAt>();
         readonly List<RectangleF> _blocked = new List<RectangleF>();   // alert and navigation labels: no name over them
         RectangleF _lastIcon;
+        float _pillDpi, _pillMiddle;
+        // The strip's font; Windows' generic sans (Microsoft Sans Serif) sits badly in the pills.
+        static readonly FontFamily ScreenNameFont = FindScreenNameFont();
+
+        static FontFamily FindScreenNameFont()
+        {
+            try { var f = new FontFamily("Segoe UI"); if (f.IsStyleAvailable(FontStyle.Bold)) return f; }
+            catch (ArgumentException) { }
+            return FontFamily.GenericSansSerif;
+        }
+
+        /// <summary>Puts the view so that you are a little above the middle: from a seat in a vehicle the bottom of the
+        /// tablet is out of sight.</summary>
+        void CenterOnOwn(double lat, double lon)
+        {
+            View.CenterLat = lat; View.CenterLon = lon;
+            if (!ScreenMode) return;
+            View.FromScreen(View.Width / 2.0, View.Height * (1 - ScreenSelfAt), out double la, out double lo);
+            View.CenterLat = la; View.CenterLon = lo;
+        }
 
         /// <summary>Draws the screen into a picture, through the same OnPaint as the window (and its guards).</summary>
         public void DrawScreen(Bitmap b)
@@ -100,7 +122,17 @@ namespace ArmaTakMap
             if (ShowLabels) _screenNames.Add(new NameAt { Uid = e.Uid, Text = e.DisplayName, At = p, Symbol = box, Alpha = 255, Rank = 1 });
         }
 
-        RectangleF Pill(RectangleF letters) => RectangleF.FromLTRB(letters.Left - S(3), S(14) * 0.1f, letters.Right + S(3), S(14) * 1.4f);
+        /// <summary>The dark pill behind a name: the same height for every name, its middle that of a capital letter,
+        /// whatever the font's own spacing is.</summary>
+        RectangleF Pill(RectangleF letters)
+        {
+            if (_pillDpi != _dpi)
+            {
+                using (var path = LabelPath("H")) { var h = path.GetBounds(); _pillMiddle = h.Top + h.Height / 2; }
+                _pillDpi = _dpi;
+            }
+            return RectangleF.FromLTRB(letters.Left - S(3), _pillMiddle - S(9.5f), letters.Right + S(3), _pillMiddle + S(9.5f));
+        }
 
         /// <summary>Everything of the screen that is not the map itself. Called in place of the window's chrome.</summary>
         void DrawScreenChrome(Graphics g, Track me, List<Track> all)
@@ -110,7 +142,8 @@ namespace ArmaTakMap
 
             // ---- where the buttons, strip, scale bar and banner go ----
             ScreenButtons.Clear();
-            float d = S(44), x = S(10), y = S(10);
+            // The strip is along the top. The buttons stay below the room for its two lines, so none moves when the second shows.
+            float lh = S(23), d = S(44), x = S(10), y = lh * 2 + S(16);
             var loc = new RectangleF(x, y, d, d);
             var zin = new RectangleF(x, loc.Bottom + S(12), d, d);
             var zout = new RectangleF(x, zin.Bottom + S(5), d, d);
@@ -122,13 +155,13 @@ namespace ArmaTakMap
             ScreenStrip.Clear();
             ScreenStrip.Add(string.Join("  ", own.Select(o => o.Text)));
             if (other != null) ScreenStrip.Add(string.Join("  ", other));
-            float lh = S(23), stripH = lh * ScreenStrip.Count + S(8);
-            ScreenStripRect = new RectangleF(0, Height - stripH, VW, stripH);
+            ScreenStripRect = new RectangleF(0, 0, VW, lh * ScreenStrip.Count + S(8));
 
             double nice = ScaleLength(View.MetersPerPixel);
             float len = (float)(nice / View.MetersPerPixel);
-            var scaleAt = new PointF(VW - len - S(14), ScreenStripRect.Top - S(10));
-            ScreenScaleRect = RectangleF.FromLTRB(scaleAt.X - S(6), scaleAt.Y - S(12), VW, ScreenStripRect.Top);
+            // At the right, above the lowest quarter; on a low picture, below the day/night button.
+            var scaleAt = new PointF(VW - len - S(14), Math.Max(Height * 0.7f, light.Bottom + S(24)));
+            ScreenScaleRect = RectangleF.FromLTRB(scaleAt.X - S(6), scaleAt.Y - S(12), VW, scaleAt.Y + S(10));
             ScreenBannerRect = AlertBanners != null && AlertBanners.Count > 0 && !NoNames
                 ? RectangleF.FromLTRB(loc.Right + S(10), y, light.Left - S(10), y + S(32)) : RectangleF.Empty;
 
@@ -276,7 +309,7 @@ namespace ArmaTakMap
         {
             var r = ScreenStripRect;
             using (var b = new SolidBrush(Color.FromArgb(235, 8, 10, 14))) g.FillRectangle(b, r);
-            using (var pen = new Pen(Color.FromArgb(120, 40, 200, 70), S(1.5f))) g.DrawLine(pen, r.Left, r.Top, r.Right, r.Top);
+            using (var pen = new Pen(Color.FromArgb(120, 40, 200, 70), S(1.5f))) g.DrawLine(pen, r.Left, r.Bottom, r.Right, r.Bottom);
             float y = r.Y + S(4);
             using (var fmt = new StringFormat(StringFormat.GenericTypographic) { FormatFlags = StringFormatFlags.NoWrap | StringFormatFlags.MeasureTrailingSpaces })
             {
