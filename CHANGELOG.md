@@ -3,6 +3,17 @@
 What changed in each TABTAK version, newest first. Downloads are on the
 [Releases page](https://github.com/CSQN-Mod-Team/TABTAK-Public/releases). Add a section here with every version bump.
 
+## Unreleased
+
+- **On a TAK Server, direct chat to TABTAK users arrives, and markers reach the Data Sync mission.** The server never
+  learned which user a TABTAK connection was, so it threw both away. It learns it from your position: until TABTAK has
+  one, markers go out live but not into the mission. When your id changes, on joining or leaving an Arma mission,
+  TABTAK connects to the server again by itself.
+- **Publish works after moving a mark.** When a mark can't go into the mission, it is sent live and TABTAK says so.
+- A mark that was moved no longer jumps back to its old place when the mission is read again.
+- Other TAK users on the server now count TABTAK users as players, in Layer filter too, and their positions go stale
+  when they stop.
+
 ## 0.9.52 (2026-12-24)
 
 - **Anonymous usage data, only if you say yes.** The first start of this version asks once. With Yes, TABTAK sends one

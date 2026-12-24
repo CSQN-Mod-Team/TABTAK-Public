@@ -865,11 +865,31 @@ static class T
         Check(rl != null && UpdateCheck.SafePage(rl.Url), "update: repository latest.json readable (" + rl?.Version + ")");
         Check(rl != null && (rl.CanInstall || !File.ReadAllText(repoLatest).Contains("\"download\"")), "update: a download in latest.json is one TABTAK accepts (right version, address, size, SHA-256 and signature)");
 
+        MissionReread();
         TakHealthTests.Run(Check);
         UsageTests.Run(Check);
         ScrubTests.Run(Check);
         try { TakStandIn.Run(Check); }
         catch (Exception ex) { Check(false, "TAK Server stand-in: " + ex); }
+    }
+
+    /// <summary>A Data Sync mission read again holds what was last stored there, which can be older than what came live.</summary>
+    static void MissionReread()
+    {
+        var t0 = DateTime.UtcNow.AddMinutes(-10);
+        CotEvent At(double lat, int minute) => new CotEvent { Uid = "m-1", Type = "b-m-p-s-m", How = "h-g-i-g-o", Callsign = "RP", Lat = lat, Lon = 25.2, Time = t0.AddMinutes(minute), Stale = t0.AddDays(1) };
+        var st = new TrackStore();
+        double Lat() => st.Snapshot().Single().Event.Lat;
+        st.ApplyMission("A", new[] { At(1, 0) });
+        st.Apply(At(2, 1), FeedRole.Team, fromServer: true);
+        st.ApplyMission("A", new[] { At(1, 0) });
+        Check(Lat() == 2, "mission re-read: an old position does not come back over a newer live one");
+        st.ApplyMission("A", new[] { At(3, 2) });
+        Check(Lat() == 3, "mission re-read: a newer position in the mission is taken");
+        st.Apply(At(4, 3), FeedRole.Team, fromServer: true);
+        st.ApplyMission("A", new[] { At(3, 2) });
+        st.ApplyMission("A", new CotEvent[0]);
+        Check(st.Snapshot().Count == 0, "mission re-read: a mark moved live still goes when it is removed from the mission");
     }
 
     /// <summary>A position entered by hand, for a user with no GPS (TrackStore.SetManual).</summary>
@@ -895,7 +915,7 @@ static class T
         string gpsRep = TakFraming.SelfReport(Me("S", 32), "Hawg 1", "0.9.50");
         Check(CotParser.Parse(gpsRep).Single() is CotEvent gr2 && gr2.DrawnSidc == null && gr2.Type == Me("S", 32).Type && !gpsRep.Contains("role=\"HQ\""), "manual position: with GPS the normal symbol and role");
         Check(gpsRep.Contains("how=\"m-g\"") && !gpsRep.Contains("precisionlocation") && !gpsRep.Contains("<remarks"), "manual position: a GPS report is unchanged");
-        Check(!CotParser.Parse(rep.Replace("<takv", "<x")).Single().IsLive, "manual position: a hand-placed marker (no takv) is still a mark");
+        Check(!CotParser.Parse(rep.Replace("<takv", "<x").Replace(" endpoint=\"*:-1:stcp\"", "")).Single().IsLive, "manual position: a hand-placed marker (no takv) is still a mark");
         st.Apply(read, FeedRole.Team);
         Check(st.ManualActive && st.Self.ExpiresUtc == DateTime.MaxValue, "manual position: our own report coming back changes nothing");
         st.Apply(new CotEvent { Uid = "x", Type = "t-x-d-d", DeleteTarget = "TABTAK-PC" }, FeedRole.Team);
