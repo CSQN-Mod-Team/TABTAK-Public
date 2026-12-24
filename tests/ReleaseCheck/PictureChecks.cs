@@ -136,7 +136,7 @@ static partial class Program
         // A name of many thousand letters, by mistake or on purpose, is no picture to keep.
         tracks.Clear(); Put("LONG", "a-f-G-U-C-I", 500, 350, new string('M', 20000));
         int errors = m.PaintErrors; Paint();
-        Check("pictures", "a name of 20,000 letters is drawn as far as the screen goes", () => m.PaintErrors == errors && Fraction(shot, new Rectangle(530, 345, 460, 8), c => c.R > 180) > 0.4);
+        Check("pictures", "a name of 20,000 letters is drawn as far as the screen goes", () => m.PaintErrors == errors && Enumerable.Range(0, 23).All(i => Fraction(shot, new Rectangle(530 + i * 20, 345, 20, 8), c => c.R > 180) > 0));
 
         // Trails: a plain thin line. This one goes right, turns back sharply and ends at the contact.
         tracks.Clear();
