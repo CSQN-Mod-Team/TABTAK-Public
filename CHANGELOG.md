@@ -3,6 +3,11 @@
 What changed in each TABTAK version, newest first. Downloads are on the
 [Releases page](https://github.com/CSQN-Mod-Team/TABTAK-Public/releases). Add a section here with every version bump.
 
+## Not released yet
+
+- **Screens inside Arma.** Turn it on under Settings to see your map on tablet screens in the game, laid out to be read
+  small. It needs an ArmaTAK version that shows them.
+
 ## 0.9.52 (2026-12-24)
 
 - **Anonymous usage data, only if you say yes.** The first start of this version asks once. With Yes, TABTAK sends one

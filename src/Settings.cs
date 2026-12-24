@@ -142,6 +142,8 @@ namespace ArmaTakMap
         public bool HoldToPoint = false;
         /// <summary>While the tablet is docked (small over the game) the map stays on yourself; see DockWatch.</summary>
         public bool DockedFollow = true;
+        /// <summary>The map on tablet screens inside Arma (GameScreen.cs); needs an ArmaTAK version that shows them.</summary>
+        public bool GameScreen = false;
         /// <summary>v0.9.51: the banner about TABTAK's old tablet entry has been shown. It shows once.</summary>
         public bool TabletEntryNote = false;
         /// <summary>v0.9.37: look for a newer TABTAK at start and once a day (UpdateCheck=), from UpdateUrl=
@@ -326,6 +328,7 @@ namespace ArmaTakMap
             if (s.UsageData != "on" && s.UsageData != "off") s.UsageData = "ask";
             s.HoldToPoint = B("HoldToPoint", s.HoldToPoint);
             s.DockedFollow = B("DockedFollow", s.DockedFollow);
+            s.GameScreen = B("GameScreen", s.GameScreen);
             s.TabletEntryNote = B("TabletEntryNote", s.TabletEntryNote);
             s.UpdateCheck = B("UpdateCheck", s.UpdateCheck);
             s.MapSync = B("MapSync", s.MapSync);
@@ -494,6 +497,8 @@ namespace ArmaTakMap
                     "# Press and hold on an empty spot of the map to point there for everyone (digital pointer) until you let go",
                     "HoldToPoint=" + (HoldToPoint ? "true" : "false"),
                     "DockedFollow=" + (DockedFollow ? "true" : "false"),
+                    "# Show the map on tablet screens inside Arma (needs an ArmaTAK version that shows them)",
+                    "GameScreen=" + (GameScreen ? "true" : "false"),
                     "TabletEntryNote=" + (TabletEntryNote ? "true" : "false"),
                     "# Look for a newer TABTAK at start and once a day (installs one only when you press Update now)",
                     "UpdateCheck=" + (UpdateCheck ? "true" : "false"),

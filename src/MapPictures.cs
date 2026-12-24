@@ -43,7 +43,7 @@ namespace ArmaTakMap
         GraphicsPath LabelPath(string text)
         {
             var path = new GraphicsPath();
-            path.AddString(text, FontFamily.GenericSansSerif, (int)FontStyle.Bold, S(11), new PointF(0, 0), StringFormat.GenericDefault);
+            path.AddString(text, FontFamily.GenericSansSerif, (int)FontStyle.Bold, S(ScreenMode ? 14 : 11), new PointF(0, 0), StringFormat.GenericDefault);
             return path;
         }
 
@@ -64,9 +64,18 @@ namespace ArmaTakMap
                 {
                     if (label.Box.Width > S(600) || label.Box.Height > S(200)) { InkLabel(g, path, x, y, alpha); return; }   // too big to keep
                     int edge = (int)Math.Ceiling(S(1.5f)) + 1;   // half the width of the dark edge, and a pixel for its soft side
-                    var r = Rectangle.FromLTRB((int)Math.Floor(label.Box.Left) - edge, (int)Math.Floor(label.Box.Top) - edge, (int)Math.Ceiling(label.Box.Right) + edge, (int)Math.Ceiling(label.Box.Bottom) + edge);
+                    // On a screen inside the game a name sits on a dark pill, to be read over imagery.
+                    var box = ScreenMode ? Pill(label.Box) : label.Box;
+                    var r = Rectangle.FromLTRB((int)Math.Floor(box.Left) - edge, (int)Math.Floor(box.Top) - edge, (int)Math.Ceiling(box.Right) + edge, (int)Math.Ceiling(box.Bottom) + edge);
                     var image = new Bitmap(r.Width, r.Height, PixelFormat.Format32bppPArgb);
-                    using (var ig = Graphics.FromImage(image)) { ig.SmoothingMode = SmoothingMode.AntiAlias; InkLabel(ig, path, -r.X, -r.Y, alpha); }
+                    using (var ig = Graphics.FromImage(image))
+                    {
+                        ig.SmoothingMode = SmoothingMode.AntiAlias;
+                        if (ScreenMode)
+                            using (var pill = RoundRect(new RectangleF(box.X - r.X, box.Y - r.Y, box.Width, box.Height), S(5)))
+                            using (var back = new SolidBrush(Color.FromArgb(alpha * 185 / 255, 0, 0, 0))) ig.FillPath(back, pill);
+                        InkLabel(ig, path, -r.X, -r.Y, alpha);
+                    }
                     label.Image = image; label.Corner = r.Location; PicturesMade++;
                 }
             CopyPicture(g, label, x, y);
@@ -85,7 +94,7 @@ namespace ArmaTakMap
                 PicturesMade++;
             }
             icon.UsedIn = _paint;
-            return new RectangleF(CopyPicture(g, icon, dest.X, dest.Y), dest.Size);
+            return _lastIcon = new RectangleF(CopyPicture(g, icon, dest.X, dest.Y), dest.Size);
         }
 
         static void ScaleIcon(Graphics g, Image image, RectangleF dest, int alpha)

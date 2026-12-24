@@ -285,6 +285,10 @@ Only one copy runs at a time (it owns the UDP ports); launching it again brings 
 forward. If a port is taken (for example WinTAK on 4242), the status bar says so in orange. Change
 the port under **Settings** and in ArmaTAK's dialog.
 
+**Screens inside Arma** (`GameScreen=` in settings.ini, off unless you turn it on) shows your map on tablet screens in
+the game, in a simpler layout with large text, a few buttons and its own place and zoom. TABTAK must be running, and it
+needs an ArmaTAK version that shows these screens. TABTAK's own window stays as it is.
+
 ## Build
 
     cd src && dotnet build -c Release     # works on Windows or Linux (.NET 8 SDK)
