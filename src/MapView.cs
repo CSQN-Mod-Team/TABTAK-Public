@@ -2395,6 +2395,10 @@ namespace ArmaTakMap
     public class AlertBanner
     {
         public string Text;
+        /// <summary>For a screen inside the game, which has two lines for it: what and who, and where the alert is.
+        /// Null and NaN: the screen shows Text.</summary>
+        public string Title;
+        public double Lat = double.NaN, Lon = double.NaN;
         /// <summary>Our own alert (darker red, no ×).</summary>
         public bool Own;
         public Action Click;

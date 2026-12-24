@@ -136,6 +136,7 @@ namespace ArmaTakMap
                 banners.Add(new AlertBanner
                 {
                     Text = $"{a.Name}: {a.Callsign}{AlertWhere(a)}" + (shown.Count > 3 && a == shown[2] ? $"  (+{shown.Count - 3} more)" : ""),
+                    Title = $"{a.Name}: {a.Callsign}", Lat = a.Lat, Lon = a.Lon,
                     Click = () => ShowAlert(uid),
                     Dismiss = () => { _store.Emergencies.Dismiss(uid); _dirty = true; },
                 });

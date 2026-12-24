@@ -246,12 +246,41 @@ static partial class Program
             mem.Write(GameScreen.LookAt, 0);
 
             // ---- alerts, maps and elevation ----
-            Map.AlertBanners = new List<AlertBanner> { new AlertBanner { Text = "Troops in contact: Alpha 1-2, 35S LD 12345 67890, 450 m, 090°T from you" } };
+            // As the window makes them: the text of its own banner, and what, who and where for the screen.
+            AlertBanner Alert(string who, double la, double lo) => new AlertBanner { Text = "TROOPS IN CONTACT: " + who + " · 090°T  450 m", Title = "TROOPS IN CONTACT: " + who, Lat = la, Lon = lo };
+            var buttonsBefore = V().ScreenButtons.Select(b => b.Rect).ToList();
+            bool WhereShown(double la, double lo)
+            {
+                var me0 = Store.Self.Event; var lines = V().ScreenBannerLines;
+                return lines.Count == 2 && lines[1].Text == Mgrs.FromLatLon(la, lo) + "  " + GeoMath.FormatDistance(GeoMath.Distance(me0.Lat, me0.Lon, la, lo))
+                    + "  " + Bearings.Format(GeoMath.Bearing(me0.Lat, me0.Lon, la, lo), me0.Lat, me0.Lon)
+                    && lines.All(l => V().ScreenBannerRect.Contains(l.Rect)) && lines[0].Rect.Bottom <= lines[1].Rect.Top + 1;
+            }
+            bool Between() => V().ScreenBannerRect.Top > V().ScreenStripRect.Bottom && !V().ScreenButtons.Any(b => b.Rect.IntersectsWith(V().ScreenBannerRect));
+            Map.AlertBanners = new List<AlertBanner> { Alert("Alpha 1-2", 39.8535, 25.2095) };
             Look();
-            Check(area, "an emergency alert is one red line between the buttons", () => V().ScreenBannerRect.Width > 500 && V().ScreenBannerRect.Height < 100 && Clear()
-                && V().ScreenBannerRect.Top > V().ScreenStripRect.Bottom
-                && !V().ScreenButtons.Any(b => b.Rect.IntersectsWith(V().ScreenBannerRect)));
+            Check(area, "an emergency alert shows what and who, then grid, range and bearing on a second line", () => V().ScreenBannerLines[0].Text == "TROOPS IN CONTACT: Alpha 1-2"
+                && WhereShown(39.8535, 25.2095));
+            Check(area, "the alert is between the buttons, names keep clear of it and no button moved", () => Between() && Clear()
+                && V().ScreenButtons.Select(b => b.Rect).SequenceEqual(buttonsBefore));
             Save("alert");
+            var on = Mid(V().ScreenBannerRect); bool locked = V().FollowSelf; double cla = V().View.CenterLat, clo = V().View.CenterLon;
+            Press(on);
+            Check(area, "a press on the alert does nothing to the map", () => V().FollowSelf == locked && V().View.CenterLat == cla && V().View.CenterLon == clo && V().SelectedUid == null);
+            // The longest of each: a long call sign, a grid of wide letters on the other side of the world, two alerts.
+            Map.AlertBanners = new List<AlertBanner> { Alert("Reconnaissance Platoon Leader Whiskey", -33.8568, 151.2153), Alert("Alpha 1-3", 39.85, 25.2) };
+            foreach (var width in new[] { 1024, 400 })
+            {
+                Ask(width, width * 827 / 1024);
+                Check(area, $"at {width} wide: a long call sign is shortened, the count stays, grid, range and bearing are whole", () => V().ScreenBannerLines[0].Text.StartsWith("(2) TROOPS IN CONTACT")
+                    && V().ScreenBannerLines[0].Text.EndsWith("…") && WhereShown(-33.8568, 151.2153) && Between() && Clear());
+                Save("alert-long");
+            }
+            Ask(1024, 827);
+            Map.AlertBanners = new List<AlertBanner> { new AlertBanner { Own = true, Text = "YOUR TROOPS IN CONTACT ALERT IS OUT · sent every 5 s · tap to cancel it · NOT SENT: no network" } };
+            Look();
+            Check(area, "your own alert that was not sent says so in full", () => V().ScreenBannerLines.Last().Text.EndsWith("NOT SENT")
+                && V().ScreenBannerLines.All(l => V().ScreenBannerRect.Contains(l.Rect)));
             Map.AlertBanners = new List<AlertBanner>();
             var relief = new ReliefLayer(Path.Combine(Repo, "tests", "data", "demo_dem.asc"));
             Call(Form, "SetRelief", relief); Look();

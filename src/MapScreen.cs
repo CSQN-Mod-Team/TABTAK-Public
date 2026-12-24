@@ -33,6 +33,9 @@ namespace ArmaTakMap
         public readonly List<(string Id, RectangleF Rect)> ScreenButtons = new List<(string, RectangleF)>();
         public readonly List<string> ScreenStrip = new List<string>();
         public RectangleF ScreenStripRect, ScreenBannerRect, ScreenScaleRect;
+        /// <summary>The banner's lines as drawn (after any shortening), each with the room its letters take.</summary>
+        public readonly List<(string Text, RectangleF Rect)> ScreenBannerLines = new List<(string, RectangleF)>();
+        readonly List<float> _bannerSizes = new List<float>();
 
         sealed class NameAt { public string Uid, Text; public PointF At; public RectangleF Symbol; public int Alpha, Rank; }
         readonly List<NameAt> _screenNames = new List<NameAt>();
@@ -162,8 +165,7 @@ namespace ArmaTakMap
             // At the right, above the lowest quarter; on a low picture, below the day/night button.
             var scaleAt = new PointF(VW - len - S(14), Math.Max(Height * 0.7f, light.Bottom + S(24)));
             ScreenScaleRect = RectangleF.FromLTRB(scaleAt.X - S(6), scaleAt.Y - S(12), VW, scaleAt.Y + S(10));
-            ScreenBannerRect = AlertBanners != null && AlertBanners.Count > 0 && !NoNames
-                ? RectangleF.FromLTRB(loc.Right + S(10), y, light.Left - S(10), y + S(32)) : RectangleF.Empty;
+            LayoutScreenBanner(g, me?.Event, RectangleF.FromLTRB(loc.Right + S(10), y, light.Left - S(10), y));
 
             bool onButton = Gaze is Point at && ScreenButtons.Any(b => RectangleF.Inflate(b.Rect, S(3), S(3)).Contains(at));
             if (!onButton && Gaze is Point gp && !ScreenStripRect.Contains(gp)) DrawGaze(g, gp);   // under the names
@@ -347,28 +349,78 @@ namespace ArmaTakMap
             }
         }
 
+        /// <summary>One line when it all fits; else what and who on the first (shortened if it must be) and the grid,
+        /// range and bearing on the second, which is never shortened, only set smaller.</summary>
+        void LayoutScreenBanner(Graphics g, CotEvent me, RectangleF at)
+        {
+            ScreenBannerLines.Clear(); _bannerSizes.Clear();
+            ScreenBannerRect = RectangleF.Empty;
+            if (AlertBanners == null || AlertBanners.Count == 0 || NoNames) return;
+            var first = AlertBanners[0];
+            string what = (first.Title ?? first.Text).Replace('\n', ' '), rest = null, join = "  ";
+            if (first.Own)
+            {   // "sent every 5 s, tap to cancel" is for the window: nothing to tap here
+                if (what.Contains("NOT SENT")) { rest = "NOT SENT"; join = " · "; }
+                what = what.Split('·')[0].Trim();
+            }
+            else if (!double.IsNaN(first.Lat) && !double.IsNaN(first.Lon))
+            {
+                rest = Mgrs.FromLatLon(first.Lat, first.Lon);
+                if (me != null)
+                    rest += "  " + GeoMath.FormatDistance(GeoMath.Distance(me.Lat, me.Lon, first.Lat, first.Lon))
+                          + "  " + Bearings.Format(GeoMath.Bearing(me.Lat, me.Lon, first.Lat, first.Lon), me.Lat, me.Lon);
+                if (rest.Length == 0) rest = null;
+            }
+            if (AlertBanners.Count > 1) what = "(" + AlertBanners.Count + ") " + what;
+
+            float width = at.Width - S(16);
+            using (var fmt = new StringFormat(StringFormat.GenericTypographic) { FormatFlags = StringFormatFlags.NoWrap | StringFormatFlags.MeasureTrailingSpaces })
+            {
+                SizeF Measure(string text, float size)
+                {
+                    using (var f = new Font("Segoe UI", S(size), FontStyle.Bold, GraphicsUnit.Pixel)) return g.MeasureString(text, f, int.MaxValue, fmt);
+                }
+                float Fit(string text, float least)
+                {
+                    float size = 15;
+                    while (size > least && Measure(text, size).Width > width) size -= 0.5f;
+                    return size;
+                }
+                var lines = new List<(string Text, float Size)>();
+                string all = rest == null ? what : what + join + rest;
+                float one = Fit(all, rest == null ? 12 : 14);
+                if (Measure(all, one).Width <= width) lines.Add((all, one));
+                else
+                {
+                    float size = Fit(what, 12);
+                    string cut = what;
+                    for (int n = what.Length - 1; n > 0 && Measure(cut, size).Width > width; n--) cut = what.Substring(0, n).TrimEnd() + "…";
+                    lines.Add((cut, size));
+                    if (rest != null) lines.Add((rest, Fit(rest, 6)));
+                }
+                float height = S(lines.Count == 1 ? 32 : 44), lineHeight = height / lines.Count - S(lines.Count == 1 ? 0 : 2);
+                ScreenBannerRect = new RectangleF(at.X, at.Y, at.Width, height);
+                float y = at.Y + (height - lineHeight * lines.Count) / 2;
+                foreach (var (text, size) in lines)
+                {
+                    var sz = Measure(text, size);
+                    ScreenBannerLines.Add((text, new RectangleF(at.X + S(8), y + (lineHeight - sz.Height) / 2, sz.Width, sz.Height)));
+                    _bannerSizes.Add(size);
+                    y += lineHeight;
+                }
+            }
+        }
+
         void DrawScreenBanner(Graphics g)
         {
             var r = ScreenBannerRect;
-            // Our own alert's "sent every 5 s, tap to cancel" is for the window: nothing to tap here.
-            var first = AlertBanners[0];
-            string text = first.Text.Replace('\n', ' ');
-            if (first.Own) text = text.Split('·')[0].Trim() + (text.Contains("NOT SENT") ? " · NOT SENT" : "");
-            if (AlertBanners.Count > 1) text = "(" + AlertBanners.Count + ") " + text;
             using (var path = RoundRect(r, S(6)))
             using (var fill = new SolidBrush(Color.FromArgb(240, AlertRed)))
             using (var pen = new Pen(AlertPhase ? Color.Yellow : Color.White, S(2.2f))) { g.FillPath(fill, path); g.DrawPath(pen, path); }
-            var inner = RectangleF.Inflate(r, -S(8), 0);
-            float size = 15;
-            while (size > 12)
-            {
-                using (var f = new Font("Segoe UI", S(size), FontStyle.Bold, GraphicsUnit.Pixel))
-                    if (g.MeasureString(text, f).Width <= inner.Width) break;
-                size--;
-            }
-            using (var f = new Font("Segoe UI", S(size), FontStyle.Bold, GraphicsUnit.Pixel))
-            using (var fmt = new StringFormat { LineAlignment = StringAlignment.Center, Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap })
-                g.DrawString(text, f, Brushes.White, inner, fmt);
+            using (var fmt = new StringFormat(StringFormat.GenericTypographic) { FormatFlags = StringFormatFlags.NoWrap | StringFormatFlags.MeasureTrailingSpaces })
+                for (int i = 0; i < ScreenBannerLines.Count; i++)
+                    using (var f = new Font("Segoe UI", S(_bannerSizes[i]), FontStyle.Bold, GraphicsUnit.Pixel))
+                        g.DrawString(ScreenBannerLines[i].Text, f, Brushes.White, ScreenBannerLines[i].Rect.Location, fmt);
         }
     }
 }
