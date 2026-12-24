@@ -1710,13 +1710,18 @@ namespace ArmaTakMap
         {
             string xml = CotWriter.For(ev);
             bool mission = toMission || _settings.AutoPublish || MissionUids.Contains(ev.Uid);
-            bool viaTak = mission ? _tak.SendShared(xml) : _tak.Send(xml);
-            if (viaTak && mission && _tak.PublishMission != null && MissionUids.Add(ev.Uid))
+            int listed = MissionUids.Count;
+            bool viaTak = _tak.SendMark(ev.Uid, xml, mission, MissionUids, out string into);
+            if (MissionUids.Count > listed)
             {
                 SaveMissionUids();
-                AppLog.Info($"Into TAK mission {_tak.PublishMission}: {AppLog.Name(ev.Callsign)} ({ev.Type}, uid {AppLog.Uid(ev.Uid)})");
+                AppLog.Info($"Into TAK mission {into}: {AppLog.Name(ev.Callsign)} ({ev.Type}, uid {AppLog.Uid(ev.Uid)})");
             }
             else if (viaTak && !mission) AppLog.Info($"Sent live only (AutoPublish off, not in the mission): {AppLog.Name(ev.Callsign)} (uid {AppLog.Uid(ev.Uid)})");
+            else if (viaTak && into == null && _tak.PublishMission != null) AppLog.Info($"Sent live only ({_tak.WhyNotShared(_tak.PublishMission)}): {AppLog.Name(ev.Callsign)} (uid {AppLog.Uid(ev.Uid)})");
+            // Publish says when it could not do what it says.
+            if (toMission && into == null && _settings.TakServer && _tak.Profile?.IsEmpty == false)
+                Toast($"Not put into the mission: {_tak.WhyNotShared(_tak.PublishMission) ?? "it could not be sent"}." + (viaTak ? " Sent live only." : ""));
             string err = viaTak ? null : CotWriter.Send(_settings.ChatHost, _settings.ChatPort, xml);
             _store.ApplyPackage(MinePackage, new[] { ev });
             SaveMarkers();
@@ -2191,10 +2196,11 @@ namespace ArmaTakMap
             // Joining or leaving an Arma mission switches between ArmaTAK's account and the built-in one.
             if (DateTime.UtcNow - _takChosenAt > TimeSpan.FromSeconds(2)) UseTakServer();
             // On the TAK Server, our position goes there too, so TAK users and Zeus see us.
-            if (_tak.Connected && _store.Self?.Event is CotEvent me && DateTime.UtcNow - _takSelfSent > TimeSpan.FromSeconds(5))
+            // A new connection gets it at once: that is how the server learns who we are.
+            if (_tak.Connected && _store.Self?.Event is CotEvent me && (_tak.RegisteredUid == null || DateTime.UtcNow - _takSelfSent > TimeSpan.FromSeconds(5)))
             {
                 _takSelfSent = DateTime.UtcNow;
-                _tak.Send(TakFraming.SelfReport(me, MyName, Settings.AppVersion));
+                _tak.SendSelf(me.Uid, TakFraming.SelfReport(me, MyName, Settings.AppVersion));
             }
             // Tell ArmaTAK when we are on the TAK Server (every 30 s, and at once when that changes), so its relays
             // stop doubling what the server already carries.
