@@ -33,6 +33,11 @@ namespace ArmaTakMap
             "pan", "plugins", "plugin", "iconpacks", "bearings", "manualpos", "update", "details", "video",
         };
 
+        /// <summary>Everything about the TAK Server link that can be counted: seconds connected per kind of account, connections
+        /// made, lost and tried in vain (each with a kind of reason), and times the server stopped answering. Never which server.</summary>
+        public static readonly string[] TakKeys = new[] { "on.mission", "on.ready", "on.typed", "connects", "silent" }
+            .Concat(TakServerLink.Kinds.Select(k => "drop." + k)).Concat(TakServerLink.Kinds.Select(k => "fail." + k)).ToArray();
+
         /// <summary>The feature a side-panel page belongs to, or null. Only this name is counted, never what follows it in
         /// the page's own name (a contact, a group, a plugin).</summary>
         public static string PageFeature(string page)
@@ -66,10 +71,11 @@ namespace ArmaTakMap
             public int Starts, Crashes;
             public readonly SortedDictionary<string, double> Terrains = new SortedDictionary<string, double>(StringComparer.Ordinal);
             public readonly SortedDictionary<string, int> Used = new SortedDictionary<string, int>(StringComparer.Ordinal);
+            public readonly SortedDictionary<string, double> Tak = new SortedDictionary<string, double>(StringComparer.Ordinal);
             readonly int[] _draws = new int[DrawSteps.Length];
 
             public string FileName => Date + "_" + Version + ".txt";
-            public bool Empty => Seconds < 1 && Starts == 0 && Crashes == 0 && Used.Count == 0;
+            public bool Empty => Seconds < 1 && Starts == 0 && Crashes == 0 && Used.Count == 0 && Tak.Count == 0;
 
             public void Drew(double ms)
             {
@@ -93,10 +99,15 @@ namespace ArmaTakMap
             public string Json()
             {
                 string Map(IEnumerable<KeyValuePair<string, int>> m) => "{" + string.Join(",", m.Select(kv => "\"" + kv.Key + "\":" + kv.Value.ToString(CultureInfo.InvariantCulture))) + "}";
+                int Tk(string key) => Tak.TryGetValue(key, out double n) ? (int)n : 0;
+                string TakMap(string part, Func<double, int> value) => Map(Tak.Where(kv => kv.Key.StartsWith(part, StringComparison.Ordinal))
+                    .Select(kv => new KeyValuePair<string, int>(kv.Key.Substring(part.Length), value(kv.Value))));
                 return "{\"v\":1,\"day\":\"" + Date + "\",\"version\":\"" + Version + "\",\"minutes\":" + Minutes(Seconds)
                     + ",\"starts\":" + Starts + ",\"crashes\":" + Crashes
                     + ",\"terrains\":" + Map(Terrains.Select(kv => new KeyValuePair<string, int>(kv.Key, Minutes(kv.Value))))
                     + ",\"features\":" + Map(Used)
+                    + ",\"takserver\":{\"minutes\":" + TakMap("on.", Minutes) + ",\"connects\":" + Tk("connects") + ",\"drops\":" + TakMap("drop.", n => (int)n)
+                    + ",\"failed\":" + TakMap("fail.", n => (int)n) + ",\"silent\":" + Tk("silent") + "}"
                     + ",\"draw_ms\":{\"typical\":" + DrawAt(0.5) + ",\"slow\":" + DrawAt(0.95) + "}}";
             }
 
@@ -107,6 +118,7 @@ namespace ArmaTakMap
                 sb.Append("day=" + Date + "\r\nversion=" + Version + "\r\nseconds=" + Seconds.ToString("0", inv) + "\r\nstarts=" + Starts + "\r\ncrashes=" + Crashes + "\r\n");
                 foreach (var t in Terrains) sb.Append("terrain." + t.Key + "=" + t.Value.ToString("0", inv) + "\r\n");
                 foreach (var f in Used) sb.Append("feature." + f.Key + "=" + f.Value + "\r\n");
+                foreach (var t in Tak) sb.Append("tak." + t.Key + "=" + t.Value.ToString("0", inv) + "\r\n");
                 for (int i = 0; i < _draws.Length; i++) if (_draws[i] > 0) sb.Append("draw." + DrawSteps[i] + "=" + _draws[i] + "\r\n");
                 return sb.ToString();
             }
@@ -129,6 +141,7 @@ namespace ArmaTakMap
                     else if (k == "crashes") d.Crashes = n;
                     else if (k.StartsWith("terrain.", StringComparison.Ordinal)) { if (Terrain(k.Substring(8)) is string t) d.Terrains[t] = Math.Min(n, 86400); }
                     else if (k.StartsWith("feature.", StringComparison.Ordinal)) { if (Features.Contains(k.Substring(8))) d.Used[k.Substring(8)] = n; }
+                    else if (k.StartsWith("tak.", StringComparison.Ordinal)) { if (TakKeys.Contains(k.Substring(4))) d.Tak[k.Substring(4)] = Math.Min(n, 86400); }
                     else if (k.StartsWith("draw.", StringComparison.Ordinal) && int.TryParse(k.Substring(5), out int step) && Array.IndexOf(DrawSteps, step) is int i && i >= 0) d._draws[i] = n;
                 }
                 return DateOf(d.Date) != null && Regex.IsMatch(d.Version ?? "", @"^[0-9]{1,4}(\.[0-9]{1,4}){1,3}$") ? d : null;
@@ -197,8 +210,18 @@ namespace ArmaTakMap
 
         public void Drew(double ms) { _day?.Drew(ms); }
 
-        /// <summary>On the window's timer. Saves every five minutes, because Arma can take TABTAK down with it.</summary>
-        public void Tick(DateTime utc, string world)
+        /// <summary>Something that happened on the TAK Server link: one of <see cref="TakKeys"/>.</summary>
+        public void CountTak(string key) { AddTak(key, 1); }
+
+        void AddTak(string key, double n)
+        {
+            if (!On || !TakKeys.Contains(key)) return;
+            _day.Tak.TryGetValue(key, out double had); _day.Tak[key] = had + n;
+        }
+
+        /// <summary>On the window's timer. Saves every five minutes, because Arma can take TABTAK down with it.
+        /// <paramref name="takAccount"/>: the kind of account while connected to a TAK Server, else null.</summary>
+        public void Tick(DateTime utc, string world, string takAccount = null)
         {
             if (!On) return;
             // A PC that slept, or a clock that was set, doesn't count as time in TABTAK.
@@ -207,6 +230,7 @@ namespace ArmaTakMap
             if (_day.Date != utc.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)) { Save(); _day = Open(utc); _saved = utc; }
             _day.Seconds += s;
             if (Terrain(world) is string t) { _day.Terrains.TryGetValue(t, out double had); if (had > 0 || _day.Terrains.Count < 20) _day.Terrains[t] = had + s; }
+            if (takAccount != null) AddTak("on." + takAccount, s);
             if (Math.Abs((utc - _saved).TotalMinutes) >= 5) { _saved = utc; Save(); }
         }
 

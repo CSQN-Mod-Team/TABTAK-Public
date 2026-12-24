@@ -59,7 +59,7 @@ static partial class Program
 
             Tap(PopupButtonRect("What is sent")); Pump(600);
             Check(A, "'What is sent' opens the page, with the question off the map and Yes and No on the page", () => Page == "usage" && !asked() && PanelButton("Yes, share it") != null && PanelButton("No") != null && Live.UsageData == "ask");
-            Check(A, "the page says what is sent, what never is, who gets it and for how long", () => new[] { "Which tools were used", "Names, callsigns or accounts", "Positions, markers", "12 months", "does not write it down", "deleted at once" }.All(pageText().Contains));
+            Check(A, "the page says what is sent, what never is, who gets it and for how long", () => new[] { "Which tools were used", "Names, callsigns or accounts", "TAK Server: how long you were connected", "Which server you use", "Positions, markers", "12 months", "does not write it down", "deleted at once" }.All(pageText().Contains));
             string standIn = Usage.Url; Usage.Url = Usage.DefaultUrl;   // for the guide's picture; nothing is sent before an answer
             ShowPageNow("usage"); Shot("usage"); CheckPageRender("usage"); Usage.Url = standIn;
             Call(Form, "ClosePanel");
@@ -77,6 +77,24 @@ static partial class Program
             Check(A, "a tool counts once each time it is opened or turned on (" + string.Join(", ", usage.Today.Used.Select(k => k.Key + " " + k.Value)) + ")", () => usage.Today.Used.TryGetValue("contacts", out int c) && c == 1 && usage.Today.Used.TryGetValue("labels", out int l) && l == 1);
             for (int i = 0; i < 60; i++) Repaint();
             Check(A, "drawing time is measured", () => !usage.Today.Json().Contains("\"typical\":0"));
+            // The TAK Server link: a port where nobody listens, then a link that is up and goes quiet.
+            var link = (TakServerLink)Field(Form, "_tak");
+            try
+            {
+                int closed; { var l = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0); l.Start(); closed = ((IPEndPoint)l.LocalEndpoint).Port; l.Stop(); }
+                string certs = Path.Combine(Repo, "tests", "data", "content-pack", "certs");
+                SetField(Form, "_takChosenAt", DateTime.MaxValue);   // keep this account
+                link.Use(BuiltInTak.Load(File.ReadAllBytes(Path.Combine(certs, "tak.p12")), System.Text.Encoding.UTF8.GetBytes("host = 127.0.0.1\nstream_port = " + closed + "\nrole = west\n"), File.ReadAllBytes(Path.Combine(certs, "ca.cer")), "test"));
+                Check(A, "a TAK Server that can't be reached is counted by the kind of error", () => WaitFor(() => usage.Today.Tak.ContainsKey("fail.refused"), 10000) && !usage.Today.Tak.ContainsKey("on.ready"));
+                link.Stop();
+                SetField(link, "_connectedAt", DateTime.UtcNow.AddSeconds(-60).Ticks); SetField(link, "_heardAt", DateTime.UtcNow.AddSeconds(-50).Ticks); link.Connected = true;
+                Check(A, "time connected counts under where the account came from, and a server that goes quiet counts", () => WaitFor(() => usage.Today.Tak.ContainsKey("on.ready") && usage.Today.Tak.ContainsKey("silent"), 8000));
+                Check(A, "no server or account name in the summary", () => { string j = usage.Today.Json(); return j.Contains("\"takserver\":{\"minutes\":{\"ready\":5}") && !j.Contains("127.0.0.1") && !j.Contains(link.Profile.Username); });
+            }
+            finally
+            {
+                link.Connected = false; link.Use(new TakServerProfile()); SetField(Form, "_takChosenAt", DateTime.MinValue); Pump(600); Map.Popup = null; Map.Toast = null;
+            }
             ShowPageNow("usage"); Repaint();
             Check(A, "the page shows today's summary as it will be sent", () => pageText().Replace(", \"", ",\"").Contains(usage.Today.Json().Substring(0, 60)));
             Shot("usage-on"); Call(Form, "ClosePanel");
@@ -87,7 +105,7 @@ static partial class Program
             Check(A, "nothing goes out in the first minute", () => { Pump(700); return got.Count == 0; });
             SetField(Form, "_usageNext", DateTime.UtcNow);
             Check(A, "then yesterday is sent, today is not, and the sent file is gone", () => WaitFor(() => got.Count == 1 && !File.Exists(Path.Combine(dir, day + "_0.9.52.txt")), 8000)
-                && got[0] == "/v1/day {\"v\":1,\"day\":\"" + day + "\",\"version\":\"0.9.52\",\"minutes\":20,\"starts\":1,\"crashes\":0,\"terrains\":{},\"features\":{\"chat\":3},\"draw_ms\":{\"typical\":0,\"slow\":0}}");
+                && got[0] == "/v1/day {\"v\":1,\"day\":\"" + day + "\",\"version\":\"0.9.52\",\"minutes\":20,\"starts\":1,\"crashes\":0,\"terrains\":{},\"features\":{\"chat\":3},\"takserver\":{\"minutes\":{},\"connects\":0,\"drops\":{},\"failed\":{},\"silent\":0},\"draw_ms\":{\"typical\":0,\"slow\":0}}");
             usage.Save();
             OpenTile("Settings"); Tap(PanelButton("Share anonymous usage data: on").Rect); Pump(400);
             Check(A, "turned off, what was counted and not sent is deleted", () => Live.UsageData == "off" && !usage.On && !Directory.Exists(dir));

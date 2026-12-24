@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Net.Security;
 using System.Net.Sockets;
@@ -149,18 +150,21 @@ static class TakStandIn
         string dir = Path.Combine(Path.GetTempPath(), "tabtak-takserver-" + Guid.NewGuid().ToString("N"));
         var store = new TrackStore();
         using var link = new TakServerLink(store, dir);
+        var happened = new System.Collections.Concurrent.ConcurrentQueue<string>(); link.Happened = happened.Enqueue;
 
         // Wrong password: a clear status, no connection.
         link.Use(new TakServerProfile { Host = "localhost", EnrollPort = enrollPort, StreamPort = streamPort, Username = "blue", Password = "nope", Role = "west" });
         var deadline = DateTime.UtcNow.AddSeconds(10);
         while (DateTime.UtcNow < deadline && !link.Status.Contains("wrong username")) Thread.Sleep(50);
         check(link.Status.Contains("wrong username or password") && !link.Connected, "TAK Server: wrong password reported (" + link.Status + ")");
+        check(happened.TryDequeue(out var h1) && h1 == "fail.login", "TAK Server: a wrong password is counted as a login failure (" + h1 + ")");
         check(link.LastError == "wrong username or password", "TAK Server: the reason alone is kept for the warning");
 
         link.Use(new TakServerProfile { Host = "localhost", EnrollPort = enrollPort, StreamPort = streamPort, MissionPort = enrollPort, Username = "blue", Password = "secret", Role = "west" });
         deadline = DateTime.UtcNow.AddSeconds(30);
         while (DateTime.UtcNow < deadline && !link.Connected) Thread.Sleep(50);
         check(link.Connected, "TAK Server: enrolled and connected (" + link.Status + ") calls=" + enrollCalls);
+        check(happened.Contains("connects") && !happened.Any(h => h.StartsWith("drop")), "TAK Server: the connection is counted (" + string.Join(", ", happened) + ")");
         check(csrCn != null && csrCn.Contains("CN=blue") && csrCn.Contains("O=TAK"), "TAK Server: certificate request names the account (" + csrCn + ")");
         check(Directory.GetFiles(dir, "*.p12").Length == 1, "TAK Server: client certificate kept for next time");
 
@@ -205,6 +209,10 @@ static class TakStandIn
         while (DateTime.UtcNow < deadline && removedUid == null) Thread.Sleep(50);
         check(removedUid == "tablet-marker", "TAK Server: deleted marker removed from the mission");
 
+        deadline = DateTime.UtcNow.AddSeconds(10);
+        while (DateTime.UtcNow < deadline && !happened.Contains("drop.closed")) Thread.Sleep(50);
+        check(happened.Contains("drop.closed"), "TAK Server: a connection the server ends is counted as dropped (" + string.Join(", ", happened) + ")");
+        while (happened.TryDequeue(out _)) { }
         link.Use(new TakServerProfile { Role = "west" });
         check(!link.Connected, "TAK Server: empty account disconnects");
 
@@ -298,6 +306,19 @@ static class TakStandIn
             check(quietGot.Contains("t-x-c-t") && quietGot.Contains("busy"), "TAK Server: pinged on time while other traffic goes out");
             link.Use(new TakServerProfile());
             stream2.Stop();
+            while (happened.TryDequeue(out _)) { }
+            var nobody = BuiltInTak.Load(p12, Encoding.UTF8.GetBytes("host = localhost\nstream_port = " + port2 + "\nrole = west\n"));
+            link.Use(nobody);
+            deadline = DateTime.UtcNow.AddSeconds(10);
+            while (DateTime.UtcNow < deadline && happened.IsEmpty) Thread.Sleep(50);
+            check(happened.TryPeek(out var h2) && h2 == "fail.refused", "TAK Server: nobody listening is counted as refused (" + h2 + ")");
+            link.Use(new TakServerProfile()); Thread.Sleep(300);
+            check(!happened.Any(h => h.StartsWith("drop")), "TAK Server: turning the link off is not a drop");
+            string K(Exception e, string or = "other") => TakServerLink.Kind(e, or);
+            check(K(new WebException("x", new SocketException((int)SocketError.HostNotFound))) == "name" && K(new IOException("x", new SocketException((int)SocketError.TimedOut))) == "timeout"
+                && K(new SocketException((int)SocketError.NetworkUnreachable)) == "network" && K(new AuthenticationException("tak.example.com")) == "tls" && K(new IOException("tak.example.com"), "tls") == "tls" && K(new Exception("tak.example.com")) == "other"
+                && K(new CryptographicException("x")) == "certificate", "TAK Server: every failure is told by its kind, never by its text");
+            check(nobody.Kind == "ready" && new TakServerProfile { Role = "manual" }.Kind == "typed" && new TakServerProfile { Role = "west" }.Kind == "mission", "TAK Server: where the account came from");
             check(TakServerLink.Explain(new AuthenticationException("A call to SSPI failed, see inner exception.", new Exception("the real reason."))) == "the secure connection failed (the real reason)"
                 && TakServerLink.Explain(new IOException("timed out connecting")) == "timed out connecting", "TAK Server: a failed secure connection says why");
         }

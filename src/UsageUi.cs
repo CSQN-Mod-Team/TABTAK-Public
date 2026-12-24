@@ -11,6 +11,8 @@ namespace ArmaTakMap
         volatile bool _usageOn, _usageSending;
         DateTime _usageNext = DateTime.MaxValue, _usedAt;
         string _used;
+        /// <summary>What happened on the TAK Server link since the last tick (the link has its own thread).</summary>
+        readonly System.Collections.Concurrent.ConcurrentQueue<string> _takHappened = new System.Collections.Concurrent.ConcurrentQueue<string>();
 
         bool UsageAsk => _settings.UsageData == "ask" && Usage.Url.Length > 0;
 
@@ -22,8 +24,8 @@ namespace ArmaTakMap
             return new MapPopup
             {
                 Title = "Share anonymous usage data?", Question = true, OverPanel = true,
-                Text = "Once a day TABTAK would send which tools you used, for how long, on which terrain, how fast the map draws and whether TABTAK crashed. "
-                     + "No names, callsigns, positions or chat. You can change this in Settings at any time.",
+                Text = "Once a day TABTAK would send which tools you used, for how long, on which terrain, how well the TAK Server connection worked, how fast the map draws and whether TABTAK crashed. "
+                     + "No names, callsigns, positions, chat or server addresses. You can change this in Settings at any time.",
                 Buttons = new[]
                 {
                     new PopupButton { Text = "Yes", Run = () => AnswerUsage(true) },
@@ -64,9 +66,10 @@ namespace ArmaTakMap
         /// <summary>On the timer: counts the time, and sends finished days a minute after the start and then every hour.</summary>
         void UsageTick()
         {
-            if (!_usage.On) return;
+            if (!_usage.On) { while (_takHappened.TryDequeue(out _)) { } return; }
             var now = DateTime.UtcNow;
-            _usage.Tick(now, CurrentWorld);
+            while (_takHappened.TryDequeue(out string what)) _usage.CountTak(what);
+            _usage.Tick(now, CurrentWorld, _tak.Connected ? _tak.Profile?.Kind : null);
             if (now < _usageNext || _usageSending) return;
             _usageNext = now.AddHours(1);
             _usageSending = true;
@@ -105,9 +108,9 @@ namespace ArmaTakMap
             }
             else Side.Button("Share anonymous usage data: " + (on ? "on" : "off"), () => AnswerUsage(!on), on);
             Side.Heading("Sent once a day");
-            Side.Text("•  The date and the TABTAK version\n•  How long TABTAK was open and how often it was started\n•  Which tools were used, and how often\n•  The names of the terrains you were on\n•  How long the map takes to draw\n•  How often TABTAK crashed", Color.Silver, 13);
+            Side.Text("•  The date and the TABTAK version\n•  How long TABTAK was open and how often it was started\n•  Which tools were used, and how often\n•  The names of the terrains you were on\n•  TAK Server: how long you were connected, whether the account came from the mission, a plugin or was typed in, how often the connection was made, failed or dropped, and the kind of error\n•  How long the map takes to draw\n•  How often TABTAK crashed", Color.Silver, 13);
             Side.Heading("Never sent");
-            Side.Text("•  Names, callsigns or accounts\n•  Positions, markers or shapes\n•  Chat or anything else you type\n•  Server addresses\n•  Log files (they only leave this PC when you use Report a bug)\n•  A number that stands for you or this PC", Color.Silver, 13);
+            Side.Text("•  Names, callsigns or accounts\n•  Positions, markers or shapes\n•  Chat or anything else you type\n•  Which server you use, or its address\n•  Log files (they only leave this PC when you use Report a bug)\n•  A number that stands for you or this PC", Color.Silver, 13);
             Side.Heading("Who gets it");
             Side.Text("The makers of TABTAK, on their own server (" + UsageHost + "). Your IP address reaches the server while it sends, as with any website, but the server does not write it down. "
                 + "Daily summaries are kept for 12 months and then deleted. As there is no name or number in them, we can't tell which ones were yours. Questions: github.com/" + UpdateCheck.Repo + ".", Color.Silver, 13);

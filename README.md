@@ -35,10 +35,12 @@ TABTAK asks once whether it may share **anonymous usage data**. Nothing is count
 only once, and Settings > **Share anonymous usage data** changes your answer at any time.
 
 - **Sent once a day:** the date, the TABTAK version, how long and how often TABTAK was open, which tools were used and how
-  often, the names of the terrains, how long the map takes to draw, and how often TABTAK crashed. The page
-  **What is sent** shows today's summary exactly as it will go out.
-- **Never sent:** names, callsigns, accounts, positions, markers, chat or anything else you type, server addresses, log
-  files, or a number that stands for you or your PC.
+  often, the names of the terrains, how long the map takes to draw, and how often TABTAK crashed. For the TAK Server
+  connection: how long you were connected, whether the account came from the mission, a plugin or was typed in, how often
+  the connection was made, failed or dropped, and the kind of error. The page **What is sent** shows today's summary
+  exactly as it will go out.
+- **Never sent:** names, callsigns, accounts, positions, markers, chat or anything else you type, which server you use or its
+  address, log files, or a number that stands for you or your PC.
 - **Who gets it:** the makers of TABTAK, on their own server, `usage.clearedhot.ca`. Your IP address reaches the server
   while it sends, as with any website, but the server does not write it down. Daily summaries are deleted after 12 months.
   There is no name or number in them, so nobody can tell which ones were yours.

@@ -100,6 +100,7 @@ namespace ArmaTakMap
             InitNavigate();
             InitManualPosition();
             _tak = new TakServerLink(_store, Path.Combine(Settings.UserDir, "takserver"));
+            _tak.Happened = what => { if (_usageOn) _takHappened.Enqueue(what); };
             _tak.ClientUid = () => _store.SelfUid ?? ("TABTAK-" + Environment.MachineName);
             _store.TakServerAccount += ev =>
             {

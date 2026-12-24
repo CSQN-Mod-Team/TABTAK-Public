@@ -16,6 +16,7 @@ namespace ArmaTakMap
             if (_takHealth.Current != _loggedFault)
             {
                 _loggedFault = _takHealth.Current;
+                if (_loggedFault == TakHealth.Fault.Silent || _loggedFault == TakHealth.Fault.NoDataSync) _usage.CountTak("silent");
                 if (_loggedFault != TakHealth.Fault.None) AppLog.Warn("TAK Server warning: " + _takHealth.Title + ". " + TakFault.Replace("\n", " "));
             }
             if (over) Toast("The TAK Server is working again.");

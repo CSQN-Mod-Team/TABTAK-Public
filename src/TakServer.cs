@@ -72,6 +72,9 @@ namespace ArmaTakMap
             return armaApplies ? arma : none;
         }
 
+        /// <summary>v0.9.52: where the account came from, for the usage summary: the mission, ready-made (a plugin's), or typed in.</summary>
+        public string Kind => BuiltIn ? "ready" : Role == "manual" ? "typed" : "mission";
+
         public string RoleLabel => Role switch
         {
             "zeus" => "Zeus",
@@ -101,6 +104,9 @@ namespace ArmaTakMap
         public DateTime HeardAt => new DateTime(Interlocked.Read(ref _heardAt), DateTimeKind.Utc);
         /// <summary>Why the last connection failed or ended ("" before the first failure).</summary>
         public volatile string LastError = "";
+        /// <summary>v0.9.52: told, on the link's own thread, of each connection made ("connects"), lost ("drop.closed") and
+        /// tried in vain ("fail.refused"). The part after the dot is one of <see cref="Kinds"/>, never the server's own words.</summary>
+        public Action<string> Happened;
         /// <summary>Data Sync calls in a row that got no answer. A refusal is an answer: the server works.</summary>
         public volatile int DataSyncTimeouts;
         /// <summary>Data Sync missions this account can see (each side sees only its own), and the one our markers go into.</summary>
@@ -174,7 +180,7 @@ namespace ArmaTakMap
             while (_running)
             {
                 var p = Profile;
-                bool offered = false; _heard = false;
+                bool offered = false, made = false; _heard = false;
                 try
                 {
                     var (client, ca) = LoadOrEnroll(p);
@@ -182,7 +188,7 @@ namespace ArmaTakMap
                     Status = $"Connecting to {p.Host}:{p.StreamPort}…";
                     _tcp = new TcpClient();
                     var connect = _tcp.BeginConnect(p.Host, p.StreamPort, null, null);
-                    if (!connect.AsyncWaitHandle.WaitOne(10000)) throw new IOException("timed out connecting");
+                    if (!connect.AsyncWaitHandle.WaitOne(10000)) throw new LinkException("timeout", "timed out connecting");
                     _tcp.EndConnect(connect);
                     var ssl = new SslStream(_tcp.GetStream(), false, (s, cert, chain, errors) => ServerTrusted(cert, ca));
                     offered = true;
@@ -190,7 +196,8 @@ namespace ArmaTakMap
                     _stream = ssl;
                     DataSyncTimeouts = 0;
                     Interlocked.Exchange(ref _connectedAt, DateTime.UtcNow.Ticks);
-                    Connected = true;
+                    Connected = made = true;
+                    Happened?.Invoke("connects");
                     backoff = 2;
                     Status = $"Connected to {p.Host} as {p.Username} ({p.RoleLabel})";
                     var writer = new Thread(() => WriteLoop(ssl)) { IsBackground = true, Name = "takserver-w" };
@@ -207,6 +214,7 @@ namespace ArmaTakMap
                     // opens the .p12 again.
                     if (offered && !_heard && p.Reopen != null) try { p.Cert = p.Reopen(); } catch { }
                     LastError = Explain(ex);
+                    Happened?.Invoke(made ? "drop." + Kind(ex, "closed") : "fail." + Kind(ex, offered ? "tls" : "other"));
                     Status = $"TAK Server {p.Host}: {LastError} (retrying in {backoff} s)";
                 }
                 Connected = false;
@@ -222,6 +230,42 @@ namespace ArmaTakMap
         public static string Explain(Exception ex) =>
             ex is AuthenticationException && ex.InnerException != null ? "the secure connection failed (" + ex.GetBaseException().Message.TrimEnd('.') + ")" : ex.Message;
 
+        /// <summary>The kinds of reason a connection can fail or end for.</summary>
+        public static readonly string[] Kinds = { "refused", "timeout", "name", "network", "closed", "tls", "certificate", "login", "enroll", "other" };
+
+        /// <summary>Which of <see cref="Kinds"/> this is, or <paramref name="otherwise"/> when it doesn't say.</summary>
+        public static string Kind(Exception ex, string otherwise = "other")
+        {
+            for (var e = ex; e != null; e = e.InnerException)
+                switch (e)
+                {
+                    case LinkException l: return l.Kind;
+                    case AuthenticationException _: return "tls";
+                    case CryptographicException _: return "certificate";
+                    case SocketException s:
+                        switch (s.SocketErrorCode)
+                        {
+                            case SocketError.ConnectionRefused: return "refused";
+                            case SocketError.TimedOut: return "timeout";
+                            case SocketError.HostNotFound: case SocketError.NoData: case SocketError.TryAgain: case SocketError.NoRecovery: return "name";
+                            case SocketError.NetworkUnreachable: case SocketError.HostUnreachable: case SocketError.NetworkDown: case SocketError.HostDown: case SocketError.AddressNotAvailable: return "network";
+                            case SocketError.ConnectionReset: case SocketError.ConnectionAborted: case SocketError.Shutdown: return "closed";
+                        }
+                        break;
+                    case WebException w when w.Status == WebExceptionStatus.Timeout: return "timeout";
+                    case WebException w when w.Status == WebExceptionStatus.NameResolutionFailure: return "name";
+                    case WebException w when w.Status == WebExceptionStatus.TrustFailure || w.Status == WebExceptionStatus.SecureChannelFailure: return "tls";
+                }
+            return otherwise;
+        }
+
+        /// <summary>A failure TABTAK itself found, with its kind.</summary>
+        public class LinkException : IOException
+        {
+            public readonly string Kind;
+            public LinkException(string kind, string message) : base(message) { Kind = kind; }
+        }
+
         void ReadLoop(Stream s)
         {
             var buf = new byte[16384];
@@ -230,7 +274,7 @@ namespace ArmaTakMap
             while (_running)
             {
                 int n = s.Read(buf, 0, buf.Length);
-                if (n <= 0) throw new IOException("the server closed the connection");
+                if (n <= 0) throw new LinkException("closed", "the server closed the connection");
                 _heard = true;
                 Interlocked.Exchange(ref _heardAt, DateTime.UtcNow.Ticks);
                 for (int i = 0; i < n; i++) bytes.Add(buf[i]);
@@ -445,7 +489,7 @@ namespace ArmaTakMap
         {
             if (p.Cert != null && p.Ca != null)
             {
-                if (p.Cert.NotAfter < DateTime.Now) throw new IOException($"the built-in certificate ran out on {p.Cert.NotAfter:yyyy-MM-dd}");
+                if (p.Cert.NotAfter < DateTime.Now) throw new LinkException("certificate", $"the built-in certificate ran out on {p.Cert.NotAfter:yyyy-MM-dd}");
                 return (p.Cert, p.Ca);
             }
             Directory.CreateDirectory(_certDir);
@@ -487,8 +531,8 @@ namespace ArmaTakMap
                 string uid = "TABTAK-" + Environment.MachineName;
                 string json = Http("POST", baseUrl + path + "?clientUid=" + Uri.EscapeDataString(uid) + "&version=TABTAK", auth,
                     "application/pkcs10", csr);
-                string signed = TakFraming.JsonString(json, "signedCert") ?? throw new IOException("no signed certificate in the answer");
-                string caText = TakFraming.JsonString(json, "ca0") ?? throw new IOException("no CA in the answer");
+                string signed = TakFraming.JsonString(json, "signedCert") ?? throw new LinkException("enroll", "no signed certificate in the answer");
+                string caText = TakFraming.JsonString(json, "ca0") ?? throw new LinkException("enroll", "no CA in the answer");
                 var cert = new X509Certificate2(TakFraming.Der(signed));
                 var withKey = cert.CopyWithPrivateKey(rsa);
                 return (withKey, new X509Certificate2(TakFraming.Der(caText)));
@@ -519,7 +563,7 @@ namespace ArmaTakMap
             }
             catch (WebException ex) when (ex.Response is HttpWebResponse hr)
             {
-                using (hr) throw new IOException(hr.StatusCode == HttpStatusCode.Unauthorized
+                using (hr) throw new LinkException(hr.StatusCode == HttpStatusCode.Unauthorized ? "login" : "enroll", hr.StatusCode == HttpStatusCode.Unauthorized
                     ? "wrong username or password" : $"enrollment failed ({(int)hr.StatusCode} {hr.StatusDescription})");
             }
         }
