@@ -3,6 +3,11 @@
 What changed in each TABTAK version, newest first. Downloads are on the
 [Releases page](https://github.com/CSQN-Mod-Team/TABTAK-Public/releases). Add a section here with every version bump.
 
+## Not released yet
+
+- **Screens inside Arma.** Turn it on under Settings to see your map on tablet screens in the game, laid out to be read
+  small. It needs an ArmaTAK version that shows them.
+
 ## 0.9.53 (2026-12-25)
 
 - **Support by fire.** Shapes > **Support by fire** draws the MIL-STD-2525C task with four taps: both ends of the firing

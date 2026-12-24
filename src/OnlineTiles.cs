@@ -216,6 +216,10 @@ namespace ArmaTakMap
         /// <summary>The last draw lacked tiles that are queued or waiting to be tried again: draw again later
         /// even if no tile arrives (the map caches its basemap and would not ask otherwise).</summary>
         public bool Incomplete { get; private set; }
+        /// <summary>Set while a screen inside the game draws: its tiles queue behind the window map's, and leave that
+        /// map's queue and Incomplete alone.</summary>
+        public bool SecondView;
+        public bool SecondIncomplete { get; private set; }
         bool _retryWaiting;
 
         protected override void EndFrame()
@@ -224,7 +228,7 @@ namespace ArmaTakMap
             // an earlier view are dropped so panning doesn't wait behind them.
             lock (_lock)
             {
-                _queue.Clear(); _queued.Clear();
+                if (!SecondView) { _queue.Clear(); _queued.Clear(); }
                 foreach (var t in _frame)
                 {
                     string k = Key(t.Item1, t.Item2, t.Item3);
@@ -233,7 +237,8 @@ namespace ArmaTakMap
                 }
                 Monitor.PulseAll(_lock);
             }
-            Incomplete = _frame.Count > 0 || _retryWaiting;
+            if (SecondView) SecondIncomplete = _frame.Count > 0 || _retryWaiting;
+            else Incomplete = _frame.Count > 0 || _retryWaiting;
             _frame = null;
         }
 

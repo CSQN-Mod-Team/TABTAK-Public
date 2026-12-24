@@ -281,6 +281,7 @@ namespace ArmaTakMap
             // keep the point under the cursor fixed
             var after = View.ToScreen(lat, lon);
             Pan(after.X - p.X, after.Y - p.Y);
+            if (ScreenMode && FollowSelf) CenterOnSelf();   // you stay where you are drawn
         }
 
         public void Pan(double dx, double dy)
@@ -316,7 +317,9 @@ namespace ArmaTakMap
         {
             var self = Store?.Self;
             if (self == null) return false;
-            CenterOn(self.Event.Lat, self.Event.Lon);
+            CenterOnOwn(self.Event.Lat, self.Event.Lon);
+            Invalidate();
+            ViewChanged?.Invoke();
             return true;
         }
 
@@ -726,10 +729,15 @@ namespace ArmaTakMap
         /// <summary>The nearest contact or marker within reach of a screen point, or null.</summary>
         CotEvent NearestAt(Point p)
         {
-            CotEvent best = null; double bestD = S(18);
+            return NearestAt(p, S(18), null);
+        }
+
+        CotEvent NearestAt(Point p, double reach, string but)
+        {
+            CotEvent best = null; double bestD = reach;
             foreach (var t in Visible(TracksNow()))
             {
-                if (!Drawable(t.Event)) continue;
+                if (!Drawable(t.Event) || (but != null && t.Event.Uid == but)) continue;
                 var sp = View.ToScreen(t.Event.Lat, t.Event.Lon);
                 double d = Math.Sqrt((sp.X - p.X) * (sp.X - p.X) + (sp.Y - p.Y) * (sp.Y - p.Y));
                 if (d < bestD) { bestD = d; best = t.Event; }
@@ -882,7 +890,7 @@ namespace ArmaTakMap
             if (FollowSelf)
             {
                 var self = tracks.FirstOrDefault(t => t.Event.Uid == Store.SelfUid);
-                if (self != null) { View.CenterLat = self.Event.Lat; View.CenterLon = self.Event.Lon; }
+                if (self != null) CenterOnOwn(self.Event.Lat, self.Event.Lon);
             }
             else if (FollowTarget)
             {
@@ -891,6 +899,7 @@ namespace ArmaTakMap
             }
 
             DrawBase(g);
+            if (ScreenMode) { Darken(g, BaseShade); ScreenNames.Clear(); ScreenSymbols.Clear(); _screenNames.Clear(); _blocked.Clear(); }
             if (Layers.Count == 0 && !ShowMgrsGrid && !ShowGarsGrid) DrawGrid(g);
 
             g.SmoothingMode = SmoothingMode.AntiAlias;
@@ -925,6 +934,7 @@ namespace ArmaTakMap
             if (me != null) DrawSelf(g, me.Event);
             DrawAlertMarks(g);
             if (GotoMark != null) DrawGotoMark(g);
+            if (ScreenMode) { DrawScreenChrome(g, me, all); g.Restore(mapState); return; }
 
             FlushLabels(g);
             DrawRangeBearing(g, me);
@@ -1046,7 +1056,7 @@ namespace ArmaTakMap
 
         protected override void Dispose(bool disposing)
         {
-            if (disposing) { _baseTimer?.Dispose(); _baseTimer = null; _repaintTimer?.Dispose(); _repaintTimer = null; _holdTimer?.Dispose(); _holdTimer = null; SmoothZoom = false; LetAllPicturesGo(); }
+            if (disposing) { _base?.Dispose(); _base = null; _baseTimer?.Dispose(); _baseTimer = null; _repaintTimer?.Dispose(); _repaintTimer = null; _holdTimer?.Dispose(); _holdTimer = null; SmoothZoom = false; LetAllPicturesGo(); }
             base.Dispose(disposing);
         }
 
@@ -1077,7 +1087,7 @@ namespace ArmaTakMap
             same = same && _baseZoom == View.Zoom && _baseGen == gen;
             int dx = 0, dy = 0;
             // An online source still waiting for tiles (queued or to be retried): look again every 2 s.
-            if (same && DateTime.UtcNow - _baseAt > TimeSpan.FromSeconds(2) && Layers.Any(l => l.Visible && l is OnlineTileLayer o && o.Incomplete)) same = false;
+            if (same && DateTime.UtcNow - _baseAt > TimeSpan.FromSeconds(2) && Layers.Any(l => l.Visible && l is OnlineTileLayer o && (ScreenMode ? o.SecondIncomplete : o.Incomplete))) same = false;
             if (same)
             {
                 dx = (int)Math.Round(_baseLeft - left); dy = (int)Math.Round(_baseTop - top);
@@ -1135,6 +1145,7 @@ namespace ArmaTakMap
             foreach (var l in Layers.Where(l => !(l is ReliefLayer)))
             {
                 if (l is TileLayerBase tl) tl.FillBackground = !ShowWorld; // the world shows where the imagery has no tiles
+                if (l is OnlineTileLayer ot) ot.SecondView = ScreenMode;
                 l.Draw(g, vp);
             }
             if (ShowImageryOutline) DrawImageryOutline(g, vp);
@@ -1384,6 +1395,7 @@ namespace ArmaTakMap
             bool old = t.Event.IsLive && (now - t.ReceivedUtc).TotalSeconds > 60;
             int alpha = old ? 130 : 255;
             float s = S(11);
+            _lastIcon = RectangleF.Empty;
 
             if (e.Type.StartsWith("a-", StringComparison.Ordinal))
             {
@@ -1420,6 +1432,7 @@ namespace ArmaTakMap
             if (e.Uid == SelectedUid)
                 using (var pen = new Pen(Color.Yellow, S(2)))
                     g.DrawEllipse(pen, p.X - s * 1.8f, p.Y - s * 1.8f, s * 3.6f, s * 3.6f);
+            if (ScreenMode) { ScreenTrack(e, p, alpha); return; }
             if (ShowLabels && !e.HideLabel) DrawLabel(g, e.DisplayName, p.X + (e.Type.StartsWith("a-", StringComparison.Ordinal) ? S(22) : s * 1.6f), p.Y - S(7), alpha, e.Type.StartsWith("a-", StringComparison.Ordinal) ? 1 : 2);
         }
 
@@ -1636,7 +1649,8 @@ namespace ArmaTakMap
                     {
                         string glyph = Glyph(dim, fn);
                         if (glyph.Length > 0)
-                            using (var f = new Font("Segoe UI", glyph.Length > 2 ? 5.5f : 7f, FontStyle.Bold))
+                            using (var f = ScreenMode ? new Font("Segoe UI", S(glyph.Length > 2 ? 7.3f : 9.3f), FontStyle.Bold, GraphicsUnit.Pixel)
+                                                      : new Font("Segoe UI", glyph.Length > 2 ? 5.5f : 7f, FontStyle.Bold))
                             using (var tb = new SolidBrush(Color.FromArgb(alpha, 10, 10, 10)))
                             {
                                 var sz = g.MeasureString(glyph, f);
@@ -1675,6 +1689,7 @@ namespace ArmaTakMap
                 r = S(21);
                 using (var edge = new Pen(Color.FromArgb(230, 40, 40), S(3))) g.DrawRectangle(edge, p.X - r, p.Y - S(15), r * 2, S(30));
                 DrawUnitSymbol(g, e, p, S(11), 255);
+                if (ScreenMode) { ScreenSelf(e, p); return; }
                 if (ShowLabels) DrawLabel(g, e.DisplayName, p.X + r + S(5), p.Y - S(7), 255, 0);
                 return;
             }
@@ -1684,6 +1699,11 @@ namespace ArmaTakMap
             {
                 g.FillEllipse(fill, p.X - r, p.Y - r, r * 2, r * 2);
                 g.DrawEllipse(ring, p.X - r - S(2), p.Y - r - S(2), (r + S(2)) * 2, (r + S(2)) * 2);
+            }
+            if (ScreenMode)
+            {   // a white rim: yourself stands out on a small screen
+                using (var rim = new Pen(Color.White, S(1.6f))) g.DrawEllipse(rim, p.X - r - S(4), p.Y - r - S(4), (r + S(4)) * 2, (r + S(4)) * 2);
+                ScreenSelf(e, p); return;
             }
             if (ShowLabels) DrawLabel(g, e.DisplayName, p.X + r * 1.8f, p.Y - S(7), 255, 0);
         }
@@ -2060,6 +2080,7 @@ namespace ArmaTakMap
                 {
                     var sz = g.MeasureString(label, f);
                     var r = new RectangleF(p.X - sz.Width / 2 - S(5), p.Y + rad + S(10), sz.Width + S(10), sz.Height + S(2));
+                    if (ScreenMode) _blocked.Add(r);
                     using (var path = RoundRect(r, S(4))) using (var b = new SolidBrush(Color.FromArgb(230, AlertRed))) g.FillPath(b, path);
                     g.DrawString(label, f, Brushes.White, r.X + S(5), r.Y + S(1));
                 }
@@ -2191,12 +2212,18 @@ namespace ArmaTakMap
             DrawScaleBar(g, S(10), Height - S(14));
         }
 
+        /// <summary>The round distance the scale bar shows, at most 140 units long.</summary>
+        double ScaleLength(double mpp)
+        {
+            double target = S(140) * mpp;
+            double pow = Math.Pow(10, Math.Floor(Math.Log10(target)));
+            return new[] { 1, 2, 5, 10 }.Select(k => k * pow).Last(v => v <= target);
+        }
+
         void DrawScaleBar(Graphics g, float x, float y)
         {
             double mpp = View.MetersPerPixel;
-            double target = S(140) * mpp;
-            double pow = Math.Pow(10, Math.Floor(Math.Log10(target)));
-            double nice = new[] { 1, 2, 5, 10 }.Select(k => k * pow).Last(v => v <= target);
+            double nice = ScaleLength(mpp);
             float len = (float)(nice / mpp);
             using (var halo = new Pen(Color.FromArgb(160, 0, 0, 0), S(4)))
             using (var pen = new Pen(Color.White, S(1.6f)))
@@ -2373,6 +2400,10 @@ namespace ArmaTakMap
     public class AlertBanner
     {
         public string Text;
+        /// <summary>For a screen inside the game, which has two lines for it: what and who, and where the alert is.
+        /// Null and NaN: the screen shows Text.</summary>
+        public string Title;
+        public double Lat = double.NaN, Lon = double.NaN;
         /// <summary>Our own alert (darker red, no ×).</summary>
         public bool Own;
         public Action Click;
