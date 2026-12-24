@@ -3389,6 +3389,30 @@ static partial class Program
         Tap(PanelButton("Done").Rect); Pump(200);
         Check("edit bar", "Done returns to the normal menu", () => Map.Side.Title == "Tools");
 
+        // --- Hide tools.
+        bool InMenu(string name) { Repaint(); return Map.Side.Items.OfType<TilesItem>().First().Tiles.Any(x => x.Name == name); }
+        string barBefore = Cfg.Toolbar;
+        Tap(PanelButton("Edit top bar").Rect); Pump(200);
+        Tap(PanelButton("Hide tools").Rect); Pump(200);
+        CheckPageRender("hide-tools");
+        Tap(TileNamed("Elevation").Rect); Pump(200);
+        Tap(TileNamed("Contacts").Rect); Pump(200);
+        Check("hide tools", "a hidden tool stays on the edit page, faded", () => TileNamed("Elevation").Dimmed && TileNamed("Contacts").Dimmed);
+        Check("hide tools", "hiding a pinned tool takes it off the top bar", () => !Cfg.Toolbar.Split(',').Contains("contacts") && !Buttons().ContainsKey("tool:contacts"));
+        Check("hide tools", "what is hidden is saved in the settings file", () => Settings.Load().HiddenTools == "elevation,contacts");
+        Tap(PanelButton("Done").Rect); Pump(200);
+        Check("hide tools", "hidden tools are gone from the Tools menu", () => !InMenu("Elevation") && !InMenu("Contacts") && InMenu("Maps"));
+        Tap(PanelButton("Edit top bar").Rect); Pump(200);
+        Check("hide tools", "Edit top bar shows them again", () => InMenu("Elevation") && InMenu("Contacts"));
+        Tap(TileNamed("Contacts").Rect); Pump(200);
+        Check("hide tools", "tapping a hidden tool puts it back on the top bar", () => Cfg.Toolbar.Split(',').Contains("contacts") && !TileNamed("Contacts").Dimmed);
+        Tap(PanelButton("Hide tools").Rect); Pump(200);
+        Tap(TileNamed("Elevation").Rect); Pump(200);
+        Check("hide tools", "Hide tools shows a hidden tool again", () => Cfg.HiddenTools == "" && !TileNamed("Elevation").Dimmed);
+        Tap(PanelButton("Done").Rect); Pump(200);
+        Check("hide tools", "it is back in the Tools menu", () => InMenu("Elevation") && InMenu("Contacts"));
+        Cfg.Toolbar = barBefore; Cfg.Save(); Call(Form, "ApplyToolbar"); Pump(200); Repaint();
+
         // --- Contacts and details.
         OpenTile("Contacts");
         var table = Map.Side.Items.OfType<TableItem>().First();

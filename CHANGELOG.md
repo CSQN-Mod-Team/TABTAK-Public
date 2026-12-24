@@ -3,6 +3,11 @@
 What changed in each TABTAK version, newest first. Downloads are on the
 [Releases page](https://github.com/CSQN-Mod-Team/TABTAK-Public/releases). Add a section here with every version bump.
 
+## Not yet released
+
+- **Hide the tools you don't use.** Edit top bar > **Hide tools**, then tap a tool: it leaves the Tools menu and the top
+  bar. Edit top bar still shows hidden tools, faded, so you can add them back.
+
 ## 0.9.52 (2026-12-24)
 
 - **Anonymous usage data, only if you say yes.** The first start of this version asks once. With Yes, TABTAK sends one
