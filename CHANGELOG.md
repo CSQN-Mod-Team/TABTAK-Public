@@ -3,6 +3,12 @@
 What changed in each TABTAK version, newest first. Downloads are on the
 [Releases page](https://github.com/CSQN-Mod-Team/TABTAK-Public/releases). Add a section here with every version bump.
 
+## Not released yet
+
+- **Support by fire.** Shapes > **Support by fire** draws the MIL-STD-2525C task with four taps: both ends of the firing
+  position, then where each arrow points. It is shared like any other shape, and TABTAK draws one from somebody else
+  as the symbol rather than as a filled area.
+
 ## 0.9.52 (2026-12-24)
 
 - **Anonymous usage data, only if you say yes.** The first start of this version asks once. With Yes, TABTAK sends one
