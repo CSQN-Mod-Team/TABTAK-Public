@@ -32,40 +32,10 @@ namespace ArmaTakMap
         {
             try
             {
-                string here = Settings.ExeDir, app = Bundle.AppDir;
-                bool installed = Bundle.IsInstalled(here, app);
-                if (installed) app = here;
-                string source = installed ? Bundle.From(app) : here;
-                var bundle = source == null ? null : Bundle.Read(source);
-                if (bundle == null) return null;   // not a bundle, or the mod is gone: run what is here
-                if (installed) Bundle.CleanUp(app);
-                bool changed = false;
-                if (!Bundle.Holds(app, bundle))
-                {
-                    // Files are not swapped under a TABTAK that is running.
-                    if (Mutex.TryOpenExisting(MutexName, out var running))
-                    {
-                        running.Dispose();
-                        if (!installed)
-                            MessageBox.Show("Close TABTAK, then open this one again to update it.", "TABTAK", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                        return null;   // the usual start wakes the running window
-                    }
-                    using (var one = new Mutex(false, MutexName + ".Bundle"))
-                    {
-                        try { if (!one.WaitOne(60000)) return null; } catch (AbandonedMutexException) { }
-                        try { if (!Bundle.Holds(app, bundle)) { Bundle.Install(source, app); changed = true; } }
-                        finally { one.ReleaseMutex(); }
-                    }
-                }
-                if (installed && !changed) return null;
-                var start = new System.Diagnostics.ProcessStartInfo(System.IO.Path.Combine(app, Bundle.ExeName))
-                    { UseShellExecute = false, WorkingDirectory = app, Arguments = string.Join(" ", args.Select(Quote)) };
-                using (var copy = System.Diagnostics.Process.Start(start))
-                {
-                    if (!args.Contains("--register")) return 0;
-                    copy.WaitForExit();
-                    return copy.ExitCode;
-                }
+                return Bundle.Start(Settings.ExeDir, Bundle.AppDir, args,
+                    () => { if (!Mutex.TryOpenExisting(MutexName, out var m)) return false; m.Dispose(); return true; },
+                    Launch, Bundle.VersionOf,
+                    askToClose: () => MessageBox.Show("Close TABTAK, then open this one again to update it.", "TABTAK", MessageBoxButtons.OK, MessageBoxIcon.Information));
             }
             catch (Exception ex)
             {
@@ -75,9 +45,10 @@ namespace ArmaTakMap
                 return null;
             }
         }
-
-        static string Quote(string a) => a.IndexOf(' ') < 0 && a.IndexOf('"') < 0 ? a : "\"" + a.Replace("\"", "\\\"") + "\"";
 #endif
+
+        static System.Diagnostics.Process Launch(string exe, string args) => System.Diagnostics.Process.Start(
+            new System.Diagnostics.ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = System.IO.Path.GetDirectoryName(exe), Arguments = args });
 
         [STAThread]
         static int Main(string[] args)
@@ -92,6 +63,8 @@ namespace ArmaTakMap
 #if NO_UPDATER
             // Shipped inside a mod: run from the data folder, and take on what the mod holds by now.
             if (BundleStart(args) is int code) return code;
+            bool trying = args.Contains(Bundle.TryWord);   // the copy that started this one waits to see that it works
+            args = args.Where(a => a != Bundle.TryWord && a != Bundle.SkipWord).ToArray();
 #endif
             Startup.BeforeWindow();
             var settings = Settings.Load();
@@ -117,9 +90,13 @@ namespace ArmaTakMap
 #if !NO_UPDATER
             string restartInto = null; bool restartWatch = false;
 #endif
+            bool restartFromMod = false;
             using (var mutex = new Mutex(true, MutexName, out bool first))
             using (var wake = new EventWaitHandle(false, EventResetMode.AutoReset, WakeName))
             {
+#if NO_UPDATER
+                if (!first && trying) Bundle.SayUp(Settings.ExeDir);
+#endif
                 // Not woken as well: coming to the front would take the keyboard from Arma.
                 if (!first && entry != null && FieldTablet.LetGo(Settings.ExePath, entry)) return 0;
 #if NO_UPDATER
@@ -147,6 +124,10 @@ namespace ArmaTakMap
                 form.JustUpdated = updated;
 #endif
                 form.StartupNote = Settings.TakeStartupNote();
+#if NO_UPDATER
+                form.BundleTry = trying;
+                if (form.StartupNote != null) AppLog.Info("Startup note: " + form.StartupNote);
+#endif
                 Application.ThreadException += (o, e) => form.OnAppError(e.Exception);
                 var waiter = new Thread(() =>
                 {
@@ -157,6 +138,10 @@ namespace ArmaTakMap
                 }) { IsBackground = true };
                 waiter.Start();
                 Application.Run(form);
+#if NO_UPDATER
+                if (trying) Bundle.SayUp(Settings.ExeDir);
+#endif
+                restartFromMod = form.RestartFromMod;
 #if !NO_UPDATER
                 if (updated) Updater.SayUp(Settings.ExePath);
                 restartInto = form.RestartInto; restartWatch = form.RestartWatch;
@@ -167,6 +152,8 @@ namespace ArmaTakMap
             // The window is closed, the settings are saved and the ports are free: start the installed version.
             if (restartInto != null) Updater.Restart(Settings.ExePath, Updater.Quote(args), restartInto, Settings.AppVersion, restartWatch);
 #endif
+            // The same for a bundle: this start installs what the mod holds, and watches it.
+            if (restartFromMod) using (Launch(Settings.ExePath, Bundle.Quote(args))) { }
             return 0;
         }
     }

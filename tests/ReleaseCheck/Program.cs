@@ -3369,6 +3369,8 @@ static partial class Program
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "tablethost") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); TabletHostChecks(); return; }
         // TABTAK_GATE_ONLY=gamescreen runs just the checks of the screens inside Arma.
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "gamescreen") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); GameScreenChecks(); return; }
+        // TABTAK_GATE_ONLY=bundle runs just the checks of the TABTAK that came with a mod.
+        if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "bundle") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); BundleChecks(); return; }
         // TABTAK_GATE_ONLY=elevation runs just the checks of the elevation folder and the combined database.
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "elevation") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); TerrainElevationChecks(); ElevationSpeedChecks(); return; }
         // TABTAK_GATE_ONLY=buttons runs just the checks of the map screen's button sizes.
@@ -3832,6 +3834,7 @@ static partial class Program
         ManualPositionChecks();
         DockedChecks();
         TabletHostChecks();
+        BundleChecks();
         ButtonChecks();
         GameScreenChecks();
         ImageryViewChecks();

@@ -322,6 +322,8 @@ namespace ArmaTakMap
                 case "network": BuildNetworkPage(); break;
                 case "takserver": BuildTakServerPage(); break;
                 case "settings": BuildSettingsPage(); break;
+                case "modupdate": BuildModUpdatePage(); break;
+                case "whatsnew": BuildWhatsNewPage(); break;
                 case "usage": BuildUsagePage(); break;
                 case "bugreport": BuildBugReportPage(); break;
                 case "bugreport-done": BuildBugReportDonePage(); break;
@@ -1053,12 +1055,16 @@ namespace ArmaTakMap
             Side.Text("Program: " + Application.ExecutablePath, Color.Gray, 12);
             Side.Text("Settings file: " + _settings.Path, Color.Gray, 12);
             Side.Text("Log: " + (AppLog.FilePath ?? "(not started)"), Color.Gray, 12);
+            if (Bundle.From(Settings.ExeDir) != null) BundleAbout();
+            else
+            {
 #if NO_UPDATER
-            Side.Text("This edition has no updater: it never looks for a newer TABTAK and can't install one.", Color.Gray, 12);
+                Side.Text("This edition has no updater: it never looks for a newer TABTAK and can't install one.", Color.Gray, 12);
 #else
-            Side.Text(UpdateStatus(), UpdateCheck.IsNewer(_update, Settings.AppVersion) ? Color.Orange : Color.Gray, 12);
-            Side.Button("Check for updates…", () => ShowPage("update"));
+                Side.Text(UpdateStatus(), UpdateCheck.IsNewer(_update, Settings.AppVersion) ? Color.Orange : Color.Gray, 12);
+                Side.Button("Check for updates…", () => ShowPage("update"));
 #endif
+            }
             Side.Heading("Help");
             Side.Button("User manual", () => OpenDoc(true), half: true);
             Side.Button("Button guide", () => OpenDoc(false), half: true);
@@ -2374,6 +2380,7 @@ namespace ArmaTakMap
 #if !NO_UPDATER
             UpdateTick();
 #endif
+            BundleTick();
             MapSyncTick();
             // Joining or leaving an Arma mission switches between ArmaTAK's account and the built-in one.
             if (DateTime.UtcNow - _takChosenAt > TimeSpan.FromSeconds(2)) UseTakServer();

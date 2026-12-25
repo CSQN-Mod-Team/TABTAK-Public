@@ -36,6 +36,18 @@ export TABTAK_GATE_NEXT="$OUT/next/TABTAK.exe"; [ $WIN -eq 1 ] && TABTAK_GATE_NE
 if dotnet build "$HERE/src" -c Release -p:NoUpdater=true -p:IntermediateOutputPath="$OUT/noupd-obj/" -o "$OUT/noupd" -nologo -v q >"$OUT/build-noupdater.log" 2>&1; then log "PASS  build src without the updater"; else log "FAIL  build src without the updater"; FAILS=$((FAILS+1)); fi
 NU="$($PY -I "$HERE/tools/check-no-updater.py" "$OUT/noupd/TABTAK.exe" 2>&1)" || FAILS=$((FAILS+1)); log "$NU"
 
+# The copy that ships inside a mod: two no-updater builds, updated, broken and put back by the real program.
+log "== The copy inside a mod (tests/test_bundle_update.py)"
+if dotnet build "$HERE/src" -c Release -p:NoUpdater=true -p:Version=9.9.9 -p:IntermediateOutputPath="$OUT/noupd-next-obj/" -o "$OUT/noupd-next" -nologo -v q >"$OUT/build-noupdater-next.log" 2>&1; then log "PASS  build src without the updater as 9.9.9"; else log "FAIL  build src without the updater as 9.9.9"; FAILS=$((FAILS+1)); fi
+BT="$($PY -I "$HERE/tests/test_bundle_update.py" "$OUT/noupd/TABTAK.exe" "$OUT/noupd-next/TABTAK.exe" 2>&1)"; BRC=$?; echo "$BT" > "$OUT/bundle-update.log"
+if [ "$BRC" -eq 77 ]; then log "SKIP  mod update checks: a TABTAK is already running"
+else
+  BPASS=$(echo "$BT" | grep -c '^PASS' || true); BFAIL=$(echo "$BT" | grep -c '^FAIL' || true); BPASS=${BPASS:-0}; BFAIL=${BFAIL:-0}
+  [ "$BPASS" -gt 0 ] || BFAIL=$((BFAIL+1))
+  [ "$BRC" -eq 0 ] || [ "$BFAIL" -gt 0 ] || { BFAIL=1; log "FAIL  mod update checks stopped early (exit $BRC, see bundle-update.log)"; }
+  log "mod update: $BPASS passed, $BFAIL failed"; FAILS=$((FAILS+BFAIL))
+fi
+
 log "== Version $VER"
 V4="$VER.0"; [[ "$VER" =~ ^[0-9]+\.[0-9]+$ ]] && V4="$VER.0.0"
 grep -q "<Version>$VER.0</Version>\|<Version>$VER</Version>" "$HERE/src/ArmaTakMap.csproj" && log "PASS  csproj version" || { log "FAIL  csproj version is not $VER"; FAILS=$((FAILS+1)); }
@@ -115,7 +127,7 @@ fi
   echo "Run $(date -u '+%Y-%m-%d %H:%M UTC'). Result: **$([ $FAILS -eq 0 ] && echo "PASSED" || echo "FAILED ($FAILS)")**"
   echo
   echo "## Build, version and unit tests"
-  echo '```'; grep -E '^(PASS|FAIL|SKIP)|unit tests|map tools|plugin SDK:|release signing:' "$OUT/gate.log"; echo '```'
+  echo '```'; grep -E '^(PASS|FAIL|SKIP)|unit tests|map tools|plugin SDK:|release signing:|mod update:' "$OUT/gate.log"; echo '```'
   echo
   echo "## Feature checks in the running app"
   echo "Every check below drives the real window: packets go over UDP, taps go through the map's own mouse handling, and pages are captured through WM_PRINT. Screenshots of each page are in feature-check/."

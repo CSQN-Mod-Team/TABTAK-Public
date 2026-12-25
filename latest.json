@@ -1,5 +1,5 @@
 {
-  "version": "0.10.1",
+  "version": "0.11.0",
   "url": "https://github.com/Roborob1234/TABTAK-Public/releases",
-  "notes": "No more stutter with a combined elevation database. Hill shading is lit from the north-west. A unit's mod can bring elevation data with it."
+  "notes": "For the TABTAK that comes with a mod: it says when a new one is ready, shows what changed, and puts the old one back if the new one crashes at start."
 }
