@@ -514,6 +514,8 @@ code { font: 9.5pt "DejaVu Sans Mono", monospace; background: #f1f1f1; padding: 
 <tr><td class="b">Show / Hide pan buttons</td><td>Same as the Pan buttons tool.</td></tr>
 <tr><td class="b">Range &amp; bearing readout</td><td>Switches the range and bearing readout between bottom left (above the grid readout) and beside the cursor. Remembered.</td></tr>
 <tr><td class="b">Bearings</td><td>True (°T, the default) or magnetic (°M), see <i>Bearings: true or magnetic</i> below.</td></tr>
+<tr><td class="b">Player symbols</td><td>2525C symbols (the default) or team dots, your own team colour and dot symbol, and your own 2525C symbol, see <i>Player symbols</i> below.</td></tr>
+<tr><td class="b">Screens inside Arma</td><td>Off by default. Shows your map on tablet screens inside the game, laid out to be read small. It needs an ArmaTAK version that shows them, newer than 1.6.0.</td></tr>
 <tr><td class="b">Icon packs</td><td>Icon packs installed in the Iconsets folder, and whether their 2525C symbols are used, see <i>Icon packs</i> below.</td></tr>
 <tr><td class="b">Plugins</td><td>Plugins installed in the Plugins folder, and which are on, see <i>Plugins</i> below.</td></tr>
 <tr><td class="b">Stay on me when docked</td><td>On by default. While the tablet is docked (small over the game) the map stays on you and only zoom moves it. At full size it goes back to where you were looking, or keeps following you if it did before. TABTAK looks at where the tablet docks. If that doesn't settle it, it goes by the size, and then it must have been at full size once since it started. A tablet in its own window is never docked.</td></tr>
@@ -537,6 +539,19 @@ code { font: 9.5pt "DejaVu Sans Mono", monospace; background: #f1f1f1; padding: 
 </table>
 <p>TABTAK works out the declination the same way DCS World does. DCS ships the NOAA World Magnetic Model files for 1985, 1990 … 2025 (<code>DCS World\Data\MagVar\COF</code>) and uses the newest one at or before the mission date; TABTAK carries the same nine files. The page shows the declination at your position, with the model and date in use. Around Salkhad it is about 5.0° E today (WMM-2025) and 4.6° E on DCS's default date, 21 June 2016 (WMM-2015).</p>
 <p>The CAS 9-line is always magnetic, as TAK writes it, and uses the same date. With the date empty it matches ArmaTAK exactly (both WMM-2025).</p></div></div>
+
+<h2>Player symbols</h2>
+<div class="fig"><img src="{{SHOTS}}/team-dots-crop.png"></div>
+<div class="two">
+<div class="fig"><img src="{{SHOTS}}/player-symbols-crop.png"></div>
+<div><p>Settings &gt; <b>Player symbols</b> chooses how players are drawn and what you look like to others.</p>
+<table>
+<tr><th>Button</th><th>What it does</th></tr>
+<tr><td class="b">2525C symbols</td><td>The default: MIL-STD-2525C symbols.</td></tr>
+<tr><td class="b">Team dots, as in ATAK</td><td>A dot of the player's team colour with the letters of their role: TL, HQ, S (sniper), + (medic), FO, R (RTO) or K9. Vehicles, aircraft and contacts with no team colour keep their 2525C symbol.</td></tr>
+<tr><td class="b">Your team colour, Your dot symbol (role)</td><td><b>Automatic</b> keeps what the mission gives you. Your choice goes out with your position, so ATAK, WinTAK and other TABTAK users see it. In an Arma mission it needs an ArmaTAK newer than 1.6.0.</td></tr>
+<tr><td class="b">Show my own 2525C symbol</td><td>Draws you as your 2525C symbol, with a red box, instead of your dot.</td></tr>
+</table></div></div>
 
 <h2>Icon packs</h2>
 <div class="two">

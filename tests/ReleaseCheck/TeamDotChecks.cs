@@ -64,6 +64,12 @@ static partial class Program
             }
         };
         var mine = Me(0, -5); var ring = Me(0, -12);
+        // For the guide: the dots on the map, then the settings page beside them.
+        System.IO.Directory.CreateDirectory(System.IO.Path.Combine(Out, "guide"));
+        Shot("team-dots");
+        Call(Form, "ShowPage", "symbols"); Pump(200);
+        Shot("player-symbols");
+        Call(Form, "ClosePanel"); Pump(100);
         Check(area, $"our own dot has our colour and a red ring ({mine.R},{mine.G},{mine.B} inside, {ring.R},{ring.G},{ring.B} ring)",
             () => mine.R > 200 && mine.B > 200 && mine.G < 60 && ring.R > 180 && ring.G < 90);
         Call(Form, "ShowPage", "symbols"); Pump(200);
