@@ -5,13 +5,15 @@ What changed in each TABTAK version, newest first. Downloads are on the
 
 ## 0.11.0 (not released yet)
 
-These are for the TABTAK that comes with a mod.
+All but the last are for the TABTAK that comes with a mod.
 
 - **It says when a new one is ready.** When Steam has updated the mod while TABTAK is open, a banner says so. Tap it to
   restart. In the Field Tablet, close TABTAK and open it again.
 - **What's new.** After an update, tap the banner to read what changed. It is also under Settings > About.
 - **A bad update undoes itself.** If a new version crashes at start, the one you had is put back and started, with your
   settings and plugins as they were. This works for updates from 0.11.0 on.
+- **The grid at the bottom left follows the map.** When the map moves under a still mouse pointer, for example because it
+  follows you, the grid, the height, the range and bearing line and a shape you are drawing now go with it.
 
 ## 0.10.1 (not released yet)
 

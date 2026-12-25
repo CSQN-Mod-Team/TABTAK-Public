@@ -271,6 +271,8 @@ def trial(t, v1, v2, v3):
         log = t.log()
         check("Startup note: " in log and "TABTAK %s did not start" % STUB_VERSION in log and "was put back" in log and last in log,
               "the note is shown and logged, naming TABTAK %s: %s" % (STUB_VERSION, last))
+        if FAILS:
+            print("---- log of this start\n" + log[-3000:])
         check(t.bad() == "%s %d" % (three, 1 if start == "first" else 2), "the failed start is counted")
         t.stop(); t.forget_log()
 

@@ -155,7 +155,22 @@ namespace ArmaTakMap
         public Action DrawingEnded;
         bool _freeDrag;
         RectangleF _toastRect;
-        double _cursorLat = double.NaN, _cursorLon = double.NaN;
+        /// <summary>Where the mouse was last seen over the map, in pixels; null once it has left.</summary>
+        Point? _cursorAt;
+
+        /// <summary>
+        /// The ground under the mouse, null when it is not over the map. Worked out when it is asked for, because the
+        /// map also moves while the mouse stays where it is.
+        /// </summary>
+        GeoPoint? UnderCursor
+        {
+            get
+            {
+                if (!(_cursorAt is Point p) || !new Rectangle(0, 0, VW, Height).Contains(p)) return null;
+                View.FromScreen(p.X, p.Y, out double lat, out double lon);
+                return new GeoPoint(lat, lon);
+            }
+        }
 
         Point _down, _last;
         bool _dragging, _mouseDown;
@@ -559,14 +574,15 @@ namespace ArmaTakMap
             if (Side.Contains(e.Location)) { base.OnMouseMove(e); return; }
             if (!_mouseDown && OnVideo(e.Location))
             {
-                if (!double.IsNaN(_cursorLat)) { _cursorLat = double.NaN; Invalidate(); }
+                if (_cursorAt != null) { _cursorAt = null; Invalidate(); }
                 base.OnMouseMove(e); return;
             }
+            _cursorAt = e.Location;
             View.FromScreen(e.X, e.Y, out double lat, out double lon);
             if (HoldPointing)
             {
                 // The pointer follows the finger; the map stays put.
-                _last = e.Location; _cursorLat = lat; _cursorLon = lon;
+                _last = e.Location;
                 if (OverMap(e.Location)) HoldPoint?.Invoke(lat, lon);
                 Invalidate(); base.OnMouseMove(e); return;
             }
@@ -583,10 +599,9 @@ namespace ArmaTakMap
                     }
                     else FollowSelf = false;
                 }
-                if (_dragging && !_freeDrag) Pan(_last.X - e.X, _last.Y - e.Y);
+                if (_dragging && !_freeDrag) { Pan(_last.X - e.X, _last.Y - e.Y); View.FromScreen(e.X, e.Y, out lat, out lon); }
             }
             _last = e.Location;
-            _cursorLat = lat; _cursorLon = lon;
             CursorMoved?.Invoke(lat, lon);
             if (Drawing != null) { Drawing.Move(lat, lon, View.MetersPerPixel * S(3)); Invalidate(); }
             else if (ShowRangeBearing && Store?.Self != null) Invalidate();
@@ -645,7 +660,7 @@ namespace ArmaTakMap
         protected override void OnMouseLeave(EventArgs e)
         {
             if (KeepPointerOnLeave()) { base.OnMouseLeave(e); return; }
-            _cursorLat = double.NaN;
+            _cursorAt = null;
             HidePointer();
             Invalidate();
             base.OnMouseLeave(e);
@@ -1853,8 +1868,7 @@ namespace ArmaTakMap
         /// <summary>The shape being drawn, following the pointer, with its points as dots.</summary>
         void DrawDraft(Graphics g)
         {
-            GeoPoint? cur = double.IsNaN(_cursorLat) ? (GeoPoint?)null : new GeoPoint(_cursorLat, _cursorLon);
-            var ev = Drawing.Build(cur);
+            var ev = Drawing.Build(UnderCursor);
             if (ev != null) DrawShape(g, ev);
             var st = g.Save();
             g.SmoothingMode = SmoothingMode.AntiAlias;
@@ -2152,12 +2166,12 @@ namespace ArmaTakMap
         void DrawRangeBearing(Graphics g, Track me)
         {
             RbRange = RbBearing = double.NaN; RbLabelRect = RectangleF.Empty;
-            if (!ShowRangeBearing || me == null || double.IsNaN(_cursorLat)) return;
+            if (!ShowRangeBearing || me == null || !(UnderCursor is GeoPoint at)) return;
             double lat0 = me.Event.Lat, lon0 = me.Event.Lon;
-            RbRange = GeoMath.Distance(lat0, lon0, _cursorLat, _cursorLon);
-            RbBearing = GeoMath.Bearing(lat0, lon0, _cursorLat, _cursorLon);
+            RbRange = GeoMath.Distance(lat0, lon0, at.Lat, at.Lon);
+            RbBearing = GeoMath.Bearing(lat0, lon0, at.Lat, at.Lon);
             RbLat = lat0; RbLon = lon0;
-            var a = View.ToScreen(lat0, lon0); var b = View.ToScreen(_cursorLat, _cursorLon);
+            var a = View.ToScreen(lat0, lon0); var b = View.ToScreen(at.Lat, at.Lon);
             var st = g.Save();
             g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
             using (var halo = new Pen(Color.FromArgb(170, 0, 0, 0), S(3.2f)))
@@ -2241,8 +2255,8 @@ namespace ArmaTakMap
         void DrawPositionReadout(Graphics g)
         {
             // Cursor position when the mouse is over the map, else the map centre.
-            double lat = _cursorLat, lon = _cursorLon;
-            if (double.IsNaN(lat)) { lat = View.CenterLat; lon = View.CenterLon; }
+            var at = UnderCursor ?? new GeoPoint(View.CenterLat, View.CenterLon);
+            double lat = at.Lat, lon = at.Lon;
             string text = Mgrs.FromLatLon(lat, lon);
             if (ShowGarsGrid) text += "  GARS " + GarsGrid.FromLatLon(lat, lon);
             double z = HeightNow(lat, lon);
