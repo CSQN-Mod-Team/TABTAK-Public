@@ -5,6 +5,8 @@ What changed in each TABTAK version, newest first. Downloads are on the
 
 ## Not released yet
 
+- **Screens inside Arma.** Turn it on under Settings to see your map on tablet screens in the game, laid out to be read
+  small. It needs an ArmaTAK version that shows them.
 - **Team dots, as in ATAK.** Settings > **Player symbols** draws players as a dot of their team colour with their
   role in it, instead of a 2525C symbol.
 - **Your own colour and dot symbol.** On the same page, pick your team colour and role. It goes out with your position.

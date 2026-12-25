@@ -3286,6 +3286,8 @@ static partial class Program
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "docked") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); DockedChecks(); return; }
         // TABTAK_GATE_ONLY=tablethost runs just the checks of what TABTAK does inside the Field Tablet's windows.
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "tablethost") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); TabletHostChecks(); return; }
+        // TABTAK_GATE_ONLY=gamescreen runs just the checks of the screens inside Arma.
+        if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "gamescreen") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); GameScreenChecks(); return; }
         // TABTAK_GATE_ONLY=buttons runs just the checks of the map screen's button sizes.
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "buttons") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); ButtonChecks(); return; }
         // TABTAK_GATE_ONLY=groups runs just the group chat checks.
@@ -3747,6 +3749,7 @@ static partial class Program
         DockedChecks();
         TabletHostChecks();
         ButtonChecks();
+        GameScreenChecks();
         ImageryViewChecks();
         VersionChecks();
         RenameChecks();
