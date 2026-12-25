@@ -3,7 +3,15 @@
 What changed in each TABTAK version, newest first. Downloads are on the
 [Releases page](https://github.com/CSQN-Mod-Team/TABTAK-Public/releases). Add a section here with every version bump.
 
-## 0.11.0 (not released yet)
+## 0.11.1 (not released yet)
+
+For the TABTAK that comes with a mod.
+
+- **TABTAK finds the mod again after a Steam library has moved.** Updates and heights keep coming, also when you start
+  TABTAK from the Field Tablet. If you moved the library before you had this version, open TABTAK from the mod's folder
+  once.
+
+## 0.11.0 (2026-12-26, only in the unit's mod)
 
 All but the last are for the TABTAK that comes with a mod.
 

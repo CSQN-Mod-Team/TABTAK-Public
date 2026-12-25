@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Windows.Forms;
@@ -35,7 +36,8 @@ namespace ArmaTakMap
                 return Bundle.Start(Settings.ExeDir, Bundle.AppDir, args,
                     () => { if (!Mutex.TryOpenExisting(MutexName, out var m)) return false; m.Dispose(); return true; },
                     Launch, Bundle.VersionOf,
-                    askToClose: () => MessageBox.Show("Close TABTAK, then open this one again to update it.", "TABTAK", MessageBoxButtons.OK, MessageBoxIcon.Information));
+                    askToClose: () => MessageBox.Show("Close TABTAK, then open this one again to update it.", "TABTAK", MessageBoxButtons.OK, MessageBoxIcon.Information),
+                    libraries: SteamLibraries);
             }
             catch (Exception ex)
             {
@@ -44,6 +46,20 @@ namespace ArmaTakMap
                     "TABTAK", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return null;
             }
+        }
+
+        /// <summary>Where Steam keeps games and Workshop items on this PC: its own folder, then the libraries it lists.
+        /// Read only when the mod's folder is gone.</summary>
+        static IEnumerable<string> SteamLibraries()
+        {
+            string steam;
+            using (var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Valve\Steam"))
+                steam = key?.GetValue("SteamPath") as string;
+            if (string.IsNullOrEmpty(steam)) return new string[0];
+            string list = System.IO.Path.Combine(steam, "steamapps", "libraryfolders.vdf");
+            var libraries = new List<string> { steam };
+            if (System.IO.File.Exists(list)) libraries.AddRange(Bundle.SteamLibraries(System.IO.File.ReadAllText(list)));
+            return libraries;
         }
 #endif
 
@@ -106,6 +122,9 @@ namespace ArmaTakMap
 #endif
                 // v0.9.24: the log file (logs\tabtak.log; the last run's is kept as tabtak.1.log). Report a bug attaches both.
                 AppLog.Start();
+#if NO_UPDATER
+                foreach (var line in Bundle.TakeNotes(Bundle.AppDir)) AppLog.Info(line);
+#endif
 #if NO_UPDATER
                 AppLog.Info("No-updater edition.");
 #else

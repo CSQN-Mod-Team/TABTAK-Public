@@ -79,6 +79,8 @@ static class BundleTests
 
             Versions(check, Path.Combine(root, "v"));
             Starts(check, Path.Combine(root, "s"));
+            Follows(check, Path.Combine(root, "f"));
+            Libraries(check);
             Notes(check);
         }
         finally { try { Directory.Delete(root, true); } catch { } }
@@ -355,6 +357,119 @@ static class BundleTests
             foreach (var p in slow) try { p.Kill(); } catch { }
             Environment.SetEnvironmentVariable("TABTAK_LOCALAPPDATA", dataWas);
         }
+    }
+
+    /// <summary>The mod's folder moves: Steam's library on another drive.</summary>
+    static void Follows(Action<bool, string> check, string root)
+    {
+        string dataWas = Environment.GetEnvironmentVariable("TABTAK_LOCALAPPDATA");
+        Environment.SetEnvironmentVariable("TABTAK_LOCALAPPDATA", Path.Combine(root, "data"));
+        string app = Path.Combine(root, "app"), here = null;
+        string Item(string library) => Path.Combine(root, library, "SteamApps", "workshop", "content", "1", "2", "tabtak");
+        bool running = false; int launched = 0, asked = 0; string[] libraries = null; var swap = Bundle.Swap;
+        Process Launch(string exe, string args)
+        {
+            launched++;
+            if (args.StartsWith(Bundle.TryWord)) Bundle.SayUp(app);
+            bool win = Path.DirectorySeparatorChar == '\\';
+            return Process.Start(new ProcessStartInfo(win ? "cmd.exe" : "/bin/sh", win ? "/c exit 0" : "-c \"exit 0\"") { UseShellExecute = false });
+        }
+        int? Start(string folder, params string[] args)
+        {
+            here = folder; launched = 0;
+            return Bundle.Start(folder, app, args, () => running, Launch, exe => File.ReadAllText(exe), 5000, () => { }, libraries == null ? (Func<System.Collections.Generic.IEnumerable<string>>)null
+                : () => { asked++; return libraries.Select(l => l == null ? null : Path.Combine(root, l)); });
+        }
+        string From() => Bundle.From(app);
+        bool Follows(string library) => From() == Path.GetFullPath(Item(library));
+        void Move(string library, string to) => Directory.Move(Path.Combine(root, library), Path.Combine(root, to));
+        string[] Lines() => Bundle.TakeNotes(app).ToArray();
+        try
+        {
+            Make(Item("c"), "TABTAK.exe=1.0"); Put(Item("c"), "Elevation/cell", "x");
+            Start(Item("c"));
+            check(Follows("c") && Lines().Length == 0, "moved: an install notes the mod's folder");
+
+            // Opened from the folder the mod has now.
+            Move("c", "d");
+            check(Start(Item("d")) == 0 && Follows("d") && launched == 1 && Bundle.Elevation(app) == Path.Combine(Item("d"), "Elevation"),
+                  "moved: the mod's copy points the installed one at its new folder, and the heights are found");
+            var lines = Lines();
+            check(lines.Length == 1 && lines[0].Contains(Path.GetFullPath(Item("d"))) && Lines().Length == 0, "moved: one line for the log, handed out once");
+            string spelled = Item("d") + Path.DirectorySeparatorChar;
+            File.WriteAllText(Path.Combine(app, Bundle.FromName), spelled);
+            check(Start(Item("d")) == 0 && File.ReadAllText(Path.Combine(app, Bundle.FromName)) == spelled && Lines().Length == 0, "moved: nothing is written for the same folder spelled another way");
+            Move("d", "e"); running = true;
+            check(Start(Item("e")) == 0 && Follows("e"), "moved: also while TABTAK is open with this version");
+
+            Make(Item("other"), "TABTAK.exe=2.0"); Start(Item("other"));
+            check(Follows("e") && asked == 0, "moved: not for a bundle that waits for TABTAK to close");
+            running = false;
+            Put(Item("other"), "TABTAK.exe", "2.");
+            Start(Item("other"));
+            check(Follows("e"), "moved: not for a bundle that is not complete");
+            Put(Item("other"), "TABTAK.exe", "2.0"); File.WriteAllText(Path.Combine(app, ".previous"), "in the way");
+            Start(Item("other"));
+            check(Follows("e"), "moved: not for a bundle that could not be installed");
+            File.Delete(Path.Combine(app, ".previous"));
+
+            string given = Bundle.Id(Bundle.Read(Item("other")));
+            Bundle.MarkBad(app, given); Bundle.MarkBad(app, given);
+            check(Start(Item("other")) == 0 && Follows("other"), "moved: a mod with the given up bundle is still where the mod is");
+            Bundle.ForgetBad(app);
+
+            File.Delete(Path.Combine(app, Bundle.FromName));
+            check(Start(Item("e")) == 0 && From() == null, "moved: an app cut loose from the mod on purpose stays so");
+
+            // The write fails: said, and the start goes on.
+            File.WriteAllText(Path.Combine(app, Bundle.FromName), Item("c")); Lines();
+            Bundle.Swap = (a, b) => throw new IOException("it is locked");
+            bool went = Start(Item("e")) == 0 && launched == 1 && From() == Item("c");
+            Bundle.Swap = swap; lines = Lines();
+            check(went && lines.Length == 1 && lines[0].Contains("it is locked") && Directory.GetFiles(app, Bundle.FromName + "*").Length == 1,
+                  "moved: a failed write is logged, leaves nothing behind and doesn't stop the start");
+
+            // The installed copy looks for a folder that is gone in Steam's libraries.
+            File.WriteAllText(Path.Combine(app, Bundle.FromName), Item("e")); libraries = new[] { "none", null, "f" };
+            check(Start(app) == null && asked == 0 && Follows("e"), "moved: Steam is not asked while the folder is there");
+            Make(Item("x"), "TABTAK.exe=1.0"); libraries = new[] { "x" };
+            check(Start(Item("x")) == 0 && asked == 0, "moved: nor by the mod's copy");
+            File.WriteAllText(Path.Combine(app, Bundle.FromName), Item("e"));
+            Move("e", "f"); libraries = new[] { "none" }; Lines();
+            check(Start(app) == null && asked == 1 && From() == Item("e") && Lines().Length == 0, "moved: nothing found: as before, and nothing said");
+            libraries = null;
+            check(Start(app) == null && From() == Item("e"), "moved: without a lookup: as before");
+            libraries = new[] { "none", null, "f", "x" };
+            check(Start(app) == null && launched == 0 && Follows("f") && Bundle.Elevation(app) != null && Lines().Length == 1,
+                  "moved: found in another library, the first that holds a bundle");
+            Move("f", "g"); Make(Item("g"), "TABTAK.exe=3.0"); libraries = new[] { "g", "x" };
+            check(Start(app) == 0 && File.ReadAllText(Path.Combine(app, "TABTAK.exe")) == "3.0" && Follows("g"), "moved: a new version there is installed in the same start");
+            Move("g", "h"); libraries = new[] { "h" };
+            running = true;
+            check(Start(app, "--bundle-skip") == null && From() == Path.GetFullPath(Item("g")) && Start(app, "--bundle-try") == null && From() == Path.GetFullPath(Item("g")),
+                  "moved: the start words still leave everything alone");
+            running = false;
+            var fails = new Func<System.Collections.Generic.IEnumerable<string>>(() => throw new UnauthorizedAccessException("no Steam"));
+            check(Bundle.Start(app, app, new string[0], () => false, Launch, exe => "", 5000, libraries: fails) == null && From() == Path.GetFullPath(Item("g")),
+                  "moved: a lookup that fails changes nothing");
+            libraries = new[] { "h" }; asked = 0;
+            File.WriteAllText(Path.Combine(app, Bundle.FromName), Path.Combine(root, "gone", "tabtak"));
+            check(Start(app) == null && asked == 0, "moved: a folder that was not in a Steam library is not looked for");
+        }
+        finally
+        {
+            Bundle.Swap = swap;
+            Environment.SetEnvironmentVariable("TABTAK_LOCALAPPDATA", dataWas);
+        }
+    }
+
+    static void Libraries(Action<bool, string> check)
+    {
+        const string now = "\"libraryfolders\"\n{\n\t\"0\"\n\t{\n\t\t\"path\"\t\t\"C:\\\\Program Files (x86)\\\\Steam\"\n\t\t\"label\"\t\t\"\"\n\t\t\"apps\"\n\t\t{\n\t\t\t\"228980\"\t\t\"123\"\n\t\t}\n\t}\n\t\"1\"\n\t{\n\t\t\"path\"\t\t\"D:\\\\Games\"\n\t}\n}\n";
+        const string before = "\"LibraryFolders\"\r\n{\r\n\t\"TimeNextStatsReport\"\t\t\"1600000000\"\r\n\t\"ContentStatsID\"\t\t\"-42\"\r\n\t\"1\"\t\t\"D:\\\\SteamLibrary\"\r\n\t\"2\"\t\t\"E:\\\\Spiele\\\\Steam\"\r\n}\r\n";
+        check(Bundle.SteamLibraries(now).SequenceEqual(new[] { @"C:\Program Files (x86)\Steam", @"D:\Games" }), "steam: the libraries of today's libraryfolders.vdf, in order");
+        check(Bundle.SteamLibraries(before).SequenceEqual(new[] { @"D:\SteamLibrary", @"E:\Spiele\Steam" }), "steam: and of the older one");
+        check(Bundle.SteamLibraries("").Count == 0 && Bundle.SteamLibraries(null).Count == 0 && Bundle.SteamLibraries("not a vdf \"path\"").Count == 0, "steam: nothing from anything else");
     }
 
     static void Notes(Action<bool, string> check)

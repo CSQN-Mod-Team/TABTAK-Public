@@ -10,6 +10,9 @@ TABTAK_LOCALAPPDATA point there for every program started), and only programs ru
 ever stopped. With a data folder, the scratch TABTAK data folder is a link to it (a junction on Windows), so that TABTAK
 always runs from the same path and Windows asks its firewall question once. What that folder held before is put aside
 for the run and comes back; what the test put there is removed.
+The mod's folder is also moved, as Steam does with a library moved to another drive. That the installed copy then finds
+it through Steam's list of libraries is tried on Linux only, where Mono keeps the registry in files of the test's own; on
+Windows it would take the real registry, so there only the unit tests cover it.
 Exit code 77: nothing was tried (a TABTAK is already running, the data folder's app is not empty or it is the real
 TABTAK folder, or no compiler).
 """
@@ -157,6 +160,8 @@ class Trial:
         self.app = os.path.join(self.data, "app")
         local = os.path.join(root, "local")
         self.env = dict(os.environ, LOCALAPPDATA=local, TABTAK_LOCALAPPDATA=local, HOME=os.path.join(root, "home"))
+        if not WIN:
+            self.env["MONO_REGISTRY_PATH"] = os.path.join(root, "registry")   # Mono's registry, in files of the test's own
         os.makedirs(os.path.join(root, "home"))
         if folder:
             self.linked = Linked(self.data, folder)
@@ -235,6 +240,18 @@ class Trial:
     def bad(self):
         return text(os.path.join(self.app, "bundle-bad.txt")).strip()
 
+    def follows(self):
+        """Does the installed copy take the mod's folder as the one to follow?"""
+        named = text(os.path.join(self.app, "bundle-from.txt")).strip()
+        return bool(named) and same(named) == same(self.mod)
+
+    def move(self, *parts):
+        """The mod's folder goes elsewhere; nothing stays behind."""
+        to = os.path.join(self.root, *parts)
+        os.makedirs(os.path.dirname(to), exist_ok=True)
+        os.rename(self.mod, to)
+        self.mod = to
+
     def previous(self):
         return text(os.path.join(self.app, ".previous", "files.txt")).splitlines()
 
@@ -289,6 +306,41 @@ def trial(t, v1, v2, v3):
           and text(os.path.join(t.mod, "Elevation", "cell.txt")).startswith("the mod's"), "the Elevation folders were left alone")
 
 
+def moved(t, v1, v2):
+    """Steam moves its library: the installed copy has to follow the mod's folder."""
+    library = ("steamapps", "workshop", "content", "1", "2", "tabtak")
+    t.move("drive-d", *library)
+    p = t.start(t.mod)
+    check(t.running() and t.follows() and t.has(v1), "the same version opened from a moved mod folder: the installed copy follows it there")
+    check("TABTAK now follows the mod's folder" in t.log(), "and the log says so")
+    t.move("drive-e", *library)
+    p = t.start(t.mod)
+    check(t.exit_code(p) == 0 and t.follows(), "also while TABTAK is open")
+    t.stop(); t.forget_log()
+
+    five = t.ship(v2, "five")
+    p = t.start(t.app)
+    check(t.exit_code(p) == 0 and t.has(v2) and t.up() == five, "an update in the new place arrives through a start of the installed copy")
+    check(t.running(), "and it is running")
+    t.stop(); t.forget_log()
+
+    if WIN:
+        print("      not tried on Windows: finding a moved library through Steam (unit tests only, it takes the registry)")
+        return
+    steam = os.path.join(t.root, "steam")
+    write(os.path.join(t.root, "registry", "CurrentUser", "software", "valve", "steam", "values.xml"),
+          '<values>\n<value name="SteamPath"\ntype="string">%s</value>\n</values>\n' % steam)
+    library_folder = os.path.join(t.root, "drive-f")
+    write(os.path.join(steam, "steamapps", "libraryfolders.vdf"), '"libraryfolders"\n{\n\t"0"\n\t{\n\t\t"path"\t\t"%s"\n\t}\n}\n' % library_folder)
+    t.move("drive-f", *library)
+    six = t.ship(v1, "six")
+    p = t.start(t.app)
+    check(t.exit_code(p) == 0 and t.follows() and t.has(v1) and t.up() == six,
+          "the library moved and only the installed copy is started: it finds the mod through Steam and takes the update")
+    check(t.running() and "TABTAK now follows the mod's folder" in t.log(), "and it is running, with the move in its log")
+    t.stop(); t.forget_log()
+
+
 def refusal(folder, real):
     """Why nothing may be tried, or None. real is the player's own LOCALAPPDATA."""
     running = processes()
@@ -336,6 +388,7 @@ def main(v1, v2, folder=None):
     try:
         t = Trial(root, folder)
         trial(t, os.path.abspath(v1), os.path.abspath(v2), compile_stub(root))
+        moved(t, os.path.abspath(v1), os.path.abspath(v2))
     except Exception as e:
         check(False, "the trial stopped: %r" % e)
     finally:

@@ -21,6 +21,8 @@ namespace ArmaTakMap
     {
         public const string ListName = "bundle.txt", FromName = "bundle-from.txt", ExeName = "TABTAK.exe";
         public const string PreviousName = ".previous", UpName = "bundle-up.txt", BadName = "bundle-bad.txt";
+        /// <summary>In app: lines for the log from a start that had no log open.</summary>
+        public const string NotesName = "bundle-notes.txt";
         /// <summary>Command line words: a start that is watched, and a start that leaves the bundle alone.</summary>
         public const string TryWord = "--bundle-try", SkipWord = "--bundle-skip";
         const string Staging = ".new", Aside = ".old", LockName = "TABTAK.SingleInstance.Bundle";
@@ -384,6 +386,82 @@ namespace ArmaTakMap
             string.Join(" ", args.Select(a => a.Length > 0 && a.IndexOfAny(new[] { ' ', '\t', '"' }) < 0 ? a
                 : "\"" + Regex.Replace(Regex.Replace(a, @"(\\*)""", "$1$1\\\""), @"(\\+)\z", "$1$1") + "\""));
 
+        // ---------- where the bundle is now ----------
+
+        /// <summary>Puts one file in another's place. The tests make it fail.</summary>
+        internal static Action<string, string> Swap = (from, to) => File.Replace(from, to, null);
+
+        /// <summary>Has bundle-from.txt name this folder. Only replaces the file: without one, app is not following a bundle
+        /// (GoBack removes it on purpose) and none is made. Whole or not at all, as other starts may be reading it.</summary>
+        static void Follow(string app, string folder)
+        {
+            string file = Path.Combine(app, FromName), was = From(app), temp = file + "." + Guid.NewGuid().ToString("N");
+            if (was == null) return;
+            try
+            {
+                if (was.Length > 0 && SameFolder(was, folder)) return;
+                File.WriteAllText(temp, Path.GetFullPath(folder), Encoding.UTF8);
+                Swap(temp, file);
+                Note(app, "TABTAK now follows the mod's folder " + Path.GetFullPath(folder) + " (before: " + was + ")");
+            }
+            catch (Exception ex) { Note(app, "Could not note the mod's folder " + folder + ": " + ex.Message); }
+            finally
+            {
+                try { File.Delete(temp); }
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { }
+            }
+        }
+
+        static void Note(string app, string line)
+        {
+            AppLog.Info(line);
+            try { File.AppendAllText(Path.Combine(app, NotesName), line.Replace('\r', ' ').Replace('\n', ' ') + "\n"); }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { }
+        }
+
+        /// <summary>The lines waiting for the log. Each is handed out once.</summary>
+        public static List<string> TakeNotes(string app)
+        {
+            string file = Path.Combine(app, NotesName);
+            var lines = ReadList(file);
+            try { File.Delete(file); }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { }
+            return lines;
+        }
+
+        /// <summary>The library folders named by Steam's steamapps\libraryfolders.vdf, in its order. Today each library has
+        /// its "path"; older files list only the further ones, as "1" "D:\\SteamLibrary".</summary>
+        public static List<string> SteamLibraries(string vdf)
+        {
+            const string value = @"\s+""((?:\\.|[^""\\])*)""";
+            var found = Regex.Matches(vdf ?? "", @"""path""" + value, RegexOptions.IgnoreCase).Cast<Match>().ToList();
+            if (found.Count == 0)
+                found = Regex.Matches(vdf ?? "", @"""\d+""" + value).Cast<Match>().Where(m => m.Groups[1].Value.IndexOfAny(new[] { '\\', '/' }) >= 0).ToList();
+            return found.Select(m => Regex.Replace(m.Groups[1].Value, @"\\(.)", "$1")).ToList();
+        }
+
+        /// <summary>A Steam library that moved keeps its layout: the same path from "steamapps" on, in one of the libraries
+        /// Steam has now. The first that holds a bundle, or null.</summary>
+        static string Moved(string old, Func<IEnumerable<string>> libraries)
+        {
+            var parts = old.Split(new[] { '\\', '/' }, StringSplitOptions.RemoveEmptyEntries);
+            int at = Array.FindLastIndex(parts, p => p.Equals("steamapps", StringComparison.OrdinalIgnoreCase));
+            if (at < 0) return null;
+            string rest = string.Join(Path.DirectorySeparatorChar.ToString(), parts.Skip(at));
+            try
+            {
+                foreach (var library in libraries())
+                    try
+                    {
+                        string there = Path.Combine(library, rest);
+                        if (Read(there) != null) return there;
+                    }
+                    catch (ArgumentException) { }   // not a path
+            }
+            catch (Exception ex) { AppLog.Warn("Steam's libraries could not be read: " + ex.Message); }
+            return null;
+        }
+
         /// <summary>
         /// What a start does before the window opens. Null to carry on starting here; otherwise the exit code, after
         /// another copy was started. here is this copy's folder, app the folder to run from. A copy that was just
@@ -391,12 +469,18 @@ namespace ArmaTakMap
         /// before is put back and started.
         /// </summary>
         public static int? Start(string here, string app, string[] args, Func<bool> running, Func<string, string, Process> launch,
-            Func<string, string> versionOf, int waitMs = 60000, Action askToClose = null)
+            Func<string, string> versionOf, int waitMs = 60000, Action askToClose = null, Func<IEnumerable<string>> libraries = null)
         {
             if (args.Contains(TryWord) || args.Contains(SkipWord)) return null;
             bool installed = IsInstalled(here, app);
             if (installed) app = here;
             string source = installed ? From(app) : here;
+            // The mod's folder is gone, as after Steam moved its library: look for it where Steam's libraries are now.
+            if (installed && libraries != null && !string.IsNullOrEmpty(source) && !Directory.Exists(source) && Moved(source, libraries) is string moved)
+            {
+                Follow(app, moved);
+                source = moved;
+            }
             var bundle = source == null ? null : Read(source);
             if (bundle == null) return null;   // not a bundle, or the mod is gone: run what is here
             // Not while another start is installing: what it has staged is not a leftover.
@@ -420,6 +504,8 @@ namespace ArmaTakMap
                     return copy.ExitCode;
                 }
             }
+            // Opened from the mod's folder, and there is nothing to install from it: it may be a new folder for the same mod.
+            if (!installed && (Holds(app, bundle) || GivenUp(app, id))) Follow(app, here);
             if (GivenUp(app, id)) return !installed && Usable() ? StartApp(line) : (int?)null;
 
             if (!Holds(app, bundle) && running())
