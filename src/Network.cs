@@ -268,6 +268,29 @@ namespace ArmaTakMap
         public event Action ManualReplaced;
         public const string ManualRemark = "Position entered by hand";
         CotEvent _lastGps;       // the last own position from GPS: who we are, also after it went stale
+
+        /// <summary>The team colour and role the player picked (TeamDots), "" to keep what our position arrives with.</summary>
+        string _myTeam = "", _myRole = "";
+
+        /// <summary>Puts the player's own colour and role on our position, now and on every report from here on.</summary>
+        public void SetMyIcon(string team, string role)
+        {
+            lock (_lock)
+            {
+                _myTeam = TeamDots.Colour(team); _myRole = TeamDots.Role(role);
+                if (SelfUid != null && _tracks.TryGetValue(SelfUid, out var t)) MyIcon(t.Event);
+                Version++;
+            }
+            Changed?.Invoke();
+        }
+
+        void MyIcon(CotEvent ev)
+        {
+            if (_myTeam != "") ev.GroupName = _myTeam;
+            if (_myRole == "") return;
+            ev.GroupRole = _myRole;
+            if (string.IsNullOrEmpty(ev.GroupName)) ev.GroupName = TeamDots.DefaultColour;   // a role travels with a colour
+        }
         Track _beforeManual;     // the own-position track the manual one covers
         string _uidBeforeManual;
 
@@ -298,7 +321,7 @@ namespace ArmaTakMap
                 var gps = SelfUid != null && _lastGps?.Uid == SelfUid ? _lastGps : null;
                 var now = DateTime.UtcNow;
                 string uid = SelfUid ?? fallbackUid;
-                _tracks[uid] = new Track
+                var manual = _tracks[uid] = new Track
                 {
                     Event = new CotEvent
                     {
@@ -308,6 +331,7 @@ namespace ArmaTakMap
                     },
                     ReceivedUtc = now, ExpiresUtc = DateTime.MaxValue, Source = FeedRole.Self,
                 };
+                MyIcon(manual.Event);
                 SelfUid = uid; ManualActive = true; Version++;
             }
             Changed?.Invoke();
@@ -413,6 +437,7 @@ namespace ArmaTakMap
                         }
                         if (++_newCount <= 100) logLine += $"New on the map: {AppLog.Name(ev.Callsign)} ({ev.Type}, uid {AppLog.Uid(ev.Uid)}, {(source == FeedRole.Self ? "own position" : "team feed")})";
                     }
+                    if (source == FeedRole.Self || ev.Uid == SelfUid) MyIcon(ev);
                     bool moved = t.Event == null || Math.Abs(t.Event.Lat - ev.Lat) > 1e-7 || Math.Abs(t.Event.Lon - ev.Lon) > 1e-7;
                     t.Event = ev;
                     t.ReceivedUtc = now;

@@ -296,6 +296,7 @@ static class T
         store.Apply(CotParser.Parse(del)[0], FeedRole.Team);
         Check(store.Snapshot().Count == 1 && store.Snapshot()[0].Event.Uid == "ANDROID-abc", "delete removes rectangle");
 
+        MyIcon();
         ManualPosition();
         DcsAircraftTests();
 
@@ -898,6 +899,29 @@ static class T
         st.ApplyMission("A", new[] { At(3, 2) });
         st.ApplyMission("A", new CotEvent[0]);
         Check(st.Snapshot().Count == 0, "mission re-read: a mark moved live still goes when it is removed from the mission");
+    }
+
+    /// <summary>Our own team colour and role (TrackStore.SetMyIcon).</summary>
+    static void MyIcon()
+    {
+        CotEvent Gps() => new CotEvent { Uid = "ME", Type = "a-f-G-U-C-I", Callsign = "Hawg 1", Lat = 32, Lon = 36.7, Time = DateTime.UtcNow, Stale = DateTime.UtcNow.AddMinutes(5) };
+        var st = new TrackStore();
+        st.Apply(Gps(), FeedRole.Self);
+        st.SetMyIcon("darkblue", "medic");
+        Check(st.Self.Event.GroupName == "Dark Blue" && st.Self.Event.GroupRole == "Medic", "own icon: put on the position we already have, in ATAK's spelling");
+        st.Apply(Gps(), FeedRole.Self);
+        string rep = TakFraming.SelfReport(st.Self.Event, "Hawg 1", "0.9.53");
+        Check(rep.Contains("<__group name=\"Dark Blue\" role=\"Medic\"/>"), "own icon: it goes out with every report");
+        st.Apply(new CotEvent { Uid = "OTHER", Type = "a-f-G-U-C-I", GroupName = "Red", GroupRole = "HQ", Lat = 32, Lon = 36.7 }, FeedRole.Team);
+        Check(st.Snapshot().Single(t => t.Event.Uid == "OTHER").Event.GroupName == "Red", "own icon: nobody else's changes");
+        st.SetMyIcon("", "RTO");
+        st.Apply(Gps(), FeedRole.Self);
+        Check(st.Self.Event.GroupName == "Cyan" && st.Self.Event.GroupRole == "RTO", "own icon: a role alone goes with ATAK's default colour");
+        st.SetMyIcon("nonsense", "");
+        st.Apply(Gps(), FeedRole.Self);
+        Check(st.Self.Event.GroupName == "" && st.Self.Event.GroupRole == "", "own icon: automatic leaves reports as they come");
+        string cmd = CotWriter.MyIcon("Dark Blue", "Forward Observer");
+        Check(cmd.Contains("type=\"y-a-t-m\"") && cmd.Contains("<__tabtak_icon team=\"Dark Blue\" role=\"Forward Observer\"/>"), "own icon: what ArmaTAK is told");
     }
 
     /// <summary>A position entered by hand, for a user with no GPS (TrackStore.SetManual).</summary>

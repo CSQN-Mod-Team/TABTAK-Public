@@ -3323,6 +3323,7 @@ static partial class Program
         // TABTAK_GATE_ONLY=gars runs just the GARS grid checks.
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "dcs") { Pump(1500); DcsChecks(); return; }
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "gars") { Pump(1500); GarsChecks(); return; }
+        if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "dots") { Pump(1500); TeamDotChecks(); return; }
         // TABTAK_GATE_ONLY=imagery runs just the checks that picking imagery keeps the view.
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "imagery") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); ImageryViewChecks(); return; }
         // TABTAK_GATE_ONLY=takwarning runs just the TAK Server warning checks.
@@ -3769,6 +3770,7 @@ static partial class Program
         RangeBearingChecks();
         MgrsChecks();
         GarsChecks();
+        TeamDotChecks();
         NavMeasureChecks();
         RepaintChecks();
         ManualPositionChecks();
