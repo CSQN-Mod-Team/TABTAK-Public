@@ -571,10 +571,10 @@ namespace ArmaTakMap
             else { mx = Math.Abs(GeoRef.PixelW) * cosLat; my = Math.Abs(GeoRef.PixelH) * cosLat; }
             mx *= step; my *= step;
             double range = Math.Max(1, Max - Min);
-            // How far the ground faces the light, which comes from the south-west, 45 degrees up: the light's direction
-            // (up, west, south) times the ground's own. With the slopes as they are this needs no angles, which counts
+            // How far the ground faces the light, which comes from the north-west, 45 degrees up: the light's direction
+            // (up, west, north) times the ground's own. With the slopes as they are this needs no angles, which counts
             // for the 13 million posts of a DTED level 2 cell.
-            const double up = 0.70710678118654752, west = 0.5, south = 0.5;
+            const double up = 0.70710678118654752, west = 0.5, north = 0.5;
             for (int y = 0, i = 0; y < outH; y++)
             {
                 int r = y * step, row = r * Width, above = Math.Max(0, r - step) * Width, below = Math.Min(Height - 1, r + step) * Width;
@@ -586,7 +586,7 @@ namespace ArmaTakMap
                     float zl = Data[row + Math.Max(0, c - step)], zr = Data[row + Math.Min(Width - 1, c + step)], zu = Data[above + c], zd = Data[below + c];
                     if (!IsValid(zl)) zl = z; if (!IsValid(zr)) zr = z; if (!IsValid(zu)) zu = z; if (!IsValid(zd)) zd = z;
                     double dzdx = (zr - zl) / (2 * mx), dzdy = (zd - zu) / (2 * my);
-                    double shade = Math.Max(0, (up + west * dzdx - south * dzdy) / Math.Sqrt(1 + dzdx * dzdx + dzdy * dzdy));
+                    double shade = Math.Max(0, (up + west * dzdx + north * dzdy) / Math.Sqrt(1 + dzdx * dzdx + dzdy * dzdy));
                     if (tint)
                     {
                         HeightColor((z - Min) / range, z <= 0, out double R, out double G, out double B);

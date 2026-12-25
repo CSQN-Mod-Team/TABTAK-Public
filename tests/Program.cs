@@ -388,8 +388,8 @@ static class T
             catch (Exception ex) { Check(false, name + ": " + ex.Message); }
         }
 
-        // --- Shaded relief: however it is worked out, the picture is the hillshade that slope and aspect give, with
-        // holes, sea and steep ground; and a large cell does not need trigonometry for every pixel.
+        // --- Shaded relief: however it is worked out, the picture is the hillshade that slope and aspect give for light
+        // from the north-west, with holes, sea and steep ground; and a large cell needs no trigonometry for every pixel.
         {
             ElevationGrid Ground(int w, int h, Func<int, int, double> height)
             {
@@ -415,7 +415,8 @@ static class T
                         float Next(int cc, int rr) { float v = g.At(cc, rr); return float.IsNaN(v) ? z : v; }
                         double dzdx = (Next(c + step, r) - Next(c - step, r)) / (2 * mx), dzdy = (Next(c, r + step) - Next(c, r - step)) / (2 * my);
                         double slope = Math.Atan(Math.Sqrt(dzdx * dzdx + dzdy * dzdy)), aspect = Math.Atan2(dzdy, -dzdx);
-                        double shade = Math.Cos(Math.PI / 4) * Math.Cos(slope) + Math.Sin(Math.PI / 4) * Math.Sin(slope) * Math.Cos(315 * Math.PI / 180 - Math.PI / 2 - aspect);
+                        // North-west is 135 degrees the way the aspect is counted here: from the east, against the clock.
+                        double shade = Math.Cos(Math.PI / 4) * Math.Cos(slope) + Math.Sin(Math.PI / 4) * Math.Sin(slope) * Math.Cos(135 * Math.PI / 180 - aspect);
                         shade = Math.Max(0, Math.Min(1, shade));
                         if (!tint) { px[y * w + x] = Byte((int)(Math.Max(0, 0.75 - shade) * 220)) << 24; continue; }
                         double t = (z - g.Min) / Math.Max(1, g.Max - g.Min), k = 0.45 + 0.75 * shade;
@@ -436,6 +437,16 @@ static class T
                     var want = ByAngles(rough, tint, step);
                     Check(Off(made, want) <= 1 && want.Distinct().Count() > 20, $"relief at 1:{step}, {(tint ? "tinted" : "shade only")}: the hillshade by slope and aspect, off by {Off(made, want)}");
                 }
+            // Light from the upper left, as on other maps: lit from below, a hill looks like a hollow.
+            var hill = Ground(41, 41, (x, y) => 10 + Math.Max(0, 100 - 5 * Math.Sqrt((x - 20) * (x - 20) + (y - 20) * (y - 20))));
+            foreach (bool tint in new[] { true, false })
+            {
+                var lit = hill.RenderRelief(4096, tint, out _, out _, out _);
+                int Side(int east, int south) { int p = lit[(20 + 7 * south) * 41 + 20 + 7 * east]; return tint ? p >> 8 & 255 : 255 - (p >> 24 & 255); }
+                int upLeft = Side(-1, -1), upRight = Side(1, -1), downLeft = Side(-1, 1), downRight = Side(1, 1);
+                Check(upLeft > Math.Max(upRight, downLeft) && downRight < Math.Min(upRight, downLeft),
+                    $"relief, {(tint ? "tinted" : "shade only")}: a hill is lightest on its north-west side and darkest on its south-east side (NW {upLeft}, NE {upRight}, SW {downLeft}, SE {downRight})");
+            }
             var hills = Ground(1500, 1500, (x, y) => Math.Round(800 + 400 * Math.Sin(x / 170.0) * Math.Cos(y / 230.0) + 60 * Math.Sin(x / 17.0 + y / 23.0)));
             double Best(Action a) => Enumerable.Range(0, 5).Min(_ => { var sw = System.Diagnostics.Stopwatch.StartNew(); a(); return sw.Elapsed.TotalMilliseconds; });
             double sum = 0;
