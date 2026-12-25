@@ -30,6 +30,10 @@
          newer version and can't install one. -->
     <DefineConstants Condition="'$(NoUpdater)' == 'true'">$(DefineConstants);NO_UPDATER</DefineConstants>
   </PropertyGroup>
+  <!-- Plugins shipped with this build, on without asking: one fingerprint a line (tools/bundle.py). -->
+  <ItemGroup Condition="'$(BundledPlugins)' != ''">
+    <EmbeddedResource Include="$(BundledPlugins)" LogicalName="ArmaTakMap.bundled-plugins.txt" />
+  </ItemGroup>
   <ItemGroup Condition="'$(NoUpdater)' == 'true'">
     <Compile Remove="UpdateCheck.cs;UpdateCheckUi.cs;UpdateFetch.cs;Updater.cs;UpdateSign.cs" />
   </ItemGroup>

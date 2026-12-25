@@ -7,6 +7,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Remove="ReleaseCheck/**" />
+    <Compile Include="../src/Bundle.cs" />
     <Compile Include="../src/Geo.cs" />
     <Compile Include="../src/MgrsGrid.cs" />
     <Compile Include="../src/GarsGrid.cs" />

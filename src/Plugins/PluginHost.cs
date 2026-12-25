@@ -136,6 +136,8 @@ namespace ArmaTakMap.Plugins
         /// <summary>The fingerprint the player approved, or null.</summary>
         public string Approved;
         public bool OnUnitList;
+        /// <summary>Shipped inside this build and turned off by the player: it stays off.</summary>
+        public bool TurnedOff;
         public string Status = "Off";
         public string LastError;
         public readonly List<string> Log = new List<string>();
@@ -192,6 +194,11 @@ namespace ArmaTakMap.Plugins
         public readonly List<Plugin> Plugins = new List<Plugin>();
         public string Folder { get; private set; }
         public bool ApprovedOnly, DevMode;
+        /// <summary>Fingerprints of the plugins this EXE was built with (tools/bundle.py): on without asking, until the
+        /// player turns one off. Empty in every released TABTAK. It is inside the EXE, so that no file dropped into a
+        /// folder can turn a plugin on.</summary>
+        public readonly HashSet<string> Bundled = ReadBundled();
+        const string Off = "off";
         public string Python = "";
         readonly IPluginUi _ui;
         TcpListener _listener;
@@ -232,6 +239,8 @@ namespace ArmaTakMap.Plugins
                         try { p.Fingerprint = Fingerprint(dir); } catch (Exception ex) { p.Manifest.Error = p.Manifest.Error ?? ("files can't be read: " + ex.Message); }
                         p.OnUnitList = unit.Contains(p.Fingerprint);
                         if (approved.TryGetValue(p.Id, out var a)) p.Approved = a;
+                        if (p.Approved == Off) { p.Approved = null; p.TurnedOff = true; }
+                        else if (Bundled.Contains(p.Fingerprint)) p.Approved = p.Fingerprint;
                         if (DevMode && p.Approved != null) p.Approved = p.Fingerprint;   // developer mode: rebuilt files stay on
                         Plugins.Add(p);
                     }
@@ -315,10 +324,21 @@ namespace ArmaTakMap.Plugins
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(StoreFile));
                 var lines = new List<string> { "# TABTAK plugins the player turned on: id and the SHA-256 of the plugin's files when approved." };
-                lines.AddRange(Plugins.Where(p => p.Approved != null).Select(p => p.Id + " " + p.Approved));
+                lines.AddRange(Plugins.Where(p => p.Approved != null || p.TurnedOff).Select(p => p.Id + " " + (p.TurnedOff ? Off : p.Approved)));
                 File.WriteAllLines(StoreFile, lines);
             }
             catch (Exception ex) { AppLog.Error("Plugin approvals can't be saved", ex); }
+        }
+
+        static HashSet<string> ReadBundled()
+        {
+            var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            using (var s = typeof(PluginHost).Assembly.GetManifestResourceStream("ArmaTakMap.bundled-plugins.txt"))
+                if (s != null)
+                    using (var r = new StreamReader(s))
+                        for (string line; (line = r.ReadLine()) != null;)
+                            if (Regex.IsMatch(line.Trim(), "^[0-9a-f]{64}$")) set.Add(line.Trim());
+            return set;
         }
 
         /// <summary>plugins-approved.txt beside TABTAK.exe: one SHA-256 per line (anything after it is a comment).</summary>
@@ -354,6 +374,7 @@ namespace ArmaTakMap.Plugins
                 return;
             }
             p.Approved = p.Fingerprint;
+            p.TurnedOff = false;
             p.LastError = null; p.Restarts = 0;
             WriteStore();
             Provide();
@@ -366,6 +387,7 @@ namespace ArmaTakMap.Plugins
         public void Disable(Plugin p)
         {
             p.Approved = null; p.LastError = null;
+            p.TurnedOff = Bundled.Contains(p.Fingerprint);
             WriteStore();
             Provide();
             Stop(p, "turned off");

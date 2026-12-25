@@ -26,6 +26,58 @@ namespace ArmaTakMap
         const string MutexName = "TABTAK.SingleInstance";
         const string WakeName = "TABTAK.Wake";
 
+#if NO_UPDATER
+        /// <summary>Null to carry on starting here; otherwise the exit code, after another copy was started.</summary>
+        static int? BundleStart(string[] args)
+        {
+            try
+            {
+                string here = Settings.ExeDir, app = Bundle.AppDir;
+                bool installed = Bundle.SameFolder(here, app);
+                string source = installed ? Bundle.From(app) : here;
+                var bundle = source == null ? null : Bundle.Read(source);
+                if (bundle == null) return null;   // not a bundle, or the mod is gone: run what is here
+                if (installed) Bundle.CleanUp(app);
+                bool changed = false;
+                if (!Bundle.Holds(app, bundle))
+                {
+                    // Files are not swapped under a TABTAK that is running.
+                    if (Mutex.TryOpenExisting(MutexName, out var running))
+                    {
+                        running.Dispose();
+                        if (!installed)
+                            MessageBox.Show("Close TABTAK, then open this one again to update it.", "TABTAK", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        return null;   // the usual start wakes the running window
+                    }
+                    using (var one = new Mutex(false, MutexName + ".Bundle"))
+                    {
+                        try { if (!one.WaitOne(60000)) return null; } catch (AbandonedMutexException) { }
+                        try { if (!Bundle.Holds(app, bundle)) { Bundle.Install(source, app); changed = true; } }
+                        finally { one.ReleaseMutex(); }
+                    }
+                }
+                if (installed && !changed) return null;
+                var start = new System.Diagnostics.ProcessStartInfo(System.IO.Path.Combine(app, Bundle.ExeName))
+                    { UseShellExecute = false, WorkingDirectory = app, Arguments = string.Join(" ", args.Select(Quote)) };
+                using (var copy = System.Diagnostics.Process.Start(start))
+                {
+                    if (!args.Contains("--register")) return 0;
+                    copy.WaitForExit();
+                    return copy.ExitCode;
+                }
+            }
+            catch (Exception ex)
+            {
+                AppLog.Warn("Update from the bundle failed: " + ex.Message);
+                MessageBox.Show("TABTAK could not be updated from the mod, so it starts as it is.\n\n" + ex.Message,
+                    "TABTAK", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return null;
+            }
+        }
+
+        static string Quote(string a) => a.IndexOf(' ') < 0 && a.IndexOf('"') < 0 ? a : "\"" + a.Replace("\"", "\\\"") + "\"";
+#endif
+
         [STAThread]
         static int Main(string[] args)
         {
@@ -36,6 +88,10 @@ namespace ArmaTakMap
             args = args.Where(a => a != "--updated").ToArray();
 #endif
             Startup.UseDecimalPoint();
+#if NO_UPDATER
+            // Shipped inside a mod: run from the data folder, and take on what the mod holds by now.
+            if (BundleStart(args) is int code) return code;
+#endif
             Startup.BeforeWindow();
             var settings = Settings.Load();
             for (int i = 0; i < args.Length; i++)
