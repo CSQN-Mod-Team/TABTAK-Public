@@ -3,7 +3,7 @@
 What changed in each TABTAK version, newest first. Downloads are on the
 [Releases page](https://github.com/CSQN-Mod-Team/TABTAK-Public/releases). Add a section here with every version bump.
 
-## Not released yet
+## 0.9.54 (2026-12-25)
 
 - **TABTAK is an app on the R25 phone's home screen.** Settings > **Add to Field Tablet** now also installs it on the
   home screens of the R25 and the tablet, under the name **ATAK**, with no visit to the App Library. Press the button
