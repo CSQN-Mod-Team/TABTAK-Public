@@ -388,6 +388,62 @@ static class T
             catch (Exception ex) { Check(false, name + ": " + ex.Message); }
         }
 
+        // --- Shaded relief: however it is worked out, the picture is the hillshade that slope and aspect give, with
+        // holes, sea and steep ground; and a large cell does not need trigonometry for every pixel.
+        {
+            ElevationGrid Ground(int w, int h, Func<int, int, double> height)
+            {
+                var g = new ElevationGrid { Width = w, Height = h, Data = new float[w * h], GeoRef = new GeoRef { OriginX = 36, OriginY = 33, PixelW = 1 / 3600.0, PixelH = -1 / 3600.0, Crs = Crs.Wgs84 } };
+                for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) g.Data[y * w + x] = (float)height(x, y);
+                g.ComputeRange();
+                return g;
+            }
+            int[] ByAngles(ElevationGrid g, bool tint, int step)
+            {
+                int w = (g.Width + step - 1) / step, h = (g.Height + step - 1) / step;
+                g.GeoRef.PixelToLatLon(g.Width / 2.0, g.Height / 2.0, out double clat, out _);
+                double mx = Math.Abs(g.GeoRef.PixelW) * 111320 * Math.Cos(clat * Math.PI / 180) * step, my = Math.Abs(g.GeoRef.PixelH) * 110574 * step;
+                var stops = new[] { new[] { 0.0, 110, 150, 90 }, new[] { 0.35, 190, 185, 120 }, new[] { 0.7, 160, 120, 85 }, new[] { 1.0, 245, 245, 240 } };
+                int Byte(double v) => (int)Math.Max(0, Math.Min(255, v));
+                var px = new int[w * h];
+                for (int y = 0; y < h; y++)
+                    for (int x = 0; x < w; x++)
+                    {
+                        int c = x * step, r = y * step;
+                        float z = g.At(c, r);
+                        if (float.IsNaN(z)) continue;
+                        float Next(int cc, int rr) { float v = g.At(cc, rr); return float.IsNaN(v) ? z : v; }
+                        double dzdx = (Next(c + step, r) - Next(c - step, r)) / (2 * mx), dzdy = (Next(c, r + step) - Next(c, r - step)) / (2 * my);
+                        double slope = Math.Atan(Math.Sqrt(dzdx * dzdx + dzdy * dzdy)), aspect = Math.Atan2(dzdy, -dzdx);
+                        double shade = Math.Cos(Math.PI / 4) * Math.Cos(slope) + Math.Sin(Math.PI / 4) * Math.Sin(slope) * Math.Cos(315 * Math.PI / 180 - Math.PI / 2 - aspect);
+                        shade = Math.Max(0, Math.Min(1, shade));
+                        if (!tint) { px[y * w + x] = Byte((int)(Math.Max(0, 0.75 - shade) * 220)) << 24; continue; }
+                        double t = (z - g.Min) / Math.Max(1, g.Max - g.Min), k = 0.45 + 0.75 * shade;
+                        int s = t <= stops[1][0] ? 1 : t <= stops[2][0] ? 2 : 3;
+                        double f = (t - stops[s - 1][0]) / (stops[s][0] - stops[s - 1][0]);
+                        double Ch(int i) => (z <= 0 ? new[] { 0.0, 120, 160, 200 }[i] : stops[s - 1][i] + (stops[s][i] - stops[s - 1][i]) * f) * k;
+                        px[y * w + x] = 255 << 24 | Byte(Ch(1)) << 16 | Byte(Ch(2)) << 8 | Byte(Ch(3));
+                    }
+                return px;
+            }
+            int Off(int[] a, int[] b) => a.Length != b.Length ? 999 : a.Zip(b, (p, q) => new[] { 24, 16, 8, 0 }.Max(i => Math.Abs((p >> i & 255) - (q >> i & 255)))).Max();
+            var rnd = new Random(5);
+            var rough = Ground(61, 47, (x, y) => rnd.Next(12) == 0 ? double.NaN : rnd.Next(5) == 0 ? -rnd.Next(4) : rnd.Next(120));
+            foreach (int size in new[] { 4096, 16 })
+                foreach (bool tint in new[] { true, false })
+                {
+                    var made = rough.RenderRelief(size, tint, out _, out _, out int step);
+                    var want = ByAngles(rough, tint, step);
+                    Check(Off(made, want) <= 1 && want.Distinct().Count() > 20, $"relief at 1:{step}, {(tint ? "tinted" : "shade only")}: the hillshade by slope and aspect, off by {Off(made, want)}");
+                }
+            var hills = Ground(1500, 1500, (x, y) => Math.Round(800 + 400 * Math.Sin(x / 170.0) * Math.Cos(y / 230.0) + 60 * Math.Sin(x / 17.0 + y / 23.0)));
+            double Best(Action a) => Enumerable.Range(0, 5).Min(_ => { var sw = System.Diagnostics.Stopwatch.StartNew(); a(); return sw.Elapsed.TotalMilliseconds; });
+            double sum = 0;
+            double angles = Best(() => { foreach (var z in hills.Data) { double v = z * 0.001, a = Math.Atan(v), b = Math.Atan2(v, 1 - v); sum += Math.Cos(a) + Math.Sin(a) * Math.Cos(b); } });
+            double relief = Best(() => hills.RenderRelief(4096, false, out _, out _, out _));
+            Check(relief < angles / 2 && sum != 0, $"shading a large cell takes less than half the time that working out its slopes and aspects alone would: {relief:0} ms, against {angles:0} ms");
+        }
+
         // --- Data packages ---
         try
         {

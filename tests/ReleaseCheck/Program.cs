@@ -2103,13 +2103,15 @@ static partial class Program
         Call(Form, "ClosePanel"); Pump(100); Map.Toast = null;
     }
 
-    /// <summary>A small DTED level 0 cell (30 arc-second posts) for the checks; height(lat, lon) = -32767 is void.</summary>
-    static void WriteDted(string path, int lon0, int lat0, Func<double, double, int> height)
+    /// <summary>
+    /// A DTED cell for the checks; height(lat, lon) = -32767 is void. Small as level 0 (30 arc-second posts), or with
+    /// 3,601 posts a side as large as a level 2 cell (1 arc-second).
+    /// </summary>
+    static void WriteDted(string path, int lon0, int lat0, Func<double, double, int> height, int n = 121)
     {
-        const int n = 121;
         Directory.CreateDirectory(Path.GetDirectoryName(path));
         string Dms(int deg, bool lon) => (lon ? Math.Abs(deg).ToString("000") : Math.Abs(deg).ToString("000")) + "0000" + (lon ? (deg < 0 ? "W" : "E") : (deg < 0 ? "S" : "N"));
-        string uhl = ("UHL1" + Dms(lon0, true) + Dms(lat0, false) + "0300" + "0300" + "NA  " + "U  " + "            " + n.ToString("0000") + n.ToString("0000") + "0").PadRight(80);
+        string uhl = ("UHL1" + Dms(lon0, true) + Dms(lat0, false) + (36000 / (n - 1)).ToString("0000") + (36000 / (n - 1)).ToString("0000") + "NA  " + "U  " + "            " + n.ToString("0000") + n.ToString("0000") + "0").PadRight(80);
         using (var o = new BinaryWriter(File.Create(path)))
         {
             o.Write(Encoding.ASCII.GetBytes(uhl));
@@ -2119,7 +2121,7 @@ static partial class Program
                 o.Write(new byte[] { 0xAA, 0, 0, 0, 0, 0, 0, 0 });
                 for (int r = 0; r < n; r++)
                 {
-                    int v = height(lat0 + r / 120.0, lon0 + c / 120.0);
+                    int v = height(lat0 + r / (n - 1.0), lon0 + c / (n - 1.0));
                     int x = v < 0 ? 0x8000 | -v : v;
                     o.Write((byte)(x >> 8)); o.Write((byte)(x & 0xFF));
                 }
@@ -3367,6 +3369,8 @@ static partial class Program
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "tablethost") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); TabletHostChecks(); return; }
         // TABTAK_GATE_ONLY=gamescreen runs just the checks of the screens inside Arma.
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "gamescreen") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); GameScreenChecks(); return; }
+        // TABTAK_GATE_ONLY=elevation runs just the checks of the elevation folder and the combined database.
+        if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "elevation") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); TerrainElevationChecks(); ElevationSpeedChecks(); return; }
         // TABTAK_GATE_ONLY=buttons runs just the checks of the map screen's button sizes.
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "buttons") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); ButtonChecks(); return; }
         // TABTAK_GATE_ONLY=groups runs just the group chat checks.
@@ -3773,6 +3777,7 @@ static partial class Program
         TerrainChecks();
         MapSyncChecks();
         TerrainElevationChecks();
+        ElevationSpeedChecks();
 
         // --- Data packages.
         string pkg = Path.Combine(Repo, "tests", "data", "test_package.zip");

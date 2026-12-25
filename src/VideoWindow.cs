@@ -102,7 +102,7 @@ namespace ArmaTakMap
 
         string TargetText(CotEvent e)
         {
-            double z = !double.IsNaN(e.Hae) ? Geoid.MslFromHae(e.Hae, e.Lat, e.Lon) : Elevation != null ? Elevation.Sample(e.Lat, e.Lon) : double.NaN;
+            double z = !double.IsNaN(e.Hae) ? Geoid.MslFromHae(e.Hae, e.Lat, e.Lon) : HeightNow(e.Lat, e.Lon);
             return "TGT " + Mgrs.FromLatLon(e.Lat, e.Lon) + (double.IsNaN(z) ? "" : "   " + Units.FtMsl(z));
         }
 

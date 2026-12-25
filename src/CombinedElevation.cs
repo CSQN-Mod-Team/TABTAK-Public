@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
 
 namespace ArmaTakMap
 {
@@ -8,14 +10,17 @@ namespace ArmaTakMap
     /// One DTED database for the whole world: &lt;elevation folder&gt;/combined/DTED/eXXX/nYY.dt2 (or .dt1, .dt0), plain or gzipped.
     /// Cells are read from disk as they are needed and only the last few are kept.
     /// </summary>
-    public class CombinedElevation : IElevationSource
+    public class CombinedElevation : ISlowElevation
     {
         public const string Folder = "combined";
         const int Keep = 3;
 
         readonly string _dted;
-        readonly object _lock = new object();
-        readonly List<KeyValuePair<string, ElevationGrid>> _cells = new List<KeyValuePair<string, ElevationGrid>>();
+        readonly object _lock = new object();   // never held while a file is read
+        /// <summary>The cells asked for last, newest at the end; null for one the database does not have.</summary>
+        readonly List<KeyValuePair<string, Lazy<ElevationGrid>>> _cells = new List<KeyValuePair<string, Lazy<ElevationGrid>>>();
+        // What SampleSoon wants read next.
+        string _wanted; Action _ready; bool _reading;
 
         CombinedElevation(string dted) { _dted = dted; }
 
@@ -74,46 +79,80 @@ namespace ArmaTakMap
             }
         }
 
-        /// <summary>One cell's grid, or null if the database has none there (or it can't be read).</summary>
-        public ElevationGrid Cell(string name)
+        /// <summary>One cell's grid, or null if the database has none there (or it can't be read). Waits for the disk.</summary>
+        public ElevationGrid Cell(string name) => Slot(name)?.Value;
+
+        /// <summary>The cell's place in memory; the file is read when its value is first asked for, once for everyone who waits.</summary>
+        Lazy<ElevationGrid> Slot(string name)
         {
             lock (_lock)
             {
                 int i = _cells.FindIndex(c => c.Key == name);
-                if (i >= 0)
-                {
-                    var had = _cells[i];
-                    _cells.RemoveAt(i); _cells.Add(had);
-                    return had.Value;
-                }
-                ElevationGrid g = null;
-                string path = CellPath(name);
-                if (path != null)
-                    try { g = ElevationGrid.LoadDted(TerrainElevation.ReadCell(path)); g.ComputeRange(); }
-                    catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is UnauthorizedAccessException) { g = null; }
-                _cells.Add(new KeyValuePair<string, ElevationGrid>(name, g));
-                if (_cells.Count > Keep) _cells.RemoveAt(0);
-                return g;
+                Lazy<ElevationGrid> cell = null;
+                if (i >= 0) { cell = _cells[i].Value; _cells.RemoveAt(i); }
+                else if (CellPath(name) is string path) cell = new Lazy<ElevationGrid>(() => Read(name, path));
+                _cells.Add(new KeyValuePair<string, Lazy<ElevationGrid>>(name, cell));
+                // Cells the database does not have are counted apart, so that they never push out one with heights.
+                bool Alike(KeyValuePair<string, Lazy<ElevationGrid>> c) => (c.Value == null) == (cell == null);
+                if (_cells.Count(Alike) > Keep) _cells.RemoveAt(_cells.FindIndex(Alike));
+                return cell;
             }
         }
 
-        public double Sample(double lat, double lon)
+        static ElevationGrid Read(string name, string path)
         {
-            if (double.IsNaN(lat) || double.IsNaN(lon) || lat < -90 || lat >= 90 || lon < -180 || lon >= 180) return double.NaN;
-            return Cell(CellName(lat, lon))?.Sample(lat, lon) ?? double.NaN;
+            try { var g = ElevationGrid.LoadDted(TerrainElevation.ReadCell(path)); g.ComputeRange(); return g; }
+            catch (Exception ex) { AppLog.Info("Elevation cell " + name + " not read: " + ex.Message); return null; }
         }
+
+        public double Sample(double lat, double lon) => CellAt(lat, lon) is string name ? Cell(name)?.Sample(lat, lon) ?? double.NaN : double.NaN;
+
+        public double SampleSoon(double lat, double lon, Action ready)
+        {
+            if (!(CellAt(lat, lon) is string name)) return double.NaN;
+            lock (_lock)
+            {
+                int i = _cells.FindIndex(c => c.Key == name);
+                bool known = i >= 0 ? _cells[i].Value?.IsValueCreated != false : !Has(name);
+                if (known) return Sample(lat, lon);
+                _wanted = name; _ready = ready;
+                if (_reading) return double.NaN;
+                _reading = true;
+            }
+            Task.Run((Action)ReadWanted);
+            return double.NaN;
+        }
+
+        /// <summary>Reads the cell that was wanted last; those that were only passed on the way there are left out.</summary>
+        void ReadWanted()
+        {
+            string name; Action ready;
+            lock (_lock) { name = _wanted; ready = _ready; _wanted = null; _ready = null; }
+            Cell(name);
+            lock (_lock) { if (_wanted == null) _reading = false; else Task.Run((Action)ReadWanted); }
+            ready?.Invoke();
+        }
+
+        static string CellAt(double lat, double lon) => lat >= -90 && lat < 90 && lon >= -180 && lon < 180 ? CellName(lat, lon) : null;
     }
 
     /// <summary>The terrain's own heights where it has them, the combined database everywhere else.</summary>
-    public class LayeredElevation : IElevationSource
+    public class LayeredElevation : ISlowElevation
     {
-        readonly IElevationSource _top, _under;
-        public LayeredElevation(IElevationSource top, IElevationSource under) { _top = top; _under = under; }
+        readonly ElevationGrid _top;
+        readonly ISlowElevation _under;
+        public LayeredElevation(ElevationGrid top, ISlowElevation under) { _top = top; _under = under; }
 
         public double Sample(double lat, double lon)
         {
             double z = _top.Sample(lat, lon);
             return double.IsNaN(z) ? _under.Sample(lat, lon) : z;
+        }
+
+        public double SampleSoon(double lat, double lon, Action ready)
+        {
+            double z = _top.Sample(lat, lon);
+            return double.IsNaN(z) ? _under.SampleSoon(lat, lon, ready) : z;
         }
     }
 }

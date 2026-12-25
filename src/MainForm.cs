@@ -625,10 +625,11 @@ namespace ArmaTakMap
             {
                 _elevNote = "Loading " + e.Name + " elevation…";
                 var entry = e;
+                bool over = _map.Imagery != null;
                 System.Threading.Tasks.Task.Run(() =>
                 {
                     ReliefLayer layer = null; string err = null;
-                    try { layer = new ReliefLayer(TerrainElevation.Load(entry), entry.Name + " DTED"); }
+                    try { layer = new ReliefLayer(TerrainElevation.Load(entry), entry.Name + " DTED", over); }
                     catch (Exception ex) { err = ex.Message; }
                     void Done()
                     {
@@ -664,11 +665,17 @@ namespace ArmaTakMap
 
         void LoadCombinedRelief(CombinedElevation all, string cell, string key)
         {
-            _map.Elevation = all;   // heights answer straight away; only the shading waits
+            _map.Elevation = all;   // heights don't wait for the shading
+            bool over = _map.Imagery != null;
             System.Threading.Tasks.Task.Run(() =>
             {
                 ReliefLayer layer = null;
-                try { var g = all.Cell(cell); if (g != null) layer = new ReliefLayer(g, "Combined DTED " + cell); }
+                try
+                {
+                    // The view may have left this cell by the time its turn comes, or while it was read.
+                    var g = _elevKey == key ? all.Cell(cell) : null;
+                    if (g != null && _elevKey == key) layer = new ReliefLayer(g, "Combined DTED " + cell, over);
+                }
                 catch (Exception ex) { AppLog.Info("Elevation shading for " + cell + " failed: " + ex.Message); }
                 void Done()
                 {
@@ -2582,7 +2589,7 @@ namespace ArmaTakMap
             try
             {
                 Cursor = Cursors.WaitCursor;
-                var layer = new ReliefLayer(path);
+                var layer = new ReliefLayer(path, _map.Imagery != null);
                 SetRelief(layer);
                 AppLog.Info($"Elevation: {path} ({layer.Grid.Width} × {layer.Grid.Height} cells)");
                 if (!quiet)

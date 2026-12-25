@@ -117,7 +117,7 @@ namespace ArmaTakMap
             if (img != null) m.Layers.Add(img);
             lines.Add("imagery: " + (img?.Name ?? "none (the world map and hillshade are timed)"));
             ReliefLayer relief = null; // a public build carries no elevation of its own
-            try { m.Layers.Add(relief = new ReliefLayer(ElevationGrid.BuiltIn)); } catch (InvalidDataException) { lines.Add("no built-in elevation: hillshade not timed"); }
+            try { m.Layers.Add(relief = new ReliefLayer(ElevationGrid.BuiltIn, img != null)); } catch (InvalidDataException) { lines.Add("no built-in elevation: hillshade not timed"); }
             var b = img?.Bounds;
             m.View.CenterLat = b != null ? (b[0] + b[1]) / 2 : 32.49; m.View.CenterLon = b != null ? (b[2] + b[3]) / 2 : 36.71;
             m.View.Zoom = img is TileLayerBase tl ? Math.Min(tl.MaxZoom, Math.Max(tl.MinZoom, 15)) + 0.4 : 14.4;
