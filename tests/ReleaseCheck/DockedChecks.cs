@@ -47,6 +47,28 @@ static partial class Program
         Check(area, "docked, zoom works and stays centred on you", () => Map.View.Zoom == 13 && At(lat + 0.001, lon + 0.001));
         Shot("docked");
 
+        // The R25 phone, docked: the tablet leaves TABTAK about 470 x 183. Hosted, the window's smallest size doesn't count.
+        var minWas = Form.MinimumSize; Form.MinimumSize = Size.Empty;
+        try
+        {
+            Rectangle Button(string id) => ((System.Collections.Generic.List<(Rectangle, string)>)Field(Map, "_buttons")).Where(b => b.Item2 == id).Select(b => b.Item1).FirstOrDefault();
+            bool Apart(params string[] ids) => ids.All(a => !Button(a).IsEmpty && Map.ClientRectangle.Contains(Button(a)) && ids.All(b => a == b || !Button(a).IntersectsWith(Button(b))));
+            foreach (var size in new[] { new Size(470, 183), new Size(620, 250) })
+            {
+                Resize(size.Width, size.Height);
+                Check(area, $"on the docked phone ({size.Width}x{size.Height}) north, locate, zoom, the grid and the menu all fit, none over another",
+                    () => Map.Height == size.Height && Apart("north", "self", "in", "out", "goto", "menu"));
+                Shot("r25-docked-" + size.Width);
+                ShowPageNow("menu"); Repaint();
+                Check(area, "with a panel open they still fit", () => Apart("north", "self", "in", "out", "menu"));
+                Shot("r25-docked-" + size.Width + "-menu");
+                Call(Form, "ClosePanel"); Pump(200); Repaint();
+            }
+            Resize(1306, 536);
+            Check(area, "on the phone at full size the zoom buttons are under the others", () => Button("in").Top >= Button("self").Bottom);
+            Shot("r25-full");
+        }
+        finally { Form.MinimumSize = minWas; }
         Resize(1200, 700);
         Check(area, "the full size tablet is noticed as undocked", () => !Map.Docked);
         Check(area, "undocking goes back to the earlier place and zoom, not following", () => !Map.FollowSelf && At(farLat, farLon) && Map.View.Zoom == 15);

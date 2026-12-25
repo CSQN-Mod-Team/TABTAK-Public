@@ -255,6 +255,8 @@ namespace ArmaTakMap
 
         // The left column, top to bottom: north, locate, zoom pill (2 high), then the pan pad.
         float ZoomPillBottom => B(10 + 48 + 12 + 48 + 12 + 48 * 2);
+        /// <summary>Too low for the zoom pill under the other two buttons (the docked R25 phone): it goes beside them.</summary>
+        bool Low => ZoomPillBottom > Height - S(66);
         float PanPadTop => B(10 + 48 * 4 + 24 + 20);
         float PanPadBottom => PanPadTop + B(3 * 36 + 2 * 4);
         bool PanPadFits => PanPadBottom <= Height - S(80);
@@ -1899,7 +1901,7 @@ namespace ArmaTakMap
             _buttons.Add((TapArea(menu, 46), "menu"));
             x -= size + gap;
             // Pinned tools right to left, in reverse so the first pinned is leftmost.
-            for (int i = TopTools.Count - 1; i >= 0 && x > B(80); i--)
+            for (int i = TopTools.Count - 1; i >= 0 && x > B(Low ? 126 : 80); i--)
             {
                 var t = TopTools[i];
                 var r = new RectangleF(x, y, size, size);
@@ -1945,7 +1947,7 @@ namespace ArmaTakMap
                 _buttons.Add((TapArea(loc, 48), "self"));
 
                 // Zoom pill
-                var pill = new RectangleF(x, loc.Bottom + B(12), d, d * 2);
+                var pill = Low ? new RectangleF(north.Right + B(12), y, d, d * 2) : new RectangleF(x, loc.Bottom + B(12), d, d * 2);
                 using (var path = RoundRect(pill, d / 2))
                 {
                     g.FillPath(bg, path); g.DrawPath(halo, path); g.DrawPath(ring, path);
@@ -2213,7 +2215,8 @@ namespace ArmaTakMap
                 var sz = g.MeasureString(text, f);
                 // Under the zoom pill, or under the pan pad when it is drawn.
                 float top = ShowPanPad && PanPadFits ? PanPadBottom + B(12) : ZoomPillBottom + B(14);
-                var r = new RectangleF(B(10), top, B(24) + sz.Width + B(12), Math.Max(B(30), sz.Height + B(10)));
+                if (Low) top = B(62);   // beside the zoom pill, under the top bar
+                var r = new RectangleF(B(Low ? 130 : 10), top, B(24) + sz.Width + B(12), Math.Max(B(30), sz.Height + B(10)));
                 using (var path = RoundRect(r, r.Height / 2))
                 using (var b = new SolidBrush(Color.FromArgb(215, 90, 60, 0)))
                 using (var pen = new Pen(Color.Orange, B(1.5f))) { g.FillPath(b, path); g.DrawPath(pen, path); }
@@ -2241,6 +2244,8 @@ namespace ArmaTakMap
             {
                 var sz = g.MeasureString(text, f);
                 var r = new RectangleF(S(10), Height - S(62), sz.Width + S(14), sz.Height + S(6));
+                // No room beside your own position's box (a panel is open on the phone): only that box is drawn.
+                if (Store?.Self != null && r.Right > VW - SelfBoxWidth(g, SelfBoxLines(Store.Self)) - S(10)) return;
                 using (var path = RoundRect(r, S(6))) using (var b = new SolidBrush(PillBg)) g.FillPath(b, path);
                 g.DrawString(text, f, Brushes.White, r.X + S(7), r.Y + S(3));
                 if (GotoClicked != null) _buttons.Add((Rectangle.Round(r), "goto"));   // v0.9.33: tap the grid to type one
@@ -2341,12 +2346,17 @@ namespace ArmaTakMap
             return lines;
         }
 
+        float SelfBoxWidth(Graphics g, List<(string text, Color color)> lines)
+        {
+            using (var f = new Font("Segoe UI", S(12), FontStyle.Regular, GraphicsUnit.Pixel)) return lines.Max(l => g.MeasureString(l.text, f).Width) + S(14);
+        }
+
         RectangleF DrawSelfBoxLines(Graphics g, List<(string text, Color color)> lines)
         {
             using (var f = new Font("Segoe UI", S(12), FontStyle.Regular, GraphicsUnit.Pixel))
             {
                 float lh = f.GetHeight(g);
-                float w = lines.Max(l => g.MeasureString(l.text, f).Width) + S(14);
+                float w = SelfBoxWidth(g, lines);
                 float h = lh * lines.Count + S(8);
                 var r = new RectangleF(VW - w - S(10), Height - h - S(10), w, h);
                 using (var b = new SolidBrush(Color.FromArgb(185, 10, 10, 10))) g.FillRectangle(b, r);

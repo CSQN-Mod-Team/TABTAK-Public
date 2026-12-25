@@ -19,7 +19,7 @@ execFileSync('convert', [path.join(S, 'spi.png'), '-crop', '640x400+280+180', '+
 execFileSync('convert', [path.join(S, 'digital-pointer.png'), '-crop', '900x520+300+0', '+repage', path.join(S, 'digital-pointer-crop.png')]);
 execFileSync('convert', [path.join(S, 'arma-markers.png'), '-crop', '440x260+360+250', '+repage', path.join(S, 'arma-markers-crop.png')]);
 let html = fs.readFileSync(path.join(__dirname, 'guide.html'), 'utf8')
-  .replace(/{{VERSION}}/g, 'v' + version).replace('{{ICON}}', 'file://' + path.join(__dirname, '..', 'icon', 'png', 'tabtak-128.png')).replace(/{{SHOTS}}/g, 'file://' + S)
+  .replace(/{{VERSION}}/g, 'v' + version).replace('{{ICON}}', 'file://' + path.join(__dirname, '..', 'icon', 'tabtak.png')).replace(/{{SHOTS}}/g, 'file://' + S)
   .replace('{{DATE}}', new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }))
   .replace('{{CHANGES}}', changesFile ? fs.readFileSync(changesFile, 'utf8') : '')
   .replace('{{CHAT}}', chatFile ? fs.readFileSync(chatFile, 'utf8') : '');
