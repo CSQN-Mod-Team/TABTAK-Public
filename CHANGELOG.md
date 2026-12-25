@@ -3,7 +3,7 @@
 What changed in each TABTAK version, newest first. Downloads are on the
 [Releases page](https://github.com/CSQN-Mod-Team/TABTAK-Public/releases). Add a section here with every version bump.
 
-## Next version
+## Not released yet
 
 - **TABTAK is an app on the R25 phone's home screen.** Settings > **Add to Field Tablet** now also installs it on the
   home screens of the R25 and the tablet, under the name **ATAK**, with no visit to the App Library. Press the button
@@ -11,6 +11,8 @@ What changed in each TABTAK version, newest first. Downloads are on the
 - The app has a new icon.
 - On the docked R25 the zoom buttons no longer cover the grid: they move beside the other two. With a panel open on a
   narrow screen, your own position's box no longer covers the grid at the map's centre.
+- **Screens inside Arma.** Turn it on under Settings to see your map on tablet screens in the game, laid out to be read
+  small. It needs an ArmaTAK version that shows them.
 
 ## 0.9.53 (2026-12-25)
 

@@ -323,7 +323,7 @@ namespace ArmaTakMap
             var st = g.Save();
             g.SmoothingMode = SmoothingMode.AntiAlias;
             // Where an arrow may sit: clear of the top bar, the left buttons and the readouts along the bottom.
-            var inset = RectangleF.FromLTRB(S(74), S(70), VW - S(26), Height - S(112));
+            var inset = RectangleF.FromLTRB(S(74), S(ScreenMode ? 112 : 70), VW - S(26), Height - S(112));
             var centre = new PointF(VW / 2f, Height / 2f);
             foreach (var n in Nav)
             {
@@ -370,6 +370,7 @@ namespace ArmaTakMap
                     float lx = back.X - (float)Math.Cos(ang) * (sz.Width / 2 + S(10)) - sz.Width / 2, ly = back.Y - (float)Math.Sin(ang) * (sz.Height / 2 + S(10)) - sz.Height / 2;
                     lx = Math.Max(S(4), Math.Min(VW - sz.Width - S(14), lx)); ly = Math.Max(S(60), Math.Min(Height - sz.Height - S(8), ly));
                     var r = new RectangleF(lx, ly, sz.Width + S(10), sz.Height + S(4));
+                    if (ScreenMode) _blocked.Add(r);
                     using (var path = RoundRect(r, S(5))) using (var bg = new SolidBrush(Color.FromArgb(215, 12, 24, 30))) using (var pen = new Pen(NavColor, S(1.2f)))
                     { g.FillPath(bg, path); g.DrawPath(pen, path); }
                     using (var tb = new SolidBrush(NavColor)) g.DrawString(text, f, tb, r.X + S(5), r.Y + S(2));

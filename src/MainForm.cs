@@ -998,6 +998,15 @@ namespace ArmaTakMap
                 ShowPage("settings");
             }, _settings.DockedFollow);
             Side.Text("While the tablet is small over the game, the map stays on you. At full size it goes back to where you were looking.", Color.Gray, 12);
+            Side.Heading("Inside Arma");
+            Side.Button("Screens inside Arma: " + (_settings.GameScreen ? "on" : "off"), () =>
+            {
+                _settings.GameScreen = !_settings.GameScreen; _settings.Save();
+                ApplyGameScreen();
+                AppLog.Info("GameScreen " + (_settings.GameScreen ? "on" : "off"));
+                ShowPage("settings");
+            }, _settings.GameScreen);
+            Side.Text("Shows your map on tablet screens inside the game. Needs an ArmaTAK version that shows them.", Color.Gray, 12);
             Side.Heading("Digital pointer");
             Side.Button("Hold to point: " + (_settings.HoldToPoint ? "on" : "off"), () =>
             {
@@ -1290,7 +1299,7 @@ namespace ArmaTakMap
             {
                 try { Directory.CreateDirectory(folder); System.Diagnostics.Process.Start("explorer.exe", "\"" + folder + "\""); } catch { }
             });
-            Side.Text("Icon packs are separate downloads with their own licences. The TABTAK icon pack from ATAK-CIV is GPL-3: its licence, notice and source come in the pack's zip. TABTAK itself contains no ATAK icons or code.", Color.Gray, 12);
+            Side.Text("Icon packs are separate downloads with their own licences. The TABTAK icon pack from ATAK-CIV is GPL-3: its licence, notice and source come in the pack's zip. None of the pack is in TABTAK itself.", Color.Gray, 12);
             Side.Button("< Back to Settings", () => ShowPage("settings"));
         }
 
@@ -2229,6 +2238,7 @@ namespace ArmaTakMap
             StartUsage(_lastCrash != null && _lastCrash.StartsWith(Settings.AppTitle + " crashed", StringComparison.Ordinal));
             _map.Drawn = _usage.Drew;
             if (_page != null) { _used = Usage.PageFeature(_page); _usedAt = DateTime.UtcNow; }   // the list that was open last time
+            ApplyGameScreen();
             _opened = true;
             _timer.Start();
         }
@@ -2551,6 +2561,7 @@ namespace ArmaTakMap
         {
             AppLog.Info("Window closing (" + e.CloseReason + ").");
             _timer.Stop();
+            _gameScreen?.Dispose(); _gameScreen = null;
             _usage.Save();
             StopPlugins();
             _map.CloseVideo();

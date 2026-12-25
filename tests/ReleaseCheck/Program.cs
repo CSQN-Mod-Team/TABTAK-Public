@@ -279,22 +279,23 @@ static partial class Program
         File.WriteAllText(xml, "<customMapSource><name>x</name><tileType>.JPG</tileType><url>https://example.invalid/{$z}/{$x}/{$y}.jpg</url></customMapSource>");
         try { Check("security", "plain map tileType kept (.JPG -> jpg)", () => CustomMapSource.Load(xml).TileType == "jpg"); }
         finally { File.Delete(xml); }
-        // App icon: one .ico with every size Windows asks for, embedded for the window and set as the EXE's
+        // App icon: one .ico with the sizes Windows and the tablet ask for up to 64 px (the picture's own size; larger
+        // ones would only be blurry copies), embedded for the window and set as the EXE's
         // Win32 icon, which is what Explorer and Rabbit Field Tablet (ExtractAssociatedIcon) show.
         var asm = typeof(ClientCert).Assembly;
         byte[] ico;
         using (var st = asm.GetManifestResourceStream("ArmaTakMap.tabtak.ico")) { ico = new byte[st.Length]; st.Read(ico, 0, ico.Length); }
         var icoSizes = Enumerable.Range(0, BitConverter.ToUInt16(ico, 4)).Select(i => ico[6 + 16 * i] == 0 ? 256 : ico[6 + 16 * i]).ToList();
-        foreach (int px in new[] { 16, 24, 32, 48, 256 })
+        foreach (int px in new[] { 16, 24, 32, 48, 64 })
             Check("icon", "app icon has a " + px + " px image", () => icoSizes.Contains(px));
-        // Opens as an Icon (Mono can't load the 256 px entry, Windows can, so check the sizes Mono reads).
+        // Opens as an Icon at the common sizes.
         foreach (int px in new[] { 16, 32, 48 })
             Check("icon", "app icon opens at " + px + " px", () =>
             {
                 using (var ic = new System.Drawing.Icon(new MemoryStream(ico), px, px)) return ic.Width == px;
             });
         Check("icon", "EXE carries the app icon as its Win32 icon (Explorer, Field Tablet desktop)",
-            () => PeIconImages(asm.Location) >= 9);
+            () => PeIconImages(asm.Location) >= 7);
         // v0.9.10: client certificate for map servers that ask for one, built into the EXE.
         var cert = ClientCert.Get();
         Check("client cert", "client certificate built in and readable (" + ClientCert.Source + ")", () => cert != null && cert.HasPrivateKey);
@@ -3313,6 +3314,8 @@ static partial class Program
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "docked") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); DockedChecks(); return; }
         // TABTAK_GATE_ONLY=tablethost runs just the checks of what TABTAK does inside the Field Tablet's windows.
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "tablethost") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); TabletHostChecks(); return; }
+        // TABTAK_GATE_ONLY=gamescreen runs just the checks of the screens inside Arma.
+        if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "gamescreen") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); GameScreenChecks(); return; }
         // TABTAK_GATE_ONLY=buttons runs just the checks of the map screen's button sizes.
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "buttons") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); ButtonChecks(); return; }
         // TABTAK_GATE_ONLY=groups runs just the group chat checks.
@@ -3772,6 +3775,7 @@ static partial class Program
         DockedChecks();
         TabletHostChecks();
         ButtonChecks();
+        GameScreenChecks();
         ImageryViewChecks();
         VersionChecks();
         RenameChecks();
