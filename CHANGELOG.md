@@ -3,7 +3,7 @@
 What changed in each TABTAK version, newest first. Downloads are on the
 [Releases page](https://github.com/CSQN-Mod-Team/TABTAK-Public/releases). Add a section here with every version bump.
 
-## 0.10.0 (not released yet)
+## 0.10.0 (2026-12-25)
 
 - TABTAK can ship inside a mod and update itself from it, with plugins built into that copy (`tools/bundle.py`).
 
