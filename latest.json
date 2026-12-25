@@ -1,5 +1,9 @@
 {
   "version": "0.9.54",
   "url": "https://github.com/Roborob1234/TABTAK-Public/releases",
-  "notes": "New: team dots as in ATAK, your own team colour and dot symbol, and showing your own 2525C symbol (Settings > Player symbols). TABTAK is an app named ATAK on the R25 phone's home screen (press Settings > Add to Field Tablet once more), with a new icon. Screens inside Arma (off by default) and your own colour in a mission need an ArmaTAK newer than 1.6.0."
+  "notes": "New: team dots as in ATAK, your own team colour and dot symbol, and showing your own 2525C symbol (Settings > Player symbols). TABTAK is an app named ATAK on the R25 phone's home screen (press Settings > Add to Field Tablet once more), with a new icon. Screens inside Arma (off by default) and your own colour in a mission need an ArmaTAK newer than 1.6.0.",
+  "download": "https://github.com/Roborob1234/TABTAK-Public/releases/download/v0.9.54/TABTAK-0.9.54-public.zip",
+  "size": 12077052,
+  "sha256": "7ae6f1ae54eab8de123a344f409fa35b34faaecf2d78fd72c4636f5756f3af44",
+  "signature": "AfmBXT0fhiOAPpQfrIl0nw/xZt5kn1ce0IROLtKnHeOkdKhLnenThkC3wuX3cgFU3LLIQvQRlGtnXfYM4vlcsmG7wzxae8uDPGgeD1DugF8LlnDXyzk7curo64TPRWx9xYRWdk5bzcmc8inUO8KQlfTBCtZnas2CGYWXw1EH6GyNe0hk/q9tqKI2Cq5KQYBw7nRUDzvsS3yhixF3OyBEBc6UYC/ELvAfVDAHanCHIyoj4HSWklUTvXZjrzdGlxiho/cXitTE7e8DgyJ/FGGeNUo7uPHDPzr3yJ9dNfqFSrkPlCDgkf7gNDFyiu61EYuWgy3cjh0bX0qkbTTEOq4/8rAo+idyJUpjLg7zrHHzqpjMgbcLgVBOtu2rEyKOhfkwMsHdV64KWeYRBz+KAVHZ0XrOtxp+OdUkoAj8c017B1vvXnAH2GIDtTnorOpRc5IGxTax0nKu0M7uknQJAe+0SCmZaxtmmVI+445XpSPnBBSCcRRRM7ecmV8LzFqh/GRa"
 }
