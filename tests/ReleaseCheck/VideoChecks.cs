@@ -148,6 +148,11 @@ static partial class Program
         Map.Select(null); Pump(100); Repaint();
         Tap(Mid(Map.VideoPictureRect));
         Check("video window", "a tap on the picture does nothing to the map under it", () => Map.SelectedUid == null && Map.Video != null && Map.View.CenterLat == lat && Map.View.CenterLon == lon && Map.View.Zoom == zoom);
+        Mouse("OnMouseMove", new Point(200, 300)); Repaint();
+        bool Centre() => Map.Readout.StartsWith(Mgrs.FromLatLon(Map.View.CenterLat, Map.View.CenterLon), StringComparison.Ordinal);
+        bool onMap = !Centre();
+        Mouse("OnMouseMove", Mid(Map.VideoPictureRect)); Repaint();
+        Check("video window", "with the mouse on the picture the box at the bottom left shows the map's centre", () => onMap && Centre());
         void Drag(Point from, Point to)
         {
             Mouse("OnMouseDown", from);

@@ -3371,6 +3371,8 @@ static partial class Program
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "gamescreen") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); GameScreenChecks(); return; }
         // TABTAK_GATE_ONLY=elevation runs just the checks of the elevation folder and the combined database.
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "elevation") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); TerrainElevationChecks(); ElevationSpeedChecks(); return; }
+        // TABTAK_GATE_ONLY=underpointer runs just the checks of what is shown for the mouse pointer when the map moves under it.
+        if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "underpointer") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); UnderPointerChecks(); return; }
         // TABTAK_GATE_ONLY=buttons runs just the checks of the map screen's button sizes.
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "buttons") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); ButtonChecks(); return; }
         // TABTAK_GATE_ONLY=groups runs just the group chat checks.
@@ -3824,6 +3826,7 @@ static partial class Program
         InstallChecks();   // v0.9.50
         PointerChecks();
         RangeBearingChecks();
+        UnderPointerChecks();
         MgrsChecks();
         GarsChecks();
         TeamDotChecks();
