@@ -1,16 +1,31 @@
 #!/usr/bin/env python3
 """End to end: the real no-updater TABTAK.exe inside a stand-in mod folder, updated, broken and repaired.
 
-    python3 -I tests/test_bundle_update.py <TABTAK.exe v1> <TABTAK.exe v2>
+    python3 -I tests/test_bundle_update.py <TABTAK.exe v1> <TABTAK.exe v2> [<data folder>]
 
-Both are NO_UPDATER builds of different versions; nothing is built here. Runs on Windows, and on Linux with Mono and
-Xvfb (started here when there is no DISPLAY). Everything goes to a scratch folder (TABTAK_LOCALAPPDATA), and only the
-processes started from it are stopped. Exit code 77: a TABTAK is already running, nothing was tried.
+Both are NO_UPDATER builds of different versions. The v3 that does not start is a stub compiled here (csc.exe of the
+.NET Framework on Windows, mcs on Linux). Runs on Windows, and on Linux with Mono and Xvfb (started here when there is
+no DISPLAY). Nothing is tried while any TABTAK is running. Everything goes to a scratch folder (LOCALAPPDATA and
+TABTAK_LOCALAPPDATA point there for every program started), and only programs running from the test's own folders are
+ever stopped. With a data folder, the scratch TABTAK data folder is a link to it (a junction on Windows), so that TABTAK
+always runs from the same path and Windows asks its firewall question once. What that folder held before is put aside
+for the run and comes back; what the test put there is removed.
+Exit code 77: nothing was tried (a TABTAK is already running, the data folder's app is not empty or it is the real
+TABTAK folder, or no compiler).
 """
 import hashlib, os, shutil, subprocess, sys, tempfile, time
 
 WIN = os.name == "nt"
 FAILS = []
+WINDOW_WAIT = 60   # the first start of a new EXE on Windows: .NET starts up and the virus scanner reads it
+STUB_VERSION = "9.9.10"
+STUB = """using System;
+using System.Reflection;
+[assembly: AssemblyVersion("%s.0")]
+[assembly: AssemblyFileVersion("%s.0")]
+[assembly: AssemblyInformationalVersion("%s")]
+static class Stub { static void Main() { throw new InvalidOperationException("a TABTAK that does not start"); } }
+""" % (STUB_VERSION, STUB_VERSION, STUB_VERSION)
 
 
 def check(ok, what):
@@ -61,25 +76,97 @@ def write(path, data):
         f.write(data if isinstance(data, bytes) else data.encode())
 
 
+def compiler():
+    if WIN:
+        csc = os.path.join(os.environ.get("WINDIR", r"C:\Windows"), r"Microsoft.NET\Framework64\v4.0.30319\csc.exe")
+        return csc if os.path.isfile(csc) else None
+    return shutil.which("mcs")
+
+
+def compile_stub(folder):
+    """A TABTAK.exe that dies at once of an unhandled exception, with a version of its own."""
+    source, exe = os.path.join(folder, "stub.cs"), os.path.join(folder, "stub", "TABTAK.exe")
+    write(source, STUB)
+    os.makedirs(os.path.dirname(exe))
+    dash = "/" if WIN else "-"
+    subprocess.run([compiler(), dash + "nologo", dash + "target:winexe", dash + "out:" + exe, source], cwd=folder, check=True)
+    return exe
+
+
+def same(path):
+    """One spelling for a path, whether or not it goes through a link."""
+    return os.path.normcase(os.path.realpath(path))
+
+
+def remove(path):
+    if os.path.isdir(path) and not os.path.islink(path):
+        shutil.rmtree(path)
+    else:
+        os.remove(path)
+
+
+class Linked:
+    """The scratch data folder as a link to a folder that stays where it is from run to run."""
+    def __init__(self, link, folder):
+        self.link, self.folder = link, folder
+        self.made = not os.path.isdir(folder)
+        os.makedirs(folder, exist_ok=True)
+        before = os.listdir(folder)
+        self.aside = os.path.join(folder, "before-test-%d" % os.getpid())
+        os.mkdir(self.aside)
+        for name in before:
+            os.rename(os.path.join(folder, name), os.path.join(self.aside, name))
+        try:
+            os.makedirs(os.path.dirname(link), exist_ok=True)
+            if WIN:
+                import _winapi
+                _winapi.CreateJunction(folder, link)
+            else:
+                os.symlink(folder, link)
+        except OSError:
+            self.close()
+            raise
+
+    def close(self):
+        """The link goes first, never what is behind it through it. Then what the test put in the folder."""
+        if os.path.lexists(self.link):
+            os.rmdir(self.link) if WIN else os.unlink(self.link)
+        for attempt in range(20):   # Windows holds a killed program's files for a moment
+            try:
+                for name in os.listdir(self.folder):
+                    if name != os.path.basename(self.aside):
+                        remove(os.path.join(self.folder, name))
+                break
+            except OSError:
+                if attempt == 19:
+                    raise
+                time.sleep(0.5)
+        for name in os.listdir(self.aside):
+            os.rename(os.path.join(self.aside, name), os.path.join(self.folder, name))
+        os.rmdir(self.aside)
+        if self.made:
+            os.rmdir(self.folder)
+
+
 class Trial:
-    def __init__(self, root):
+    def __init__(self, root, folder=None):
         self.root = root
+        self.linked = None
         self.mod = os.path.join(root, "mod", "tabtak")
         self.data = os.path.join(root, "local", "TABTAK")
         self.app = os.path.join(self.data, "app")
-        self.env = dict(os.environ, TABTAK_LOCALAPPDATA=os.path.join(root, "local"), HOME=os.path.join(root, "home"))
+        local = os.path.join(root, "local")
+        self.env = dict(os.environ, LOCALAPPDATA=local, TABTAK_LOCALAPPDATA=local, HOME=os.path.join(root, "home"))
         os.makedirs(os.path.join(root, "home"))
+        if folder:
+            self.linked = Linked(self.data, folder)
         write(os.path.join(self.data, "settings.ini"), "SelfPort=24611\nTeamPort=24612\nMapSync=false\nUsageData=off\nListenSaMulticast=false\n")
         write(os.path.join(self.mod, "Elevation", "cell.txt"), "the mod's heights, not in bundle.txt")
         write(os.path.join(self.app, "Elevation", "own.txt"), "the player's")
 
-    def ship(self, exe, name, broken=False):
+    def ship(self, exe, name):
         """Puts a bundle in the mod's folder, and returns its Id."""
-        data = read(exe)
-        if broken:
-            # The .NET metadata's signature spoilt: the program starts and dies at once, its version still readable.
-            data = data.replace(b"BSJB", b"XXXX", 1)
-        files = {"TABTAK.exe": data, "README.md": ("# TABTAK " + name).encode()}
+        files = {"TABTAK.exe": read(exe), "README.md": ("# TABTAK " + name).encode()}
         if read(exe + ".config") is not None:
             files["TABTAK.exe.config"] = read(exe + ".config")
         lines = []
@@ -91,8 +178,12 @@ class Trial:
         return hashlib.sha256(ids.encode()).hexdigest()
 
     def ours(self):
-        root = os.path.normcase(self.root)
-        return [(pid, path) for pid, path in processes() if os.path.normcase(path).startswith(root)]
+        """The TABTAKs that run from the test's own folders. No other one is ever stopped."""
+        # Both spellings: the system may name a program by the path it was started with, or by where a link leads.
+        roots = [self.root] + ([os.path.join(self.linked.folder, "app")] if self.linked else [])
+        prefixes = tuple({os.path.join(spell(r), "") for r in roots for spell in (os.path.normcase, same)})
+        return [(pid, path) for pid, path in processes()
+                if path and (os.path.normcase(path).startswith(prefixes) or same(path).startswith(prefixes))]
 
     def stop(self):
         for _ in range(100):
@@ -108,20 +199,24 @@ class Trial:
 
     def start(self, folder):
         exe = os.path.join(folder, "TABTAK.exe")
+        inside = os.path.join(same(self.root), "")
+        for name in ("LOCALAPPDATA", "TABTAK_LOCALAPPDATA"):
+            if not same(self.env.get(name) or os.sep).startswith(inside):
+                raise RuntimeError(name + " does not point into the test's folder, so nothing is started")
         return subprocess.Popen([exe] if WIN else ["mono", exe], env=self.env, cwd=folder,
                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
     def log(self):
         return text(os.path.join(self.data, "logs", "tabtak.log"))
 
-    def running(self, seconds=30):
+    def running(self, seconds=WINDOW_WAIT):
         """The installed copy is up, its window open, and still there a moment later."""
-        app = os.path.normcase(os.path.join(self.app, "TABTAK.exe"))
+        app = same(os.path.join(self.app, "TABTAK.exe"))
         end = time.time() + seconds
         while time.time() < end:
-            if " window open, " in self.log() and any(os.path.normcase(p) == app for _, p in self.ours()):
+            if " window open, " in self.log() and any(same(p) == app for _, p in self.ours()):
                 time.sleep(2)
-                return any(os.path.normcase(p) == app for _, p in self.ours())
+                return any(same(p) == app for _, p in self.ours())
             time.sleep(0.3)
         return False
 
@@ -147,7 +242,7 @@ class Trial:
         shutil.rmtree(os.path.join(self.data, "logs"), ignore_errors=True)
 
 
-def trial(t, v1, v2):
+def trial(t, v1, v2, v3):
     one = t.ship(v1, "one")
     p = t.start(t.mod)
     check(t.exit_code(p) == 0, "first start from the mod hands over and ends")
@@ -164,14 +259,18 @@ def trial(t, v1, v2):
     version_two = old[0]
     t.stop(); t.forget_log()
 
-    three = t.ship(v2, "three", broken=True)
+    three = t.ship(v3, "three")
     for start, last in (("first", "The next start tries it once more."), ("second", "It stays this way until the mod brings another version.")):
+        began = time.time()
         p = t.start(t.app)
         code = t.exit_code(p)
+        took = time.time() - began
         check(code == 0 and t.has(v2), "a v3 that does not start, %s try: v2 is back (exit %s)" % (start, code))
+        print("      going back took %.1f s" % took)
         check(t.running(), "and running")
         log = t.log()
-        check("Startup note: " in log and "did not start" in log and "was put back" in log and last in log, "the note is shown and logged: " + last)
+        check("Startup note: " in log and "TABTAK %s did not start" % STUB_VERSION in log and "was put back" in log and last in log,
+              "the note is shown and logged, naming TABTAK %s: %s" % (STUB_VERSION, last))
         check(t.bad() == "%s %d" % (three, 1 if start == "first" else 2), "the failed start is counted")
         t.stop(); t.forget_log()
 
@@ -188,10 +287,41 @@ def trial(t, v1, v2):
           and text(os.path.join(t.mod, "Elevation", "cell.txt")).startswith("the mod's"), "the Elevation folders were left alone")
 
 
-def main(v1, v2):
-    if processes():
-        print("SKIP  a TABTAK is already running: close it first")
+def refusal(folder, real):
+    """Why nothing may be tried, or None. real is the player's own LOCALAPPDATA."""
+    running = processes()
+    if running:
+        return "a TABTAK is already running (%s): close it first. Nothing was started, stopped or changed." % ", ".join(
+            "process %d %s" % (pid, path) for pid, path in running)
+    if folder:
+        if real:
+            own, given = os.path.join(same(os.path.join(real, "TABTAK")), ""), os.path.join(same(folder), "")
+            if given.startswith(own) or own.startswith(given):
+                return "the data folder is, holds or is inside your own TABTAK folder: " + folder
+        app = os.path.join(folder, "app")
+        if os.path.exists(app) and (not os.path.isdir(app) or os.listdir(app)):
+            return "the data folder already holds an app folder with something in it: " + app
+    if not compiler():
+        return "no C# compiler for the stub (%s)" % ("csc.exe of the .NET Framework 4" if WIN else "mcs")
+    return None
+
+
+def main(v1, v2, folder=None):
+    folder = os.path.abspath(folder) if folder else None
+    real = os.environ.get("LOCALAPPDATA")
+    root = os.path.realpath(tempfile.mkdtemp(prefix="tabtak-mod-"))
+    # Every program started from here on, TABTAK or not, is kept away from the player's own AppData.
+    os.environ["LOCALAPPDATA"] = os.environ["TABTAK_LOCALAPPDATA"] = os.path.join(root, "local")
+    why = refusal(folder, real)
+    if why:
+        print("SKIP  " + why)
+        shutil.rmtree(root, ignore_errors=True)
         return 77
+    if WIN and not os.environ.get("TABTAK_TEST_ERROR_BOX"):
+        # No "has stopped working" box for the stub: the programs started from here inherit this. With the variable set,
+        # Windows does what it does for a player.
+        import ctypes
+        ctypes.windll.kernel32.SetErrorMode(0x8003)
     xvfb = None
     if not WIN and not os.environ.get("DISPLAY"):
         r, w = os.pipe()
@@ -200,24 +330,35 @@ def main(v1, v2):
         os.close(w)
         with os.fdopen(r) as f:
             os.environ["DISPLAY"] = ":" + f.readline().strip()
-    t = Trial(os.path.realpath(tempfile.mkdtemp(prefix="tabtak-mod-")))
+    t = None
     try:
-        trial(t, os.path.abspath(v1), os.path.abspath(v2))
+        t = Trial(root, folder)
+        trial(t, os.path.abspath(v1), os.path.abspath(v2), compile_stub(root))
     except Exception as e:
         check(False, "the trial stopped: %r" % e)
     finally:
-        if FAILS:
-            print("---- log\n" + t.log()[-3000:])
-        t.stop()
+        if t:
+            if FAILS:
+                print("---- log\n" + t.log()[-3000:])
+            t.stop()
+            if t.linked:
+                try:
+                    t.linked.close()
+                except OSError as e:
+                    check(False, "the data folder is not as it was: %r" % e)
         if xvfb:
             xvfb.terminate()
             xvfb.wait()
-        shutil.rmtree(t.root, ignore_errors=True)
+        link = os.path.join(root, "local", "TABTAK")
+        if folder and os.path.lexists(link) and same(link) != os.path.normcase(link):
+            print("not removed, a link is still in it: " + root)   # rmtree must never get to go through it
+        else:
+            shutil.rmtree(root, ignore_errors=True)
     print("%d failed" % len(FAILS))
     return 1 if FAILS else 0
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 3:
+    if len(sys.argv) not in (3, 4):
         sys.exit(__doc__)
     sys.exit(main(*sys.argv[1:]))
