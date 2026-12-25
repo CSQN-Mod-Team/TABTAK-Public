@@ -878,6 +878,7 @@ static class T
         MissionReread();
         TakHealthTests.Run(Check);
         UsageTests.Run(Check);
+        BundleTests.Run(Check);
         ScrubTests.Run(Check);
         try { TakStandIn.Run(Check); }
         catch (Exception ex) { Check(false, "TAK Server stand-in: " + ex); }

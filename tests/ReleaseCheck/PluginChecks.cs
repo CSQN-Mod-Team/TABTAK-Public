@@ -268,6 +268,21 @@ static partial class Program
         host.ApprovedOnly = false;
         File.Delete(unit);
 
+        // A plugin shipped inside the build (tools/bundle.py) is on without being asked, until the player turns it off.
+        host.StopAll();
+        if (File.Exists(store)) File.Delete(store);
+        host.Bundled.Add(P("range-rings-py").Fingerprint);
+        host.Load(dir);
+        Check("plugins", "a plugin shipped with the build starts without being turned on",
+            () => WaitFor(() => P("range-rings-py").Connected, 8000) && P("rogue").Approved == null);
+        host.Disable(P("range-rings-py"));
+        host.Load(dir);
+        Check("plugins", "turned off by the player, it stays off at the next start", () => P("range-rings-py").Status == "Off" && P("range-rings-py").Process == null);
+        host.Enable(P("range-rings-py"));
+        host.Load(dir);
+        Check("plugins", "and turned on again, it starts again", () => WaitFor(() => P("range-rings-py").Connected, 8000));
+        host.Bundled.Clear();
+
         // Closing TABTAK stops plugins: checked here with StopAll (the window stays open for the rest of the gate).
         var proc = P("range-rings-py");
         host.StopAll();

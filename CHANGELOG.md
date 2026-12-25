@@ -3,6 +3,10 @@
 What changed in each TABTAK version, newest first. Downloads are on the
 [Releases page](https://github.com/CSQN-Mod-Team/TABTAK-Public/releases). Add a section here with every version bump.
 
+## 0.10.0 (not released yet)
+
+- TABTAK can ship inside a mod and update itself from it, with plugins built into that copy (`tools/bundle.py`).
+
 ## 0.9.54 (2026-12-25)
 
 - **TABTAK is an app on the R25 phone's home screen.** Settings > **Add to Field Tablet** now also installs it on the

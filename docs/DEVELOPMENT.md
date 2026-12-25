@@ -68,6 +68,16 @@ Its guide is `NO_UPDATER=1 node tools/guide/build.js …`; its manual is inside 
 The updater writes only the files it knows (`src/Updater.cs`). A release that adds a new file or folder beside
 `TABTAK.exe` needs the updater taught about it one version earlier.
 
+## Shipping TABTAK inside a mod
+
+`tools/bundle.py <out> <plugins-dir> <ffmpeg-dir>` makes a `tabtak` folder to put inside something that updates
+itself, such as a Steam Workshop mod: the no-updater edition, the plugins given, and `bundle.txt`, a list of every
+file with its SHA-256. Run from that folder, TABTAK copies itself to `%LOCALAPPDATA%\TABTAK\app` and runs there,
+and at each start takes on what the folder holds by then (`src/Bundle.cs`). The plugins' fingerprints are built into
+that EXE, so they are on without being asked until the player turns one off; no released TABTAK does this. The
+folder holds whatever the plugins hold, keys included, so it goes only where those may go, never into this repository
+or a release.
+
 ## Line endings and formatting
 
 `.gitattributes` keeps scripts and `latest.json` on Unix line endings. `.editorconfig` sets UTF-8 and 4 spaces.

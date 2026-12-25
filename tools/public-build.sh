@@ -9,11 +9,12 @@
 # Ship the public EXE only when this ends with "PUBLIC BUILD OK".
 #   tools/public-build.sh <out-dir> [ffmpeg-dir]
 # NO_UPDATER=1 builds the "no updater" edition: no update check and no in-app update.
+# BUNDLED_PLUGINS=<file of fingerprints> is set by tools/bundle.py for a build that carries plugins with it.
 # [ffmpeg-dir] is the output of tools/video/build-ffmpeg.sh: it becomes the video folder that ships beside TABTAK.exe.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"; OUT="$(mkdir -p "${1:-$HERE/public-build}" && cd "${1:-$HERE/public-build}" && pwd)"
 NOUPD=false; [ "${NO_UPDATER:-}" = 1 ] && NOUPD=true
-dotnet build "$HERE/src" -c Release -p:PublicRelease=true -p:NoUpdater=$NOUPD -o "$OUT/obj-bin" -nologo -v q >"$OUT/build.log" 2>&1 || { echo "FAIL  build (see $OUT/build.log)"; exit 1; }
+dotnet build "$HERE/src" -c Release -p:PublicRelease=true -p:NoUpdater=$NOUPD -p:BundledPlugins="${BUNDLED_PLUGINS:-}" -o "$OUT/obj-bin" -nologo -v q >"$OUT/build.log" 2>&1 || { echo "FAIL  build (see $OUT/build.log)"; exit 1; }
 EXE="$OUT/obj-bin/TABTAK.exe"
 # Resource names and embedded XML text are UTF-8 in the EXE; the restricted files are also looked for byte for byte.
 python3 -I - "$EXE" "$HERE" <<'PY' || FAILS=1
@@ -38,7 +39,7 @@ PY
 FAILS=${FAILS:-0}
 if [ $NOUPD = true ]; then python3 -I "$HERE/tools/check-no-updater.py" "$EXE" || FAILS=$((FAILS+1)); fi
 [ $FAILS -eq 0 ] || { echo "PUBLIC BUILD FAILED ($FAILS)"; exit 1; }
-cp "$EXE" "$OUT/TABTAK.exe"; rm -rf "$OUT/obj-bin"
+cp "$EXE" "$OUT/TABTAK.exe"; cp "$EXE.config" "$OUT/"; rm -rf "$OUT/obj-bin"
 if [ -f "${2:-}/ffmpeg.exe" ]; then
   mkdir -p "$OUT/video"; cp "$2/ffmpeg.exe" "$2/ffmpeg-LICENSE.txt" "$OUT/video/"; echo "PASS  video folder (ffmpeg.exe and its licence)"
 else echo "NOTE  no ffmpeg-dir given: add the video folder (ffmpeg.exe, ffmpeg-LICENSE.txt) before you ship"; fi
