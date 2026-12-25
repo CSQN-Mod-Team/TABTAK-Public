@@ -602,18 +602,20 @@ namespace ArmaTakMap
         {
             if (_settings.Elevation != TerrainElevation.Mode) return;
             string root = TerrainElevation.Root(_settings);
-            // The player's own folder first, then what plugins provide (v0.9.39).
-            var given = ArmaTakMap.Plugins.PluginPacks.ElevationRoots.SelectMany(TerrainElevation.Index).ToList();
+            // The player's own folder first, then what plugins provide (v0.9.39), then what the mod TABTAK came in carries.
+            string carried = Bundle.Elevation(Settings.ExeDir);
+            var given = ArmaTakMap.Plugins.PluginPacks.ElevationRoots.Concat(new[] { carried }).SelectMany(TerrainElevation.Index).ToList();
             var list = TerrainElevation.Index(root).Concat(given).ToList();
             string world = CurrentWorld;
-            var all = Combined(root);
+            var all = Combined(root, carried);
             var e = TerrainElevation.ForWorld(list, world);
             // With a combined database and no terrain named, the database alone answers: it already puts Arma first.
             if (e == null && world == null && all == null && _store.Self?.Event is CotEvent me) e = TerrainElevation.ForPosition(list, me.Lat, me.Lon);
             if (e == null && world == null && all == null) e = given.FirstOrDefault();   // no terrain known yet: as the built-in DTED did
             // The database answers where no terrain is named, or where there are no per-terrain folders to choose from.
-            // A terrain that is missing from those folders gets nothing: the database may hold another terrain's ground there.
-            string cell = e == null && all != null && (world == null || list.Count == 0) ? CellInView(all) : null;
+            // A terrain that is missing from those folders gets it only if the database was made with that terrain: it
+            // may hold another terrain's ground there.
+            string cell = e == null && all != null && (world == null || list.Count == 0 || all.Holds(world)) ? CellInView(all) : null;
             string key = e != null ? "dted:" + e.Dir : cell != null ? "combined:" + all.Root + ":" + cell
                 : world == null || world == "salkhad" ? "builtin" : "none:" + world;
             if (!force && key == _elevKey) return;
@@ -645,9 +647,9 @@ namespace ArmaTakMap
         CombinedElevation _combined;
 
         /// <summary>The combined database under the elevation folder, kept so that its cells stay loaded.</summary>
-        CombinedElevation Combined(string root)
+        CombinedElevation Combined(string root, string carried)
         {
-            var now = CombinedElevation.Find(root);
+            var now = CombinedElevation.Find(root) ?? CombinedElevation.Find(carried);
             if (now == null) _combined = null;
             else if (_combined == null || _combined.Root != now.Root) _combined = now;
             return _combined;
@@ -793,12 +795,13 @@ namespace ArmaTakMap
             if (follow)
             {
                 int n = TerrainElevation.Index(TerrainElevation.Root(_settings)).Count;
+                var combined = Combined(TerrainElevation.Root(_settings), Bundle.Elevation(Settings.ExeDir));
                 var given = ArmaTakMap.Plugins.PluginPacks.ElevationRoots.SelectMany(TerrainElevation.Index).Select(x => x.Name).ToList();
                 if (given.Count > 0) Side.Text("From plugins: " + string.Join(", ", given) + ".", Color.Gray, 12);
-                Side.Text(n == 0 ? "No terrain elevation in " + TerrainElevation.Root(_settings) + (ElevationGrid.HasBuiltIn ? ": the built-in Salkhad DTED is used" : "") + ". Put the per-terrain DTED there, or choose its folder under Advanced settings."
+                if (n > 0 || combined == null) Side.Text(n == 0 ? "No terrain elevation in " + TerrainElevation.Root(_settings) + (ElevationGrid.HasBuiltIn ? ": the built-in Salkhad DTED is used" : "") + ". Put the per-terrain DTED there, or choose its folder under Advanced settings."
                                  : $"DTED for {n} terrains in {TerrainElevation.Root(_settings)}. TABTAK loads the one for the terrain ArmaTAK reports.", Color.Gray, 12);
-                if (CombinedElevation.Find(TerrainElevation.Root(_settings)) != null)
-                    Side.Text("Combined database in " + Path.Combine(TerrainElevation.Root(_settings), CombinedElevation.Folder) + ": heights wherever the terrain's own don't reach.", Color.Gray, 12);
+                if (combined != null)
+                    Side.Text("Combined database in " + Path.GetDirectoryName(combined.Root) + ": heights wherever the terrain's own don't reach.", Color.Gray, 12);
             }
             if (_settings.Elevation != ElevationGrid.BuiltIn && ElevationGrid.HasBuiltIn)
                 Side.Button("Use built-in Salkhad DTED", () => { UseElevation(ElevationGrid.BuiltIn); ShowPage("basemap"); });

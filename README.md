@@ -241,7 +241,7 @@ or an ESRI ASCII grid (`.asc`). With no imagery it is drawn as tinted shaded rel
 adds hill shading. Elevation under the cursor shows in the status bar.
 
 **Combined database:** a DTED tree in `Elevation\combined\DTED\e036\n32.dt2` (plain or gzipped) covers any
-position. Cells are read as they are needed. A terrain's own folder in `Elevation` still wins while you are on it.
+position. Cells are read as they are needed. A terrain's own folder in `Elevation` still wins while you are on it. Cells may also be packed (`.dt2d.gz`, `tools/pack-elevation.py`) to take less room.
 
 Imagery and elevation must be in the same real-world coordinates ArmaTAK uses for the terrain
 (for Altis, ArmaTAK places the island at its calibrated location in the Aegean).
