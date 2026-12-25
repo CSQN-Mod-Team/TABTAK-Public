@@ -33,7 +33,8 @@ namespace ArmaTakMap
             try
             {
                 string here = Settings.ExeDir, app = Bundle.AppDir;
-                bool installed = Bundle.SameFolder(here, app);
+                bool installed = Bundle.IsInstalled(here, app);
+                if (installed) app = here;
                 string source = installed ? Bundle.From(app) : here;
                 var bundle = source == null ? null : Bundle.Read(source);
                 if (bundle == null) return null;   // not a bundle, or the mod is gone: run what is here

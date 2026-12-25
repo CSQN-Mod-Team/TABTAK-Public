@@ -24,6 +24,10 @@ namespace ArmaTakMap
         public static bool SameFolder(string a, string b) =>
             string.Equals(Path.GetFullPath(a).TrimEnd('\\', '/'), Path.GetFullPath(b).TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase);
 
+        /// <summary>Is the copy in this folder the installed one? Also by the note an install leaves there, so that the
+        /// same folder spelled another way (a short name, a linked AppData) never starts itself over and over.</summary>
+        public static bool IsInstalled(string here, string app) => SameFolder(here, app) || File.Exists(Path.Combine(here, FromName));
+
         /// <summary>The files of the bundle in a folder (relative path with '/', SHA-256), or null without a usable list.</summary>
         public static Dictionary<string, string> Read(string dir)
         {
