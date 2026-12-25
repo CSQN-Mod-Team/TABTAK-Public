@@ -142,6 +142,18 @@ namespace ArmaTakMap
                 catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { }
         }
 
+        /// <summary>
+        /// The Elevation folder a bundle carries, read where it is: too large to copy, so it is not in bundle.txt.
+        /// Null when the running copy did not come from a bundle, or the bundle has none.
+        /// </summary>
+        public static string Elevation(string appDir)
+        {
+            var from = From(appDir);
+            if (string.IsNullOrEmpty(from)) return null;
+            string dir = Path.Combine(from, "Elevation");
+            return Directory.Exists(dir) ? dir : null;
+        }
+
         /// <summary>Where the running copy's bundle came from, or null.</summary>
         public static string From(string appDir)
         {

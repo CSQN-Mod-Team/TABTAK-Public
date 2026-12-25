@@ -78,6 +78,11 @@ that EXE, so they are on without being asked until the player turns one off; no 
 folder holds whatever the plugins hold, keys included, so it goes only where those may go, never into this repository
 or a release.
 
+Elevation too large to copy goes in a folder `Elevation` beside `bundle.txt`'s files, added after `bundle.py` and not
+listed in `bundle.txt`. The copy in the data folder reads it where the mod has it: per-terrain folders, and a
+combined database (`Elevation/combined`, with its `index.json`). `tools/pack-elevation.py <elevation> <out>` writes
+such a folder with every cell packed (`.dt2d.gz`), much smaller than gzipped DTED and with the same heights.
+
 ## Line endings and formatting
 
 `.gitattributes` keeps scripts and `latest.json` on Unix line endings. `.editorconfig` sets UTF-8 and 4 spaces.

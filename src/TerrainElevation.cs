@@ -101,7 +101,7 @@ namespace ArmaTakMap
         {
             string n = p.ToLowerInvariant();
             if (n.EndsWith(".gz", StringComparison.Ordinal)) n = n.Substring(0, n.Length - 3);
-            return n.EndsWith(".dt0", StringComparison.Ordinal) || n.EndsWith(".dt1", StringComparison.Ordinal) || n.EndsWith(".dt2", StringComparison.Ordinal);
+            return n.EndsWith(".dt2d", StringComparison.Ordinal) || n.EndsWith(".dt0", StringComparison.Ordinal) || n.EndsWith(".dt1", StringComparison.Ordinal) || n.EndsWith(".dt2", StringComparison.Ordinal);
         }
 
         const int MaxCell = 200 << 20;
@@ -119,8 +119,38 @@ namespace ArmaTakMap
                     ms.Write(buf, 0, n);
                     if (ms.Length > MaxCell) throw new InvalidDataException(Path.GetFileName(p) + " is too large.");
                 }
-                return ms.ToArray();
+                return p.EndsWith(".dt2d.gz", StringComparison.OrdinalIgnoreCase) ? Unpack(ms.ToArray()) : ms.ToArray();
             }
+        }
+
+        /// <summary>
+        /// A packed cell (.dt2d.gz, tools/pack-elevation.py) back as DTED. Packed: the DTED header, then every post's
+        /// difference from the one before it in its record, all low bytes first and then all high bytes. Neighbouring
+        /// posts are close, so gzip makes this much smaller than plain DTED with no height changed.
+        /// </summary>
+        internal static byte[] Unpack(byte[] d)
+        {
+            const int Head = 80 + 648 + 2700;
+            int Number(int at) => d[at] >= '0' && d[at] <= '9' && d[at + 1] >= '0' && d[at + 1] <= '9' && d[at + 2] >= '0' && d[at + 2] <= '9' && d[at + 3] >= '0' && d[at + 3] <= '9'
+                ? (d[at] - '0') * 1000 + (d[at + 1] - '0') * 100 + (d[at + 2] - '0') * 10 + (d[at + 3] - '0') : 0;
+            int nLon = d.Length < Head ? 0 : Number(47), nLat = d.Length < Head ? 0 : Number(51);
+            long posts = (long)nLon * nLat;
+            if (posts == 0 || d.Length != Head + posts * 2) throw new InvalidDataException("Not a packed elevation cell.");
+            int rec = 8 + nLat * 2 + 4;
+            var o = new byte[Head + (long)nLon * rec];
+            Buffer.BlockCopy(d, 0, o, 0, Head);
+            int low = Head, high = Head + (int)posts;
+            for (int c = 0; c < nLon; c++)
+            {
+                short v = 0;
+                for (int r = 0, i = Head + c * rec + 8; r < nLat; r++, i += 2)
+                {
+                    v = unchecked((short)(v + (short)(d[low++] | d[high++] << 8)));
+                    int x = v < 0 ? 0x8000 | -v : v;
+                    o[i] = (byte)(x >> 8); o[i + 1] = (byte)x;
+                }
+            }
+            return o;
         }
 
         /// <summary>The terrain ArmaTAK named.</summary>

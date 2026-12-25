@@ -39,12 +39,40 @@ namespace ArmaTakMap
         string CellPath(string name)
         {
             string stem = Path.Combine(_dted, name.Replace('/', Path.DirectorySeparatorChar));
-            foreach (var ext in new[] { ".dt2", ".dt2.gz", ".dt1", ".dt1.gz", ".dt0", ".dt0.gz" })
+            foreach (var ext in new[] { ".dt2d.gz", ".dt2", ".dt2.gz", ".dt1", ".dt1.gz", ".dt0", ".dt0.gz" })
                 if (File.Exists(stem + ext)) return stem + ext;
             return null;
         }
 
         public bool Has(string name) => CellPath(name) != null;
+
+        HashSet<string> _worlds;
+
+        /// <summary>
+        /// Whether the database was made from this Arma terrain's heights, going by the index.json beside its DTED
+        /// folder: then it may answer for a terrain that has no folder of its own.
+        /// </summary>
+        public bool Holds(string world)
+        {
+            if (string.IsNullOrEmpty(world)) return false;
+            lock (_lock)
+            {
+                if (_worlds == null)
+                {
+                    _worlds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    try
+                    {
+                        string index = Path.Combine(Path.GetDirectoryName(_dted), "index.json");
+                        if (File.Exists(index) && new Terrain.Json(File.ReadAllText(index)).Value() is Dictionary<string, object> top
+                            && top.TryGetValue("order_low_to_high", out var o) && o is List<object> sources)
+                            foreach (var source in sources)
+                                if (source is string s && s.StartsWith("Arma ", StringComparison.Ordinal)) _worlds.Add(s.Substring(5));
+                    }
+                    catch (Exception ex) { AppLog.Info("Elevation index not read: " + ex.Message); }
+                }
+                return _worlds.Contains(world.Trim());
+            }
+        }
 
         /// <summary>One cell's grid, or null if the database has none there (or it can't be read).</summary>
         public ElevationGrid Cell(string name)

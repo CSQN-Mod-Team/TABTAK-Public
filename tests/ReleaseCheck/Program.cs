@@ -2194,6 +2194,36 @@ static partial class Program
             () => WaitFor(() => Z(10.2, 10.2) == 42 && Dem()?.Name == "Combined DTED e010/n10", 8000));
         Live.ElevationFolder = root; Call(Form, "UseElevation", TerrainElevation.Mode);
 
+        // Inside a mod: the Elevation folder beside the bundle is read where it is, packed cells included.
+        string mod = Path.Combine(Out, "elevation-mod"), carried = Path.Combine(mod, "Elevation");
+        Func<double, double, int> hill = (la, lo) => In(la, 12.0, 12.9) * In(lo, 12.0, 12.9) == 1 ? (int)Math.Round((la - 12.5) * 900 + (lo - 12) * 40) : -32767;
+        string whole = Path.Combine(Out, "n12.dt0"), packed = Path.Combine(carried, "combined", "DTED", "e012", "n12.dt2d.gz");
+        WriteDted(whole, 12, 12, hill);
+        Directory.CreateDirectory(Path.GetDirectoryName(packed));
+        using (var z = new System.IO.Compression.GZipStream(File.Create(packed), System.IO.Compression.CompressionMode.Compress))
+        {
+            var bytes = PackDted(File.ReadAllBytes(whole)); z.Write(bytes, 0, bytes.Length);
+        }
+        File.WriteAllText(Path.Combine(carried, "combined", "index.json"), "{\"order_low_to_high\":[\"DCS Somewhere\",\"Arma nowhere\"]}");
+        var mdb = CombinedElevation.Find(carried);
+        var flat = ElevationGrid.LoadDted(File.ReadAllBytes(whole));
+        Check("combined elevation", "a packed cell gives the same heights, voids included",
+            () => new[] { 12.0, 12.2, 12.5, 12.9 }.All(la => new[] { 12.0, 12.45, 12.9 }.All(lo => mdb.Sample(la, lo) == flat.Sample(la, lo)))
+                  && flat.Sample(12.2, 12.2) < 0 && double.IsNaN(mdb.Sample(12.95, 12.95)));
+        Check("combined elevation", "the database says which terrains it was made with",
+            () => mdb.Holds("nowhere") && mdb.Holds("NOWHERE") && !mdb.Holds("somewhere") && !mdb.Holds("elsewhere") && !db.Holds("nowhere"));
+        string note = Path.Combine(Settings.ExeDir, Bundle.FromName);
+        File.WriteAllText(note, mod);
+        try
+        {
+            Live.ElevationFolder = Path.Combine(Out, "elevation-none"); Call(Form, "UseElevation", TerrainElevation.Mode);
+            Report("nowhere");
+            Check("combined elevation", "the mod's database answers for a terrain it was made with",
+                () => WaitFor(() => Z(12.2, 12.2) == flat.Sample(12.2, 12.2), 8000));
+            Live.ElevationFolder = root; Call(Form, "UseElevation", TerrainElevation.Mode);
+        }
+        finally { File.Delete(note); }
+
         if (Extras) {
         Report("salkhad");
         Check("terrain elevation", "Salkhad without a folder entry uses the built-in Salkhad DTED", () => WaitFor(() => Dem()?.Name == ElevationGrid.BuiltInName, 5000));
@@ -2202,6 +2232,27 @@ static partial class Program
         }
         Live.ElevationFolder = "";
         Call(Form, "ClosePanel"); Pump(100);
+    }
+
+    /// <summary>What tools/pack-elevation.py does to a cell.</summary>
+    static byte[] PackDted(byte[] d)
+    {
+        const int head = 3428;
+        int nLon = int.Parse(Encoding.ASCII.GetString(d, 47, 4)), nLat = int.Parse(Encoding.ASCII.GetString(d, 51, 4));
+        var o = new byte[head + nLon * nLat * 2];
+        Buffer.BlockCopy(d, 0, o, 0, head);
+        for (int c = 0; c < nLon; c++)
+        {
+            int before = 0;
+            for (int r = 0; r < nLat; r++)
+            {
+                int i = head + c * (nLat * 2 + 12) + 8 + r * 2, x = d[i] << 8 | d[i + 1];
+                int v = (x & 0x8000) != 0 ? -(x & 0x7FFF) : x, step = (v - before) & 0xFFFF;
+                before = v;
+                o[head + c * nLat + r] = (byte)step; o[head + nLon * nLat + c * nLat + r] = (byte)(step >> 8);
+            }
+        }
+        return o;
     }
 
     static void ShowPageNow(string page) { Call(Form, "ShowPageNow", page); Pump(100); }
