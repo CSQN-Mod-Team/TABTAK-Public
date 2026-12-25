@@ -23,7 +23,7 @@ root, shots, ver, tabtak, out = sys.argv[1:]
 html = open(root + '/tools/sdk/guide.html', encoding='utf-8').read()
 proto = markdown.markdown(open(root + '/sdk/PROTOCOL.md', encoding='utf-8').read(), extensions=['tables', 'fenced_code'])
 html = (html.replace('{{PROTOCOL}}', proto).replace('{{SHOTS}}', 'file://' + shots).replace('{{SDKVERSION}}', ver)
-        .replace('{{TABTAK}}', tabtak).replace('{{ICON}}', 'file://' + root + '/tools/icon/png/tabtak-128.png')
+        .replace('{{TABTAK}}', tabtak).replace('{{ICON}}', 'file://' + root + '/tools/icon/tabtak.png')
         .replace('{{DATE}}', datetime.date.today().strftime('%-d %B %Y')))
 open(out, 'w', encoding='utf-8').write(html)
 PY

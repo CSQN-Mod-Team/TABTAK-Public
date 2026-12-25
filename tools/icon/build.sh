@@ -1,8 +1,6 @@
 #!/usr/bin/env bash
-# Builds src/Resources/tabtak.ico (16-256 px) and tools/icon/png/ from the SVG sources.
-# Sizes up to 32 px use tabtak-small.svg (no wordmark), the rest tabtak.svg. Needs node + Playwright + Pillow.
+# Builds src/Resources/tabtak.ico (16-64 px) from tools/icon/tabtak.png. Needs Pillow.
+# The picture is 64 px, so there are no larger sizes: enlarging it only looks blurry.
 set -euo pipefail
-HERE="$(cd "$(dirname "$0")" && pwd)"; OUT="$HERE/png"; mkdir -p "$OUT"
-node "$HERE/render.js" "$HERE/tabtak-small.svg" "$OUT" 16 20 24 32
-node "$HERE/render.js" "$HERE/tabtak.svg" "$OUT" 40 48 64 128 256 512
-python3 "$HERE/pack_ico.py" "$OUT" "$HERE/../../src/Resources/tabtak.ico"
+HERE="$(cd "$(dirname "$0")" && pwd)"
+python3 "$HERE/pack_ico.py" "$HERE/tabtak.png" "$HERE/../../src/Resources/tabtak.ico"

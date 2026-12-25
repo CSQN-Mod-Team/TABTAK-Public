@@ -1031,6 +1031,7 @@ namespace ArmaTakMap
             AddUsageSwitch();
             Side.Heading("Rabbit Field Tablet");
             Side.Button("Add to Field Tablet", () => RegisterTablet());
+            Side.Text("Puts TABTAK on the home screens of the tablet and the R25 phone, as the app " + FieldTablet.HomeName + ".", Color.Gray, 12);
             if (FieldTablet.EntryIsOld(Settings.ExePath))
                 Side.Text("TABTAK's entry in the tablet is an old one. Press the button to update it: the tablet can then take in a TABTAK that already runs on the desktop.", Color.Orange, 12);
             Side.Heading("About");
@@ -1298,7 +1299,7 @@ namespace ArmaTakMap
             {
                 try { Directory.CreateDirectory(folder); System.Diagnostics.Process.Start("explorer.exe", "\"" + folder + "\""); } catch { }
             });
-            Side.Text("Icon packs are separate downloads with their own licences. The TABTAK icon pack from ATAK-CIV is GPL-3: its licence, notice and source come in the pack's zip. TABTAK itself contains no ATAK icons or code.", Color.Gray, 12);
+            Side.Text("Icon packs are separate downloads with their own licences. The TABTAK icon pack from ATAK-CIV is GPL-3: its licence, notice and source come in the pack's zip. None of the pack is in TABTAK itself.", Color.Gray, 12);
             Side.Button("< Back to Settings", () => ShowPage("settings"));
         }
 
@@ -2547,7 +2548,7 @@ namespace ArmaTakMap
                 string path = FieldTablet.Register();
                 AppLog.Info("Field Tablet entry written: " + path);
                 Notify("Registered with Rabbit Field Tablet:\n" + path +
-                    "\n\nIn the tablet, reopen Start or the app folder, then install TABTAK from the App Library.",
+                    "\n\nThe app " + FieldTablet.HomeName + " is now on the home screens of the tablet and the R25 phone. It opens TABTAK.",
                     "Field Tablet");
             }
             catch (Exception ex)

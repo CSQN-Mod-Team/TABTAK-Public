@@ -53,6 +53,9 @@ namespace ArmaTakMap
                 else if (a == "--elevation" && i + 1 < args.Length) settings.Elevation = args[++i];
             }
 
+            // Started from one of TABTAK's entries in the tablet (FieldTablet.LetGo).
+            string entry = args.FirstOrDefault(a => a.StartsWith(FieldTablet.FromTablet, StringComparison.Ordinal))?.Substring(FieldTablet.FromTablet.Length);
+
             // One copy owns the UDP ports. A second launch (e.g. from the tablet) wakes the first instead.
 #if !NO_UPDATER
             string restartInto = null; bool restartWatch = false;
@@ -60,6 +63,8 @@ namespace ArmaTakMap
             using (var mutex = new Mutex(true, MutexName, out bool first))
             using (var wake = new EventWaitHandle(false, EventResetMode.AutoReset, WakeName))
             {
+                // Not woken as well: coming to the front would take the keyboard from Arma.
+                if (!first && entry != null && FieldTablet.LetGo(Settings.ExePath, entry)) return 0;
 #if NO_UPDATER
                 if (!first) { wake.Set(); return 0; }
 #else

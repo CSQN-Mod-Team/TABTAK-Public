@@ -1,5 +1,10 @@
 # Third-party notices
 
+## App icon
+
+TABTAK's app icon is Rabbit's version of an app icon of ATAK (the Android Team Awareness Kit), whose artwork it comes
+from. It is used with permission. TABTAK is not an official TAK product and is not endorsed by the makers of ATAK.
+
 ## milsymbol
 
 TABTAK's MIL-STD-2525C unit symbols and single-point tactical graphics were drawn with milsymbol 3.0.6
@@ -30,7 +35,7 @@ SOFTWARE.
 ## Icon packs (separate works, not part of TABTAK)
 
 From v0.9.25 TABTAK can load icon packs (ATAK-format iconsets) at run time from its Iconsets folder. No icon pack is
-included in TABTAK.exe, and TABTAK contains no ATAK icons or ATAK code. The repository keeps the pack, as a separate
+included in TABTAK.exe, and apart from its app icon (above) TABTAK contains no ATAK icons or ATAK code. The repository keeps the pack, as a separate
 work under its own licence, in the `iconpacks/` folder (see `iconpacks/README.md`); nothing in that folder is built into TABTAK.
 
 The **TABTAK icon pack from ATAK-CIV** (built by `tools/iconpack/build.py`) is a separate download that holds
