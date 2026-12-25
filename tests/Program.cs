@@ -860,6 +860,7 @@ static class T
         Check(UpdateCheck.Parse("{\"version\":\"latest\"}") == null && UpdateCheck.Parse("") == null && UpdateCheck.Parse("<html>") == null, "update: no version, no answer");
         Check(UpdateCheck.Compare("0.9.10", "0.9.9") > 0 && UpdateCheck.Compare("0.9.36", "0.9.36") == 0 && UpdateCheck.Compare("0.9.36", "1.0") < 0 && UpdateCheck.Compare("1.0", "1.0.0") == 0, "update: versions compared as numbers");
         Check(UpdateCheck.IsNewer(ui, "0.9.37") && !UpdateCheck.IsNewer(ui, "0.9.40") && !UpdateCheck.IsNewer(null, "0.9.37"), "update: newer only when higher");
+        Check(UpdateCheck.Compare("0.10.0", "0.9.99") > 0 && UpdateCheck.Compare("0.10.1", "0.10.0") > 0, "update: 0.10.0 is newer than any 0.9.x");
         const string oldLatest = "https://raw.githubusercontent.com/Roborob1234/TABTAK-Public/main/latest.json";
         Check(UpdateCheck.DefaultUrl == "https://raw.githubusercontent.com/CSQN-Mod-Team/TABTAK-Public/main/latest.json" && UpdateCheck.DefaultPage == "https://github.com/CSQN-Mod-Team/TABTAK-Public/releases", "update: reads the repository at its new address");
         string movedIni = Path.GetTempFileName();
