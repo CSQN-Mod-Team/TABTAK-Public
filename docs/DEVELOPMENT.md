@@ -26,6 +26,13 @@ check refer to that path, so it stays.
 
 There is no hosted build service on this repository. The release check on your own machine is the gate.
 
+## Version numbers
+
+- New maps and bug fixes only: raise the last number (0.9.54 -> 0.9.55).
+- Any new feature: raise the middle number and start the last at 0 (0.9.54 -> 0.10.0).
+
+Versions are compared number by number, so 0.10.0 is newer than 0.9.54, also to copies already installed.
+
 ## Bumping the version
 
 Change all four together; the release check fails if they differ:
