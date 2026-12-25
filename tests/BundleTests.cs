@@ -39,6 +39,8 @@ static class BundleTests
             Bundle.Install(mod, app);
             check(Bundle.Holds(app, first) && Text(app, "TABTAK.exe") == "one" && Bundle.From(app) == Path.GetFullPath(mod),
                   "bundle: installed, and it remembers where from");
+            check(Bundle.IsInstalled(app, Path.Combine(root, "APP~1")) && !Bundle.IsInstalled(mod, app),
+                  "bundle: the installed copy knows itself even when its folder is spelled another way");
 
             // The player's own files and plugins stay; a bundled plugin ends up with the bundle's files only.
             Put(app, "settings.ini", "mine"); Put(app, "Plugins/mine/plugin.json", "{}"); Put(app, "Plugins/a/stray.txt", "x");
