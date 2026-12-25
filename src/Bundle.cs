@@ -458,7 +458,9 @@ namespace ArmaTakMap
                     string before = why == null ? null : Previous(app);
                     if (before != null)
                     {
-                        string newVersion = versionOf(exe);
+                        // Read in the bundle: for the path a program was started from, Windows gives that program's own version,
+                        // also after the file there was replaced.
+                        string newVersion = versionOf(Path.Combine(source, ExeName));
                         string broken = newVersion == null ? "The new TABTAK" : "TABTAK " + newVersion;
                         string old = before.Length == 0 ? "the version before" : "TABTAK " + before;
                         bool knows = ReadList(Path.Combine(app, PreviousName, PreviousList)).Contains("knows yes");
