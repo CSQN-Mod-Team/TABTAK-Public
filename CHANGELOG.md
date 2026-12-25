@@ -3,6 +3,15 @@
 What changed in each TABTAK version, newest first. Downloads are on the
 [Releases page](https://github.com/CSQN-Mod-Team/TABTAK-Public/releases). Add a section here with every version bump.
 
+## Next version
+
+- **TABTAK is an app on the R25 phone's home screen.** Settings > **Add to Field Tablet** now also installs it on the
+  home screens of the R25 and the tablet, under the name **ATAK**, with no visit to the App Library. Press the button
+  once more after updating.
+- The app has a new icon.
+- On the docked R25 the zoom buttons no longer cover the grid: they move beside the other two. With a panel open on a
+  narrow screen, your own position's box no longer covers the grid at the map's centre.
+
 ## 0.9.53 (2026-12-25)
 
 - **Support by fire.** Shapes > **Support by fire** draws the MIL-STD-2525C task with four taps: both ends of the firing

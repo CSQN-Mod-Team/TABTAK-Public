@@ -1022,6 +1022,7 @@ namespace ArmaTakMap
             AddUsageSwitch();
             Side.Heading("Rabbit Field Tablet");
             Side.Button("Add to Field Tablet", () => RegisterTablet());
+            Side.Text("Puts TABTAK on the home screens of the tablet and the R25 phone, as the app " + FieldTablet.HomeName + ".", Color.Gray, 12);
             if (FieldTablet.EntryIsOld(Settings.ExePath))
                 Side.Text("TABTAK's entry in the tablet is an old one. Press the button to update it: the tablet can then take in a TABTAK that already runs on the desktop.", Color.Orange, 12);
             Side.Heading("About");
@@ -2537,7 +2538,7 @@ namespace ArmaTakMap
                 string path = FieldTablet.Register();
                 AppLog.Info("Field Tablet entry written: " + path);
                 Notify("Registered with Rabbit Field Tablet:\n" + path +
-                    "\n\nIn the tablet, reopen Start or the app folder, then install TABTAK from the App Library.",
+                    "\n\nThe app " + FieldTablet.HomeName + " is now on the home screens of the tablet and the R25 phone. It opens TABTAK.",
                     "Field Tablet");
             }
             catch (Exception ex)

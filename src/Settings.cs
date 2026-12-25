@@ -6,6 +6,7 @@ using System.Linq;
 using System.Reflection;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Threading;
 
 namespace ArmaTakMap
 {
@@ -532,12 +533,14 @@ namespace ArmaTakMap
                 .Select(p => int.TryParse(p, out int v) ? v : 0).Where(v => v > 0 && v < 65536);
     }
 
-    /// <summary>Registers this EXE as a Rabbit Field Tablet app (a JSON manifest in the tablet's personal Applications folder).</summary>
     /// <summary>
     /// Registers this EXE as a Rabbit Field Tablet app: Applications\tabtak.json in the tablet's documented
     /// manifest form. Found on a real Windows PC: the tablet uses the file name as the app id and ignores ids with a
     /// hyphen (the old "armatak-cot-map.json" never showed), and a second entry for the same EXE made the
-    /// tablet report "Executable not found on this PC". So there is exactly one entry, with a plain id.
+    /// tablet report "Executable not found on this PC". So the entries have plain ids and all point at this EXE.
+    /// There are two. "TABTAK" is the one the tablet opens as its tracker (its Blue Force Tracking key and the phone's own
+    /// TABTAK button). The tablet leaves its tracker off the home screen's apps, so "ATAK" is the same program a second
+    /// time: that one is the app on the home screens.
     /// </summary>
     public static class FieldTablet
     {
@@ -560,41 +563,58 @@ namespace ArmaTakMap
 
         /// <summary>What Register would do: the entry to keep or write, and the files to delete.
         /// Only entries whose executable is this EXE's file name are ever touched.</summary>
-        public class Plan { public string Keep; public bool Write; public bool Create; public List<string> Delete = new List<string>(); }
+        public class Plan { public string Keep; public bool Write; public bool Create; public string Home; public bool WriteHome; public List<string> Delete = new List<string>(); }
+
+        /// <summary>The name of the app on the tablet's and the phone's home screen.</summary>
+        public const string HomeName = "ATAK";
+        static string Name(string json) => Regex.Match(json ?? "", "\"name\"\\s*:\\s*\"([^\"]*)\"").Groups[1].Value;
 
         public static Plan Check(string exe)
         {
             var plan = new Plan();
             string exeName = FileName(exe);
-            var ours = new List<string>();
+            List<string> ours = new List<string>(), home = new List<string>();
             foreach (var f in Manifests())
             {
                 if (!Same(Exe(Read(f)), exeName)) continue;          // another app's entry: leave it alone
-                if (IsTabletId(FileName(f))) ours.Add(f);
+                if (IsTabletId(FileName(f))) (Name(Read(f)) == HomeName ? home : ours).Add(f);
                 else plan.Delete.Add(f);                              // e.g. v0.8's tabtak.json: listed but never launched
             }
-            // Reuse the newest tablet entry for this EXE (keeps its id and App Library install); one entry only.
+            // Reuse the newest tablet entry for this EXE (keeps its id and App Library install); one entry of each name.
             ours = ours.OrderByDescending(f => File.GetLastWriteTimeUtc(f)).ToList();
             if (ours.Count > 0) { plan.Keep = ours[0]; plan.Delete.AddRange(ours.Skip(1)); plan.Write = Read(plan.Keep) != ManifestJson(exe); }
             else { plan.Keep = System.IO.Path.Combine(ManifestDir, NewId() + ".json"); plan.Create = plan.Write = true; }
+            // The tablet's tracker is the first TABTAK.exe by file name, so the home screen's entry has to come after it.
+            home = home.OrderByDescending(f => File.GetLastWriteTimeUtc(f)).ToList();
+            plan.Home = home.FirstOrDefault(f => After(f, plan.Keep));
+            plan.Delete.AddRange(home.Where(f => f != plan.Home));
+            if (plan.Home != null) plan.WriteHome = Read(plan.Home) != ManifestJson(exe, HomeName);
+            else
+            {
+                do plan.Home = System.IO.Path.Combine(ManifestDir, NewId("ffff") + ".json"); while (!After(plan.Home, plan.Keep) && !FileName(plan.Keep).StartsWith(Prefix + "ffff"));
+                plan.WriteHome = true;
+            }
             return plan;
         }
 
-        static string NewId()
+        static bool After(string a, string b) => string.CompareOrdinal(FileName(a), FileName(b)) > 0;
+
+        static string NewId(string start = "")
         {
             var b = new byte[12];
             using (var r = System.Security.Cryptography.RandomNumberGenerator.Create()) r.GetBytes(b);
-            return Prefix + string.Concat(b.Select(x => x.ToString("x2")));
+            return Prefix + start + string.Concat(b.Select(x => x.ToString("x2"))).Substring(start.Length);
         }
 
         /// <summary>The tablet's own format: one line, every key, nulls for unset values. reuseExisting (v0.9.51) lets the
         /// tablet take in a TABTAK that already runs on the desktop. Without it the tablet starts a second one, which
-        /// hands over to the first and ends, and the tablet waits for a window that never comes.</summary>
-        public static string ManifestJson(string exePath)
+        /// hands over to the first and ends, and the tablet waits for a window that never comes.
+        /// The argument tells that second one which entry it was started from (see LetGo).</summary>
+        public static string ManifestJson(string exePath, string name = Settings.AppName)
         {
             string Esc(string v) => v.Replace("\\", "\\\\").Replace("\"", "\\\"");
-            return "{\"name\":\"" + Settings.AppName + "\",\"executable\":\"" + Esc(FileName(exePath)) +
-                "\",\"locations\":[\"" + Esc(exePath) + "\"],\"arguments\":null,\"windowClass\":null,\"packageFamily\":null," +
+            return "{\"name\":\"" + name + "\",\"executable\":\"" + Esc(FileName(exePath)) +
+                "\",\"locations\":[\"" + Esc(exePath) + "\"],\"arguments\":[\"" + FromTablet + name + "\"],\"windowClass\":null,\"packageFamily\":null," +
                 "\"reuseExisting\":true,\"sharedInput\":null,\"shellOpen\":null}";
         }
 
@@ -619,7 +639,51 @@ namespace ArmaTakMap
                 try { File.Delete(f); } catch { }
             if (plan.Write)
                 File.WriteAllText(plan.Keep, ManifestJson(exe), new UTF8Encoding(false));
+            if (plan.WriteHome)
+                File.WriteAllText(plan.Home, ManifestJson(exe, HomeName), new UTF8Encoding(false));
+            Install(plan.Keep); Install(plan.Home);
             return plan.Keep;
+        }
+
+        // ---------- the home screens ----------
+
+        /// <summary>The tablet's own App Library writes this file when you press Install. The tablet and the phone share it,
+        /// and a tablet that is running sees the change.</summary>
+        public static string InstalledFile(string entry) => System.IO.Path.Combine(Settings.LocalAppData, "Rabbit Field Tablet", "Library", "rbt_" + TabletId(entry) + ".pref");
+        static string TabletId(string entry) => "win_" + System.IO.Path.GetFileNameWithoutExtension(entry);
+
+        static void Install(string entry)
+        {
+            string f = InstalledFile(entry);
+            if (Read(f) == "1") return;
+            Directory.CreateDirectory(System.IO.Path.GetDirectoryName(f));
+            File.WriteAllText(f, "1", new UTF8Encoding(false));
+        }
+
+        /// <summary>The start of the argument the tablet passes: --tablet=TABTAK or --tablet=ATAK.</summary>
+        public const string FromTablet = "--tablet=";
+
+        /// <summary>The entries the tablet has to let go of when TABTAK is opened from the one named here.</summary>
+        public static List<string> OtherEntries(string exe, string name) => Manifests()
+            .Where(f => IsTabletId(FileName(f)) && Same(Exe(Read(f)), FileName(exe)) && Name(Read(f)) != name).ToList();
+
+        /// <summary>
+        /// Both entries are one program with one window. While the window is open under one of them, the tablet can't find it
+        /// for the other, starts TABTAK again and waits. This second TABTAK then asks the tablet to let the window go, the way
+        /// the tablet and the phone ask each other, and the tablet takes it in where it is wanted. True when a tablet was asked.
+        /// </summary>
+        public static bool LetGo(string exe, string name)
+        {
+            bool asked = false;
+            foreach (var f in OtherEntries(exe, name))
+                try
+                {
+                    if (!EventWaitHandle.TryOpenExisting(@"Local\RabbitFieldTabletRelease" + TabletId(f), out var release)) continue;
+                    using (release) release.Set();
+                    asked = true;
+                }
+                catch { }
+            return asked;
         }
     }
 }

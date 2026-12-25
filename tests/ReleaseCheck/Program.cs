@@ -432,8 +432,8 @@ static partial class Program
     {
         string fx = Path.Combine(Repo, "tests", "data", "field-tablet");
         string exe = typeof(Settings).Assembly.Location;
-        Check("tablet", "the entry format is what the tablet's Add Windows app wrote on a real Windows PC, byte for byte but for reuseExisting",
-            () => FieldTablet.ManifestJson("C:\\TABTAK\\TABTAK.exe") == File.ReadAllText(Path.Combine(fx, "tablet-added-tabtak.json")).Replace("\"reuseExisting\":null", "\"reuseExisting\":true"));
+        Check("tablet", "the entry format is what the tablet's Add Windows app wrote on a real Windows PC, byte for byte but for reuseExisting and the argument",
+            () => FieldTablet.ManifestJson("C:\\TABTAK\\TABTAK.exe") == File.ReadAllText(Path.Combine(fx, "tablet-added-tabtak.json")).Replace("\"reuseExisting\":null", "\"reuseExisting\":true").Replace("\"arguments\":null", "\"arguments\":[\"--tablet=TABTAK\"]"));
         Check("tablet", "an entry from before 0.9.51 is seen as old", () => FieldTablet.EntryIsOld(exe));
         Check("tablet", "the EXE can live anywhere (D:\\Games\\TABTAK, C:\\TABTAK, a Unix path)",
             () => FieldTablet.ManifestJson("D:\\Games\\TABTAK\\TABTAK.exe").Contains("\"locations\":[\"D:\\\\Games\\\\TABTAK\\\\TABTAK.exe\"]")
@@ -447,8 +447,25 @@ static partial class Program
         Check("tablet", "that entry now points at this TABTAK.exe, in the tablet's format", () => File.ReadAllText(entry) == FieldTablet.ManifestJson(exe));
         Check("tablet", "the updated entry lets the tablet take in a running TABTAK, and is not old any more", () => File.ReadAllText(entry).Contains("\"reuseExisting\":true") && !FieldTablet.EntryIsOld(exe));
         Check("tablet", "the entry is UTF-8 without a BOM", () => File.ReadAllBytes(entry)[0] == (byte)'{');
-        Check("tablet", "v0.8's tabtak.json (same EXE, never launched) is removed, so TABTAK has one entry",
-            () => !after.ContainsKey("tabtak.json") && after.Count(kv => kv.Value.Contains("\"executable\":\"TABTAK.exe\"") || kv.Value.Contains("\"TABTAK.exe\"")) == 1);
+        Check("tablet", "v0.8's tabtak.json (same EXE, never launched) is removed, so there is one entry named TABTAK and one named ATAK",
+            () => !after.ContainsKey("tabtak.json") && after.Count(kv => kv.Value.Contains("\"TABTAK.exe\"")) == 2 && after.Count(kv => kv.Value.StartsWith("{\"name\":\"TABTAK\"")) == 1);
+        // The home screens: the tablet and the phone leave their tracker (the first TABTAK.exe by file name) off the home
+        // screen, and show every other installed app there with its name.
+        string home = Path.Combine(dir, after.Single(kv => kv.Value.StartsWith("{\"name\":\"ATAK\"")).Key);
+        bool OnHome(string f) => File.Exists(FieldTablet.InstalledFile(f)) && File.ReadAllBytes(FieldTablet.InstalledFile(f)).SequenceEqual(new[] { (byte)'1' });
+        Check("tablet", "the home screens' app is named ATAK, opens this TABTAK.exe and can take in a running one (" + Path.GetFileName(home) + ")",
+            () => TabletFile.IsMatch(Path.GetFileName(home)) && File.ReadAllText(home) == FieldTablet.ManifestJson(exe, "ATAK") && File.ReadAllText(home).Contains("\"reuseExisting\":true"));
+        Check("tablet", "it comes after the TABTAK entry, which stays the tablet's tracker", () => string.CompareOrdinal(Path.GetFileName(home), Path.GetFileName(entry)) > 0);
+        Check("tablet", "both are installed, in the file the tablet's App Library writes", () => OnHome(entry) && OnHome(home)
+            && Path.GetFileName(FieldTablet.InstalledFile(entry)) == "rbt_win_custom_ab79261df66215cd1ac559c2.pref");
+        Check("tablet", "after an uninstall in the tablet, pressing the button puts it back", () =>
+        {
+            File.WriteAllText(FieldTablet.InstalledFile(home), "removed"); File.WriteAllText(FieldTablet.InstalledFile(entry), "0");
+            FieldTablet.Register(); return OnHome(entry) && OnHome(home);
+        });
+        Check("tablet", "opened from one entry, TABTAK knows which other one the tablet may still have it open under", () =>
+            FieldTablet.OtherEntries(exe, "ATAK").SequenceEqual(new[] { entry }) && FieldTablet.OtherEntries(exe, "TABTAK").SequenceEqual(new[] { home }));
+        Check("tablet", "with no tablet running there is nobody to ask", () => !FieldTablet.LetGo(exe, "ATAK"));
         Check("tablet", "entries for other EXEs are untouched (ArmaTAK CoT Map, the old hyphenated entry, Firefox)",
             () => new[] { "custom_556722569aa990bee244d1f8.json", "armatak-cot-map.json", "firefox.json" }.All(n => after.TryGetValue(n, out var v) && v == before[n]));
         Check("tablet", "pressing it again changes nothing", () => FieldTablet.Register() == entry && Same(after, Snapshot(dir)));
@@ -461,7 +478,7 @@ static partial class Program
         string id = Path.GetFileNameWithoutExtension(made);
         Check("tablet", "with no entry it creates one named like the tablet's own (" + Path.GetFileName(made) + ")",
             () => TabletFile.IsMatch(Path.GetFileName(made)) && System.Text.RegularExpressions.Regex.IsMatch(id, "^[a-z0-9_]{1,44}$") && !id.Contains("-"));
-        Check("tablet", "exactly one new file, for this TABTAK.exe", () => Directory.GetFiles(dir, "*.json").Length == 2 && File.ReadAllText(made) == FieldTablet.ManifestJson(exe));
+        Check("tablet", "exactly two new files, TABTAK and ATAK, both installed", () => Directory.GetFiles(dir, "*.json").Length == 3 && FieldTablet.OtherEntries(exe, "TABTAK").All(OnHome) && OnHome(made) && File.ReadAllText(made) == FieldTablet.ManifestJson(exe));
 
         // Two tablet entries for TABTAK.exe (added twice): keep the newest, drop the other.
         string older = Path.Combine(dir, "custom_000000000000000000000001.json");
@@ -469,6 +486,16 @@ static partial class Program
         File.SetLastWriteTimeUtc(older, DateTime.UtcNow.AddDays(-1));
         Check("tablet", "a second TABTAK entry is reduced to one, keeping the newer id",
             () => FieldTablet.Register() == made && !File.Exists(older) && File.Exists(Path.Combine(dir, "firefox.json")));
+
+        // An ATAK entry that would sort before TABTAK's would become the tracker: it is replaced.
+        foreach (var f in FieldTablet.OtherEntries(exe, "TABTAK")) File.Delete(f);
+        string early = Path.Combine(dir, "custom_000000000000000000000002.json");
+        File.WriteAllText(early, FieldTablet.ManifestJson(exe, "ATAK"));
+        Check("tablet", "an ATAK entry that sorts before TABTAK's is replaced by one after it", () =>
+        {
+            bool same = FieldTablet.Register() == made; var now = FieldTablet.OtherEntries(exe, "TABTAK");
+            return same && !File.Exists(early) && now.Count == 1 && string.CompareOrdinal(Path.GetFileName(now[0]), Path.GetFileName(made)) > 0;
+        });
     }
 
     /// <summary>
@@ -477,8 +504,8 @@ static partial class Program
     static void TabletEntryChecks()
     {
         string dir = FieldTablet.ManifestDir;
-        var mine = Directory.Exists(dir) ? Directory.GetFiles(dir, "*.json").Where(f => File.ReadAllText(f).Contains("\"TABTAK.exe\"")).ToList() : new List<string>();
-        Check("tablet", "Field Tablet tile writes exactly one entry for TABTAK.exe", () => mine.Count == 1 && Notes.Any(n => n.StartsWith("Field Tablet")));
+        var mine = Directory.Exists(dir) ? Directory.GetFiles(dir, "*.json").Where(f => File.ReadAllText(f).StartsWith("{\"name\":\"TABTAK\"")).ToList() : new List<string>();
+        Check("tablet", "Field Tablet tile writes exactly one entry named TABTAK", () => mine.Count == 1 && Notes.Any(n => n.StartsWith("Field Tablet")));
         Check("tablet", "it is named like the tablet's own entries: custom_ and 24 lowercase hex digits, no hyphen",
             () => mine.Count == 1 && TabletFile.IsMatch(Path.GetFileName(mine[0])));
         Check("tablet", "it is in the tablet's Add Windows app format for this EXE",

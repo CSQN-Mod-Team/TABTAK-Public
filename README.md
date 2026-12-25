@@ -88,13 +88,16 @@ Each release on the releases page has it as `TABTAK-<version>-no-updater.zip`, b
 
 1. Copy `TABTAK.exe` (and `TABTAK.exe.config`, and the `video` folder for the video window) to a folder, for example
    `%LOCALAPPDATA%\TABTAK\`.
-2. Run it once and click **Add to Field Tablet**. This writes one entry in
+2. Run it once and click **Add to Field Tablet**. This writes two entries in
    `%LOCALAPPDATA%\Rabbit Field Tablet\Applications\`, in the same form as the tablet's own
    **Add Windows app** (`custom_` and 24 hex digits, pointing at wherever this `TABTAK.exe` is). If TABTAK
    already has an entry there, it is reused and pointed at this copy. Entries for other programs are never
-   changed. You can also add TABTAK with the tablet's own **Add Windows app**. In the tablet, reopen Start
-   or the app folder and install **TABTAK** from the App Library. (Or run `TABTAK.exe --register`.) An entry
-   written by TABTAK 0.9.51 or newer also lets the tablet take in a TABTAK that already runs on the desktop.
+   changed. (Or run `TABTAK.exe --register`.) Both are installed right away:
+   - **TABTAK** is what the tablet's Blue Force Tracking key and the R25 phone's TABTAK button open.
+   - **ATAK** is the app on the home screens of the tablet and the R25 phone. It opens the same TABTAK; it is not
+     the Android app ATAK. To take it off, uninstall it in the tablet or on the phone.
+
+   The tablet can also take in a TABTAK that already runs on the desktop.
 3. Start a mission with ArmaTAK loaded. ArmaTAK sends to TABTAK by itself once the briefing ends
    (ArmaTAK setting *Tablet map > Connect at mission start*, on by default). Picking **Connect to
    EUD** in ArmaTAK's ACE menu moves the feed to a phone; **Disconnect from EUD** brings it back.
