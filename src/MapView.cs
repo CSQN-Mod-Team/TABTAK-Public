@@ -2228,6 +2228,16 @@ namespace ArmaTakMap
             }
         }
 
+        /// <summary>
+        /// The ground's height for something that is being drawn, NaN if not known. Never waits for the disk: a height
+        /// that has to be read first is NaN now, and the map is drawn again once it is there.
+        /// </summary>
+        double HeightNow(double lat, double lon) => Elevation is ISlowElevation slow ? slow.SampleSoon(lat, lon, () => OnUi(Invalidate))
+            : Elevation?.Sample(lat, lon) ?? double.NaN;
+
+        /// <summary>What the box at the bottom left says: grid, and height where it is known.</summary>
+        public string Readout { get; private set; } = "";
+
         void DrawPositionReadout(Graphics g)
         {
             // Cursor position when the mouse is over the map, else the map centre.
@@ -2235,11 +2245,9 @@ namespace ArmaTakMap
             if (double.IsNaN(lat)) { lat = View.CenterLat; lon = View.CenterLon; }
             string text = Mgrs.FromLatLon(lat, lon);
             if (ShowGarsGrid) text += "  GARS " + GarsGrid.FromLatLon(lat, lon);
-            if (Elevation != null)
-            {
-                double z = Elevation.Sample(lat, lon);
-                text += double.IsNaN(z) ? "" : "  " + Units.FtMsl(z);
-            }
+            double z = HeightNow(lat, lon);
+            if (!double.IsNaN(z)) text += "  " + Units.FtMsl(z);
+            Readout = text;
             using (var f = new Font("Segoe UI", S(14), FontStyle.Regular, GraphicsUnit.Pixel))
             {
                 var sz = g.MeasureString(text, f);
@@ -2388,7 +2396,8 @@ namespace ArmaTakMap
             var e = t.Event;
             var lines = new List<string> { Describe(e.Type), Mgrs.FromLatLon(e.Lat, e.Lon), $"{e.Lat:0.00000}, {e.Lon:0.00000}" };
             if (!double.IsNaN(e.Hae)) lines.Add("Altitude " + Units.FtMsl(Geoid.MslFromHae(e.Hae, e.Lat, e.Lon)));
-            if (Elevation != null) { double z = Elevation.Sample(e.Lat, e.Lon); if (!double.IsNaN(z)) lines.Add("Ground " + Units.FtMsl(z)); }
+            double ground = HeightNow(e.Lat, e.Lon);
+            if (!double.IsNaN(ground)) lines.Add("Ground " + Units.FtMsl(ground));
             if (!double.IsNaN(e.Course)) lines.Add("Course " + Bearings.Format(e.Course, e.Lat, e.Lon) + (double.IsNaN(e.Speed) ? "" : $"   {e.Speed * 3.6:0} km/h"));
             if (self != null && self.Uid != e.Uid)
                 lines.Add($"From me: {GeoMath.FormatDistance(GeoMath.Distance(self.Lat, self.Lon, e.Lat, e.Lon))} @ {Bearings.Format(GeoMath.Bearing(self.Lat, self.Lon, e.Lat, e.Lon), self.Lat, self.Lon)}");

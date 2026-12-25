@@ -258,7 +258,7 @@ connected tablet or TAK device. `Chat=false` in settings.ini hides chat.
 **New group…** makes a named group of chosen people, in the format ATAK and WinTAK use for their own chat groups. The
 group is kept in `chatgroups.xml` in TABTAK's data folder, without its messages. Its messages take the same route as
 other chat: on a TAK Server they reach the members on that server, and without one they go through ArmaTAK, which every
-member and the Arma server need in a version with chat groups.
+member needs in a version with chat groups. The Arma server needs one too if it runs ArmaTAK.
 
 ## TAK Server
 

@@ -367,6 +367,16 @@ namespace ArmaTakMap
         double Sample(double lat, double lon);
     }
 
+    /// <summary>Elevation that is read from disk as it is needed.</summary>
+    public interface ISlowElevation : IElevationSource
+    {
+        /// <summary>
+        /// The height if it is in memory, else NaN. If there is a file for that spot, a background thread then reads it
+        /// and calls ready when it is worth asking again. Of the spots asked for meanwhile only the last one is read.
+        /// </summary>
+        double SampleSoon(double lat, double lon, Action ready);
+    }
+
     /// <summary>An elevation grid in metres with its georeference.</summary>
     public class ElevationGrid : IElevationSource
     {
@@ -505,7 +515,7 @@ namespace ArmaTakMap
             };
         }
 
-        public bool IsValid(float v) => !float.IsNaN(v) && v != NoData && v > -1e6f && v < 1e6f;
+        public bool IsValid(float v) => v > -1e6f && v < 1e6f && v != NoData;   // NaN is neither
 
         internal void ComputeRange()
         {
@@ -545,7 +555,8 @@ namespace ArmaTakMap
 
         /// <summary>
         /// Builds an ARGB relief image (hillshade, optionally tinted by height) at most maxSize pixels on a side.
-        /// Returned row-major, same georeference scaled by the returned step.
+        /// Returned row-major, same georeference scaled by the returned step. It is premultiplied as it is: the tinted
+        /// one is opaque, the other black with an alpha.
         /// </summary>
         public int[] RenderRelief(int maxSize, bool tint, out int outW, out int outH, out int step)
         {
@@ -559,60 +570,47 @@ namespace ArmaTakMap
             if (GeoRef.Crs == Crs.Wgs84) { mx = Math.Abs(GeoRef.PixelW) * 111320 * cosLat; my = Math.Abs(GeoRef.PixelH) * 110574; }
             else { mx = Math.Abs(GeoRef.PixelW) * cosLat; my = Math.Abs(GeoRef.PixelH) * cosLat; }
             mx *= step; my *= step;
-            double az = 315 * Math.PI / 180, alt = 45 * Math.PI / 180;
             double range = Math.Max(1, Max - Min);
-            for (int y = 0; y < outH; y++)
-                for (int x = 0; x < outW; x++)
+            // How far the ground faces the light, which comes from the north-west, 45 degrees up: the light's direction
+            // (up, west, north) times the ground's own. With the slopes as they are this needs no angles, which counts
+            // for the 13 million posts of a DTED level 2 cell.
+            const double up = 0.70710678118654752, west = 0.5, north = 0.5;
+            for (int y = 0, i = 0; y < outH; y++)
+            {
+                int r = y * step, row = r * Width, above = Math.Max(0, r - step) * Width, below = Math.Min(Height - 1, r + step) * Width;
+                for (int x = 0; x < outW; x++, i++)
                 {
-                    int c = x * step, r = y * step;
-                    float z = At(c, r);
-                    if (!IsValid(z)) { px[y * outW + x] = 0; continue; }
-                    float zl = At(c - step, r), zr = At(c + step, r), zu = At(c, r - step), zd = At(c, r + step);
+                    int c = x * step;
+                    float z = Data[row + c];
+                    if (!IsValid(z)) continue;   // a hole stays clear
+                    float zl = Data[row + Math.Max(0, c - step)], zr = Data[row + Math.Min(Width - 1, c + step)], zu = Data[above + c], zd = Data[below + c];
                     if (!IsValid(zl)) zl = z; if (!IsValid(zr)) zr = z; if (!IsValid(zu)) zu = z; if (!IsValid(zd)) zd = z;
                     double dzdx = (zr - zl) / (2 * mx), dzdy = (zd - zu) / (2 * my);
-                    double slope = Math.Atan(Math.Sqrt(dzdx * dzdx + dzdy * dzdy));
-                    double aspect = Math.Atan2(dzdy, -dzdx);
-                    double shade = Math.Cos(alt) * Math.Cos(slope) + Math.Sin(alt) * Math.Sin(slope) * Math.Cos(az - Math.PI / 2 - aspect);
-                    shade = Math.Max(0, Math.Min(1, shade));
+                    double shade = Math.Max(0, (up + west * dzdx + north * dzdy) / Math.Sqrt(1 + dzdx * dzdx + dzdy * dzdy));
                     if (tint)
                     {
-                        double t = (z - Min) / range;
-                        HeightColor(t, z <= 0, out double R, out double G, out double B);
+                        HeightColor((z - Min) / range, z <= 0, out double R, out double G, out double B);
                         double k = 0.45 + 0.75 * shade;
-                        px[y * outW + x] = Argb(255, R * k, G * k, B * k);
+                        px[i] = 255 << 24 | Byte(R * k) << 16 | Byte(G * k) << 8 | Byte(B * k);
                     }
-                    else
-                    {
-                        // Shade-only overlay: dark where shadowed, transparent on lit slopes.
-                        double dark = Math.Max(0, 0.75 - shade);
-                        px[y * outW + x] = Argb((int)(dark * 220), 0, 0, 0);
-                    }
+                    // Shade-only overlay: dark where shadowed, transparent on lit slopes.
+                    else if (shade < 0.75) px[i] = Byte((0.75 - shade) * 220) << 24;
                 }
+            }
             return px;
         }
+
+        // Colours by height, from the lowest (0) to the highest (1): green, tan, brown, white.
+        static readonly double[] StopAt = { 0, 0.35, 0.7, 1 }, StopR = { 110, 190, 160, 245 }, StopG = { 150, 185, 120, 245 }, StopB = { 90, 120, 85, 240 };
 
         static void HeightColor(double t, bool sea, out double r, out double g, out double b)
         {
             if (sea) { r = 120; g = 160; b = 200; return; }
-            // green -> tan -> brown -> white
-            var stops = new[] { (0.0, 110.0, 150.0, 90.0), (0.35, 190.0, 185.0, 120.0), (0.7, 160.0, 120.0, 85.0), (1.0, 245.0, 245.0, 240.0) };
-            for (int i = 1; i < stops.Length; i++)
-            {
-                if (t <= stops[i].Item1 || i == stops.Length - 1)
-                {
-                    var a = stops[i - 1]; var bb = stops[i];
-                    double f = Math.Max(0, Math.Min(1, (t - a.Item1) / (bb.Item1 - a.Item1)));
-                    r = a.Item2 + (bb.Item2 - a.Item2) * f; g = a.Item3 + (bb.Item3 - a.Item3) * f; b = a.Item4 + (bb.Item4 - a.Item4) * f;
-                    return;
-                }
-            }
-            r = g = b = 200;
+            int i = t <= StopAt[1] ? 0 : t <= StopAt[2] ? 1 : 2;
+            double f = (t - StopAt[i]) / (StopAt[i + 1] - StopAt[i]);
+            r = StopR[i] + (StopR[i + 1] - StopR[i]) * f; g = StopG[i] + (StopG[i + 1] - StopG[i]) * f; b = StopB[i] + (StopB[i + 1] - StopB[i]) * f;
         }
 
-        static int Argb(int a, double r, double g, double b)
-        {
-            int C(double v) => (int)Math.Max(0, Math.Min(255, v));
-            return (C(a) << 24) | (C(r) << 16) | (C(g) << 8) | C(b);
-        }
+        static int Byte(double v) => v > 255 ? 255 : (int)v;
     }
 }

@@ -377,26 +377,29 @@ namespace ArmaTakMap
         public string Name { get; }
         public bool Visible { get; set; } = true;
         public bool OverImagery = false;
+        /// <summary>How many pictures have been made so far (for the release check).</summary>
+        public static int PicturesMade;
 
-        public ReliefLayer(string path) : this(ElevationGrid.Load(path), path == ElevationGrid.BuiltIn ? ElevationGrid.BuiltInName : Path.GetFileName(path)) { }
+        public ReliefLayer(string path, bool overImagery = false) : this(ElevationGrid.Load(path), path == ElevationGrid.BuiltIn ? ElevationGrid.BuiltInName : Path.GetFileName(path), overImagery) { }
 
-        public ReliefLayer(ElevationGrid grid, string name)
+        /// <summary>
+        /// Makes the picture for the way it is drawn now, so that a big one can be made in the background. The other is
+        /// made if it is ever drawn: that is rare, and each takes as much memory as the grid.
+        /// </summary>
+        public ReliefLayer(ElevationGrid grid, string name, bool overImagery = false)
         {
             Name = name;
             Grid = grid;
-            _tinted = Make(true);
-            _shade = Make(false);
+            OverImagery = overImagery;
+            Picture();
         }
+
+        GeoBitmapPainter Picture() => OverImagery ? _shade ?? (_shade = Make(false)) : _tinted ?? (_tinted = Make(true));
 
         GeoBitmapPainter Make(bool tint)
         {
+            System.Threading.Interlocked.Increment(ref PicturesMade);
             var px = Grid.RenderRelief(4096, tint, out int w, out int h, out int step);
-            for (int i = 0; i < px.Length; i++)
-            {
-                // Premultiplied, as everything that is drawn from.
-                uint p = (uint)px[i], al = p >> 24;
-                if (al < 255) px[i] = (int)(al << 24 | ((p >> 16 & 255) * al + 127) / 255 << 16 | ((p >> 8 & 255) * al + 127) / 255 << 8 | ((p & 255) * al + 127) / 255);
-            }
             var bmp = new Bitmap(w, h, PixelFormat.Format32bppPArgb);
             var data = bmp.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.WriteOnly, PixelFormat.Format32bppPArgb);
             for (int y = 0; y < h; y++) Marshal.Copy(px, y * w, data.Scan0 + y * data.Stride, w);
@@ -409,14 +412,9 @@ namespace ArmaTakMap
             return new GeoBitmapPainter(bmp, geo);
         }
 
-        public double[] Bounds => _tinted.Bounds;
+        public double[] Bounds => (_tinted ?? _shade).Bounds;
 
-        public void Draw(Graphics g, Viewport vp)
-        {
-            if (!Visible) return;
-            if (OverImagery) _shade.Draw(g, vp);
-            else _tinted.Draw(g, vp);
-        }
+        public void Draw(Graphics g, Viewport vp) { if (Visible) Picture().Draw(g, vp); }
 
         public void Dispose() { _tinted?.Dispose(); _shade?.Dispose(); }
     }
