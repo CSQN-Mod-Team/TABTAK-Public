@@ -1,9 +1,5 @@
 {
-  "version": "0.10.0",
+  "version": "0.10.1",
   "url": "https://github.com/Roborob1234/TABTAK-Public/releases",
-  "notes": "New: TABTAK can come inside a unit's mod, with the unit's plugins already in it, and then updates itself from the mod. Nothing else changes.",
-  "download": "https://github.com/Roborob1234/TABTAK-Public/releases/download/v0.10.0/TABTAK-0.10.0-public.zip",
-  "size": 12076801,
-  "sha256": "d609379d7852e3c985b9e67c84c882e1a9fb592b9e155d78b8798f103b93c4ea",
-  "signature": "WvFxDhba/NEGUG27/2enPk8a9tTtEVwu4vanwartwftxNhsZLECa7APHsbDoUUDGYa5tiv+VeCdLADHucPIFdoF1BagD1JtQKl8J6EXic3QTbQgEZ93xhnG6KzprFtIDDs2aBbVjyDH1Q9PbkcB9SEVjnpnpwQM0nr4nTYb97upEqqfsNzHbHIP2UEtyckGMMhIeH4C3i9nP3tI762nDMGttsN5SrkPj1zHiQD6wkYFKF0wpFhyS33wVElItHYQfsXZn8LbO8W/UzNlAnUHqMIv5Xn4hUzFTJkM61DtU8GVmeYcyT+IoWNUlZIvKVQEvxHOAQD2QZU6w6W7+tSX+1BOIe24PSuJCyAJml6qAuyNr9Cn+E3g1LaFJVj0QSsgM+MTdRDCrGmYFAGH7ZDBNZG3UsjdEdeP+qB6I//I7Q3FXCckiDSsaTZzFjBOJPmUECIAhZqChJJ5NhUQ5Ir6jw5fhv7959fROa/Z1XTzhlHItiW+odwFGJenimlCDAFWN"
+  "notes": "No more stutter with a combined elevation database. Hill shading is lit from the north-west. A unit's mod can bring elevation data with it."
 }
