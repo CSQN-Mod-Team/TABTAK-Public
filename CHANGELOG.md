@@ -5,6 +5,8 @@ What changed in each TABTAK version, newest first. Downloads are on the
 
 ## 0.12.0 (2026-12-28)
 
+- **Videos.** The new **Videos** tool lists every stream that is being sent right now, from the video feeds on the map.
+  Tap one to watch it. The list updates by itself. Streams TABTAK can't check are listed apart.
 - **The menu no longer repeats the top bar.** A tool on the top bar is left out of the ≡ menu. When the window is too
   narrow for the bar to show it, it is in the menu instead.
 - The user manual (Settings > User manual) covers everything up to this version again. The one in 0.11.0 was still
