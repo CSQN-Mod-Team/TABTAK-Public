@@ -8,6 +8,25 @@ What changed in each TABTAK version, newest first. Downloads are on the
 - **The menu no longer repeats the top bar.** A tool on the top bar is left out of the ≡ menu. When the window is too
   narrow for the bar to show it, it is in the menu instead.
 
+## 0.11.0 (2026-12-26)
+
+All but the last are for the TABTAK that comes with a mod.
+
+- **It says when a new one is ready.** When Steam has updated the mod while TABTAK is open, a banner says so. Tap it to
+  restart. In the Field Tablet, close TABTAK and open it again.
+- **What's new.** After an update, tap the banner to read what changed. It is also under Settings > About.
+- **A bad update undoes itself.** If a new version crashes at start, the one you had is put back and started, with your
+  settings and plugins as they were. This works for updates from 0.11.0 on.
+- **The grid at the bottom left follows the map.** When the map moves under a still mouse pointer, for example because it
+  follows you, the grid, the height, the range and bearing line and a shape you are drawing now go with it.
+
+## 0.10.1 (2026-12-26, only in the unit's mod)
+
+- **No more stutter with a combined elevation database.** Heights are read in the background, and hill shading is made
+  several times faster.
+- Hill shading is lit from the north-west, so that hills look like hills.
+- A unit's mod can bring elevation data with it.
+
 ## 0.10.0 (2026-12-25)
 
 - TABTAK can ship inside a mod and update itself from it, with plugins built into that copy (`tools/bundle.py`).

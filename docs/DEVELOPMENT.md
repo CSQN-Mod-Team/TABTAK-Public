@@ -78,6 +78,26 @@ that EXE, so they are on without being asked until the player turns one off; no 
 folder holds whatever the plugins hold, keys included, so it goes only where those may go, never into this repository
 or a release.
 
+That copy never goes online. Three things make its updates easier (`src/Bundle.cs`, `src/BundleUi.cs`):
+
+- **Ready.** While TABTAK runs it looks at the mod's folder every 30 s. When another bundle is wholly there, a banner
+  offers a restart (in the Field Tablet: close and open again).
+- **What's new.** After an update a banner opens the changelog sections since the version before. `CHANGELOG.md` is
+  built into the EXE.
+- **Going back.** What an install replaces or drops is kept in `app\.previous`, `bundle.txt` included. The new
+  `TABTAK.exe` is started with `--bundle-try` by the copy that installed it, which waits until `bundle-up.txt` says it is
+  up (5 s after its window opened, or a normal close). When it ends before that with an exit code other than 0,
+  `.previous` is put back, the old one starts and says so. A bundle gets two tries, so that a TABTAK only killed in its
+  first seconds is not refused for good; after that (`bundle-bad.txt`) it waits for the mod to bring another one. **Try
+  it again** clears the count. After the first failure the running copy no longer offers that bundle (the next start
+  tries it), and two starts at the same moment use one try.
+
+This protects updates **from** 0.11.0 on: a copy older than that installs without keeping anything, and does not watch.
+Going back to a version that never wrote `bundle-up.txt` also removes `bundle-from.txt`, since it would install the
+broken bundle again; TABTAK is then opened from the mod's folder to get later versions.
+
+`tests/test_bundle_update.py <v1 exe> <v2 exe>` tries this with two real no-updater builds (the release check runs it).
+
 Elevation too large to copy goes in a folder `Elevation` beside `bundle.txt`'s files, added after `bundle.py` and not
 listed in `bundle.txt`. The copy in the data folder reads it where the mod has it: per-terrain folders, and a
 combined database (`Elevation/combined`, with its `index.json`). `tools/pack-elevation.py <elevation> <out>` writes

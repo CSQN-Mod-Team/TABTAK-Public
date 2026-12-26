@@ -6,7 +6,7 @@
     <LangVersion>latest</LangVersion>
     <AssemblyName>TABTAK</AssemblyName>
     <RootNamespace>ArmaTakMap</RootNamespace>
-    <Version>0.10.0</Version>
+    <Version>0.11.0</Version>
     <!-- Shown in Explorer > Properties > Details: file version 0.8.9.0, product version 0.8.9. -->
     <FileVersion>$(Version).0</FileVersion>
     <AssemblyVersion>$(Version).0</AssemblyVersion>
@@ -50,6 +50,10 @@
     <EmbeddedResource Include="Resources/armaicons.bin" LogicalName="ArmaTakMap.armaicons.bin" />
     <!-- v0.9.22: NOAA World Magnetic Model coefficients 1985-2025, the same files DCS World uses (Data\MagVar\COF). -->
     <EmbeddedResource Include="Resources/wmm/WMM*.COF" LogicalName="ArmaTakMap.wmm.%(Filename)%(Extension)" />
+  </ItemGroup>
+  <!-- The changelog, for the What's new page of a copy that came with a mod (WhatsNew.cs). -->
+  <ItemGroup>
+    <EmbeddedResource Include="../CHANGELOG.md" LogicalName="ArmaTakMap.changelog.md" />
   </ItemGroup>
   <!-- Optional private extras, left out of a public build (see PublicRelease above). -->
   <ItemGroup Condition="'$(PublicRelease)' != 'true'">

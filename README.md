@@ -1,4 +1,4 @@
-# TABTAK (v0.10.0)
+# TABTAK (v0.11.0)
 
 A small Windows Cursor-on-Target (CoT) map client for Arma 3. It listens for the CoT that the
 **ArmaTAK** mod sends and draws it on a map, and it runs as an app inside **Rabbit Field Tablet**.
@@ -82,6 +82,8 @@ The same TABTAK built with `NO_UPDATER=1 tools/public-build.sh <out> <ffmpeg-dir
 and can't install one: there is no update check, no banner and no Updates page, and Settings > About says so. Everything
 above about updates does not apply to it. Its guide and manual leave the updater out. To update, close TABTAK and copy
 the files of a newer no-updater zip over the old ones.
+A copy that came inside a mod is updated by the mod instead: it says when a new one is ready, and puts the one before back
+if the new one crashes at start.
 Each release on the releases page has it as `TABTAK-<version>-no-updater.zip`, beside the ordinary `-public.zip`.
 
 ## Quick start

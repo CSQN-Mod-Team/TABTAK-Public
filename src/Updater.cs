@@ -398,8 +398,6 @@ namespace ArmaTakMap
         }
 
         /// <summary>Command line words back into one string, quoted the way Windows splits them.</summary>
-        public static string Quote(IEnumerable<string> args) =>
-            string.Join(" ", args.Select(a => a.Length > 0 && a.IndexOfAny(new[] { ' ', '\t', '"' }) < 0 ? a
-                : "\"" + Regex.Replace(Regex.Replace(a, @"(\\*)""", "$1$1\\\""), @"(\\+)\z", "$1$1") + "\""));
+        public static string Quote(IEnumerable<string> args) => Bundle.Quote(args);
     }
 }
