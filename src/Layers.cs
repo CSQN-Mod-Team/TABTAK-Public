@@ -179,15 +179,14 @@ namespace ArmaTakMap
         public virtual void Draw(Graphics g, Viewport vp)
         {
             if (!Visible) return;
-            int tz = (int)Math.Round(vp.Zoom);
-            if (tz < MinZoom && vp.Zoom < MinZoom - 3) return; // far out of range: too many tiles
-            tz = Math.Max(MinZoom, Math.Min(MaxZoom, tz));
+            if (vp.Zoom < MinZoom - 3) return; // far out of range: too many tiles
+            int tz = ImageryScaling.Level(vp, MinZoom, MaxZoom);
             double scale = Math.Pow(2, vp.Zoom - tz);
             WebMercator.ToPixel(vp.CenterLat, vp.CenterLon, tz, out double cx, out double cy);
             double left = cx - vp.Width / 2.0 / scale, top = cy - vp.Height / 2.0 / scale;
             int x0 = (int)Math.Floor(left / 256), y0 = (int)Math.Floor(top / 256);
             int x1 = (int)Math.Floor((left + vp.Width / scale) / 256), y1 = (int)Math.Floor((top + vp.Height / scale) / 256);
-            if ((long)(x1 - x0 + 1) * (y1 - y0 + 1) > 600) return;
+            if ((long)(x1 - x0 + 1) * (y1 - y0 + 1) > Math.Max(600, ImageryScaling.MaxTiles)) return;
             if (Background.HasValue && FillBackground) using (var b = new SolidBrush(Background.Value)) g.FillRectangle(b, 0, 0, vp.Width, vp.Height);
             int n = 1 << tz;
             // Centre tiles first, so downloads start where the user is looking.
@@ -251,7 +250,7 @@ namespace ArmaTakMap
             {
                 if (_map.TryGetValue(key, out var old)) { if (_disposeEvicted) old?.Dispose(); _lru.Remove(key); }
                 _map[key] = bmp; _lru.AddFirst(key);
-                while (_lru.Count > _size)
+                while (_lru.Count > Math.Max(_size, ImageryScaling.MaxTiles))
                 {
                     var last = _lru.Last.Value; _lru.RemoveLast();
                     if (_disposeEvicted) _map[last]?.Dispose();

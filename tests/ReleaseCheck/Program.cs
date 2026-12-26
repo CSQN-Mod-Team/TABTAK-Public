@@ -3243,14 +3243,14 @@ static partial class Program
     {
         var mb = new MbTilesLayer(Path.Combine(Repo, "tests", "data", "plain.mbtiles"));
         var m = new MapView { Size = new Size(1100, 700), ShowWorld = true };
-        m.Layers.Add(mb); m.View.CenterLat = 39.8533; m.View.CenterLon = 25.21; m.View.Zoom = 12.6;
+        m.Layers.Add(mb); m.View.CenterLat = 39.8533; m.View.CenterLon = 25.21; m.View.Zoom = 13.1;
         using (var a = new Bitmap(1100, 700)) using (var b = new Bitmap(1100, 700))
         {
             var mapArea = new Rectangle(0, 60, 1100, 560);
             PaintInto(m, a);
             int r0 = m.BaseRenders, p0 = m.BasePreviews;
             var at = new Point(300, 420); m.View.FromScreen(at.X, at.Y, out double lat, out double lon);
-            for (int i = 0; i < 3; i++) { m.ZoomBy(0.25, at); PaintInto(m, a); }   // 12.6 to 13.35: the same tiles, so the two can be compared
+            for (int i = 0; i < 3; i++) { m.ZoomBy(0.25, at); PaintInto(m, a); }   // 13.1 to 13.85: the same tiles, so the two can be compared
             Check("zoom", $"three quick notches in draw the basemap {m.BaseRenders - r0} times and stretch it {m.BasePreviews - p0} times", () => m.BaseRenders == r0 && m.BasePreviews == p0 + 3);
             var under = m.View.ToScreen(lat, lon);
             Check("zoom", "the place under the pointer stays there", () => Math.Abs(under.X - at.X) < 1 && Math.Abs(under.Y - at.Y) < 1);
@@ -3385,6 +3385,7 @@ static partial class Program
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "dots") { Pump(1500); TeamDotChecks(); return; }
         // TABTAK_GATE_ONLY=imagery runs just the checks that picking imagery keeps the view.
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "imagery") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); ImageryViewChecks(); return; }
+        if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "scaling") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); ImageryScalingChecks(); return; }
         // TABTAK_GATE_ONLY=takwarning runs just the TAK Server warning checks.
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "takwarning") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); TakWarningChecks(); return; }
         // TABTAK_GATE_ONLY=navmeasure runs just the Navigate and measure checks.
@@ -3841,6 +3842,7 @@ static partial class Program
         ButtonChecks();
         GameScreenChecks();
         ImageryViewChecks();
+        ImageryScalingChecks();
         VersionChecks();
         RenameChecks();
         PerformanceChecks();

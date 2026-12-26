@@ -58,6 +58,8 @@ namespace ArmaTakMap
         }
         /// <summary>World basemap (Natural Earth) behind the imagery, and the imagery's coverage outline.</summary>
         public bool WorldMap = true, ImageryOutline = true;
+        /// <summary>Map imagery scaling: 1/4, 1/2, 1, 2 or 4.</summary>
+        public string ImageryScaling = "1";
         /// <summary>v0.9.33: MGRS grid lines on the map, and their colour (white, black, yellow or cyan).</summary>
         public bool MgrsGrid = false;
         /// <summary>GARS grid lines instead of the MGRS ones.</summary>
@@ -324,6 +326,7 @@ namespace ArmaTakMap
             s.Shape = Str("Shape", s.Shape).Trim().ToLowerInvariant();
             if (!new[] { "circle", "rectangle", "ellipse", "polyline", "free" }.Contains(s.Shape)) s.Shape = "circle";
             s.WorldMap = B("WorldMap", s.WorldMap); s.ImageryOutline = B("ImageryOutline", s.ImageryOutline);
+            s.ImageryScaling = Str("ImageryScaling", s.ImageryScaling).Trim();
             s.MgrsGrid = B("MgrsGrid", s.MgrsGrid);
             s.GarsGrid = B("GarsGrid", s.GarsGrid);
             s.GridColour = Str("GridColour", s.GridColour).Trim().ToLowerInvariant();
@@ -445,6 +448,8 @@ namespace ArmaTakMap
                     "# World map (Natural Earth) behind the imagery, and the outline of the imagery's coverage",
                     "WorldMap=" + WorldMap.ToString().ToLowerInvariant(),
                     "ImageryOutline=" + ImageryOutline.ToString().ToLowerInvariant(),
+                    "# Size of the names and details on tile maps: 1/4, 1/2, 1, 2 or 4 (2 = one zoom level further out)",
+                    "ImageryScaling=" + ImageryScaling,
                     "# MGRS grid lines on the map (true/false) and their colour: white, black, yellow or cyan",
                     "MgrsGrid=" + MgrsGrid.ToString().ToLowerInvariant(),
                     "GarsGrid=" + GarsGrid.ToString().ToLowerInvariant(),
