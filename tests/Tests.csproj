@@ -22,6 +22,7 @@
     <Compile Include="../src/Emergency.cs" />
     <Compile Include="../src/Medevac.cs" />
     <Compile Include="../src/Video.cs" />
+    <Compile Include="../src/VideoProbe.cs" />
     <Compile Include="../src/DataPackage.cs" />
     <Compile Include="../src/Outbound.cs" />
     <Compile Include="../src/ChatGroups.cs" />

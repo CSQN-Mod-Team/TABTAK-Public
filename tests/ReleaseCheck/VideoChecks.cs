@@ -59,6 +59,43 @@ static partial class Program
         public void Dispose() { try { _l.Stop(); } catch { } DropAll(); }
     }
 
+    /// <summary>The Videos page: which feeds on the map are being sent, asked of a stand-in server (no ffmpeg needed).</summary>
+    static void VideoListChecks()
+    {
+        const double lat0 = 39.866, lon0 = 25.232;
+        double mLat = 1 / 111320.0;
+        Call(Form, "ClosePanel"); Pump(100);
+        var srv = new StreamStandIn(Path.Combine(Repo, "tests", "data", "video"));
+        bool Row(string text) { Repaint(); return Map.Side.Items.OfType<ButtonItem>().Any(b => b.Text == text); }
+        bool Live(string text) { Repaint(); return Map.Side.Items.OfType<ButtonItem>().Any(b => b.Text == text && b.Accent); }
+        string Feed(string protocol, string path) => "<__video><ConnectionEntry protocol=\"" + protocol + "\" path=\"/" + path + "\" address=\"127.0.0.1\" port=\"" + srv.Port + "\" uid=\"x\"/></__video>";
+        void Aircraft(string uid, string name, string video, double north) => Send(TeamPort, Ev(uid, "a-f-A-M-F-A", lat0 + north * mLat, lon0, name, video));
+        try
+        {
+            Aircraft("LIST-LIVE", "Viper 1", Feed("http", "pod"), 800);
+            Aircraft("LIST-WING", "Viper 1 WSO", Feed("http", "pod"), 820);
+            Aircraft("LIST-OFF", "Viper 2", Feed("http", "nobody"), 850);
+            Aircraft("LIST-UDP", "Viper 3", "<__video url=\"udp://239.1.1.1:5000\"/>", 900);
+            WaitFor(() => Get("LIST-UDP") != null && Get("LIST-OFF") != null && Get("LIST-WING") != null && Get("LIST-LIVE") != null);
+            OpenTile("Videos");
+            Check("videos", "Videos is on the menu and opens its page", () => Page == "videos");
+            Check("videos", "a stream that is being sent is listed once, though two items carry it", () => WaitFor(() => Live("▶ Viper 1 +1"), 15000) && !Row("▶ Viper 1 WSO"));
+            Check("videos", "a stream nobody is sending is left out and only counted", () => !Row("▶ Viper 2") && Map.Side.Items.OfType<TextItem>().Any(t => t.Text.Contains("sending.")));
+            Check("videos", "a stream that can't be asked about is listed apart", () => Row("▶ Viper 3") && Map.Side.Items.OfType<HeadingItem>().Any(h => h.Text == "Couldn't check"));
+            Shot("videos");
+            srv.Offline = true;
+            Check("videos", "a stream that stops leaves the list by itself", () => WaitFor(() => !Row("▶ Viper 1 +1"), 20000));
+            srv.Offline = false;
+            Check("videos", "and comes back when it starts again", () => WaitFor(() => Live("▶ Viper 1 +1"), 20000));
+        }
+        finally
+        {
+            srv.Dispose(); Call(Form, "ClosePanel");
+            foreach (var uid in new[] { "LIST-LIVE", "LIST-WING", "LIST-OFF", "LIST-UDP" }) Store.Remove(uid);
+            Pump(100);
+        }
+    }
+
     static bool Running(int pid) { try { return pid > 0 && !Process.GetProcessById(pid).HasExited; } catch { return false; } }
 
     static void Mouse(string handler, Point p) => typeof(System.Windows.Forms.Control).GetMethod(handler, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)

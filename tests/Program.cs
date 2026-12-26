@@ -195,6 +195,10 @@ static class T
             Check(VideoFeed.Explain("[rtsp @ 0x1] method DESCRIBE failed: 404 Not Found", pv.Video, false) == "Nobody is sending this stream right now.", "video: 404 from the server means nobody is sending");
             Check(VideoFeed.Explain("method DESCRIBE failed: 401 Unauthorized", pv.Video, false).Contains("login"), "video: 401 means a login is needed");
             Check(VideoFeed.Explain("", pv.Video, true) == "The stream stopped.", "video: an ordinary end is said plainly");
+            Check(VideoProbe.FromStatusLine("RTSP/1.0 200 OK") == StreamState.Live && VideoProbe.FromStatusLine("HTTP/1.1 404 Not Found") == StreamState.Off
+                  && VideoProbe.FromStatusLine("RTSP/1.0 401 Unauthorized") == StreamState.NeedsLogin && VideoProbe.FromStatusLine("garbage") == StreamState.NoAnswer
+                  && VideoProbe.FromStatusLine("RTSP/1.0 301 Moved") == StreamState.CannotCheck, "video list: what a server's answer means");
+            Check(VideoProbe.Check(raw.Video) == StreamState.CannotCheck, "video list: a UDP stream can't be asked about");
         }
 
         // --- MEDEVAC / CASEVAC requests (v0.9.34): ATAK's b-r-f-h-c + <_medevac_> out and back in ---

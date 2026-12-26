@@ -3371,7 +3371,7 @@ static partial class Program
         // TABTAK_GATE_ONLY=mapsync runs just the map server checks.
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "mapsync") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); Live.Save(); MapSyncChecks(); return; }
         // TABTAK_GATE_ONLY=video runs just the video checks.
-        if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "video") { Directory.CreateDirectory(Path.Combine(Out, "guide")); VideoChecks(); VideoWindowChecks(); return; }
+        if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "video") { Directory.CreateDirectory(Path.Combine(Out, "guide")); VideoChecks(); VideoListChecks(); VideoWindowChecks(); return; }
 
         // TABTAK_GATE_ONLY=usage runs just the anonymous usage data checks.
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "usage") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); UsageChecks(); return; }
@@ -3509,7 +3509,7 @@ static partial class Program
 
         // --- Every tile in the menu.
         var tiles = Map.Side.Items.OfType<TilesItem>().First().Tiles.Select(t => t.Name).ToList();
-        Check("menu", "the menu and the top bar together have all 29 tools", () => tiles.Count + Buttons().Keys.Count(k => k.StartsWith("tool:")) == 29);
+        Check("menu", "the menu and the top bar together have all 30 tools", () => tiles.Count + Buttons().Keys.Count(k => k.StartsWith("tool:")) == 30);
         var pages = new Dictionary<string, string> { { "Maps", "basemap" }, { "Contacts", "contacts" }, { "Data packages", "packages" }, { "Network", "network" }, { "TAK Server", "takserver" }, { "Settings", "settings" }, { "Report a bug", "bugreport" } };
         foreach (var kv in pages)
         {
@@ -3673,6 +3673,7 @@ static partial class Program
         EmergencyChecks();
         MedevacChecks();
         VideoChecks();
+        VideoListChecks();
         VideoWindowChecks();
         RadioChecks();
         TakServerPageChecks();
