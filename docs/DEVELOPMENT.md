@@ -1,6 +1,7 @@
 # Working on TABTAK
 
-The README is the user-facing description. This page is for whoever changes the code.
+The README is the user-facing description. This page is for whoever changes the code. How the parts fit together is in
+[ARCHITECTURE.md](ARCHITECTURE.md), and how several sessions share this repository in [AGENTS.md](../AGENTS.md).
 
 ## Where things are
 
@@ -13,6 +14,7 @@ The README is the user-facing description. This page is for whoever changes the 
 | `sdk/` | The plugin SDK (MIT): protocol, Python helper, examples. |
 | `iconpacks/` | The optional icon pack (GPL-3.0), kept separate from the app. |
 | `tabtest/` | TABTEST, a small sender of test Cursor-on-Target for trying TABTAK without Arma. |
+| `changes/` | One note per pull request; the release makes the changelog from them. |
 | `latest.json` | The update file that installed copies read. Changes only with a release. |
 
 The project and namespace are still called `ArmaTakMap`, the app's first name. Build scripts and the release
@@ -22,7 +24,10 @@ check refer to that path, so it stays.
 
 1. `tools/release-check.sh <version> out/` (Linux) or `tools\release-check.ps1 <version> out` (Windows).
 2. It must end with `GATE PASSED`. The report is `out/release-check-<version>.md`.
-3. Paste the result into the pull request.
+3. `python3 tools/agents.py check --gated <commit the release check passed on>` must say `READY TO MERGE`.
+4. Paste both results into the pull request.
+
+`tests/test_agents.py` tests that tool; run it when you change `tools/agents.py`.
 
 There is no hosted build service on this repository. The release check on your own machine is the gate.
 
@@ -42,12 +47,18 @@ Change all four together; the release check fails if they differ:
 - `README.md`, first line
 - `latest.json` (`version`), as part of the release steps below
 
-Then add the version to `CHANGELOG.md` and, when the guide's "what's new" page changes, a
+Then `python3 tools/agents.py collect <version> --date <yyyy-mm-dd>` moves the notes in `changes/` into `CHANGELOG.md` and
+says whether the number fits what they hold. When the guide's "what's new" page changes, add a
 `tools/guide/changes-<version>.html`.
 
 ## Releasing
 
 Installed copies install whatever `latest.json` on `main` names, so the release and `latest.json` go out together.
+
+One session does this, on a release pull request of its own, and nobody else changes the release files meanwhile.
+
+When a fix has to go out while finished features wait on `main` for the next version: branch from the last release's tag,
+put only the fix in, release that commit, then merge the branch into `main`.
 
 1. Run the release check.
 2. Build with `tools/public-build.sh <out> <ffmpeg-dir>` and zip the files, with `TABTAK.exe` at the top level.
