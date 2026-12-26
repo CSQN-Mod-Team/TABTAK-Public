@@ -22,7 +22,9 @@ static partial class Program
     {
         readonly TcpListener _l = new TcpListener(IPAddress.Loopback, 0);
         readonly string _dir;
-        public int Port, Opened;
+        public int Port, Opened, Unlocked;
+        /// <summary>The Authorization header a path starting "locked-" wants; it serves the stream named after the dash.</summary>
+        public string Wants = "";
         public volatile bool Hold, Offline;
         readonly List<TcpClient> _clients = new List<TcpClient>();
         public StreamStandIn(string dir)
@@ -38,6 +40,11 @@ static partial class Program
                 {
                     var s = c.GetStream(); var buf = new byte[4096]; int n = s.Read(buf, 0, buf.Length);
                     string name = Encoding.ASCII.GetString(buf, 0, n).Split(' ')[1].Trim('/');
+                    if (name.StartsWith("locked-", StringComparison.Ordinal))
+                    {
+                        if (!Encoding.ASCII.GetString(buf, 0, n).Contains("Authorization: " + Wants)) { var who = Encoding.ASCII.GetBytes("HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Basic realm=\"v\"\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"); s.Write(who, 0, who.Length); return; }
+                        name = name.Substring(7); Interlocked.Increment(ref Unlocked);
+                    }
                     string file = Path.Combine(_dir, name + ".ts");
                     if (Offline || !File.Exists(file)) { var no = Encoding.ASCII.GetBytes("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"); s.Write(no, 0, no.Length); return; }
                     Interlocked.Increment(ref Opened);
@@ -93,6 +100,60 @@ static partial class Program
             srv.Dispose(); Call(Form, "ClosePanel");
             foreach (var uid in new[] { "LIST-LIVE", "LIST-WING", "LIST-OFF", "LIST-UDP" }) Store.Remove(uid);
             Pump(100);
+        }
+    }
+
+    /// <summary>A stream with a read login: it lists and plays, and the login is nowhere a person or a file gets it.</summary>
+    static void VideoLoginChecks()
+    {
+        const double lat0 = 39.866, lon0 = 25.232;
+        const string secret = "Zq9SecretPw", login = "viewer:" + secret;
+        string header = Convert.ToBase64String(Encoding.ASCII.GetBytes(login));
+        Call(Form, "ClosePanel"); Pump(100);
+        var srv = new StreamStandIn(Path.Combine(Repo, "tests", "data", "video")) { Wants = "Basic " + header };
+        bool Leaks(string text) => text != null && (text.Contains(secret) || text.Contains(header));
+        bool Clean() { Repaint(); return !Map.Side.Items.OfType<TextItem>().Any(t => Leaks(t.Text)) && !Map.Side.Items.OfType<ButtonItem>().Any(b => Leaks(b.Text)) && !Leaks(Map.Toast); }
+        string was = Cfg.VideoDecoder;
+        try
+        {
+            Send(TeamPort, Ev("LOCKED", "a-f-A-M-F-A", lat0 + 700 / 111320.0, lon0, "Viper 4",
+                "<__video url=\"http://" + login + "@127.0.0.1:" + srv.Port + "/locked-pod\"><ConnectionEntry protocol=\"http\" path=\"/locked-pod\" address=\"127.0.0.1\" port=\"" + srv.Port + "\" uid=\"x\"/></__video>"));
+            WaitFor(() => Get("LOCKED")?.Event.Video != null);
+            OpenTile("Videos");
+            Check("video login", "a stream with a read login is listed as sending", () => WaitFor(() => { Repaint(); return Map.Side.Items.OfType<ButtonItem>().Any(b => b.Text == "▶ Viper 4" && b.Accent); }, 15000));
+            Check("video login", "the Videos page doesn't show the login", Clean);
+            Map.Select("LOCKED"); Pump(400);
+            Check("video login", "nor does the aircraft's page", () => Clean() && Map.Side.Items.OfType<TextItem>().Any(t => t.Text == "Video: http://127.0.0.1:" + srv.Port + "/locked-pod"));
+            string decoder = GateFfmpeg;
+            if (string.IsNullOrEmpty(decoder)) decoder = VideoFeed.FindDecoder("", "http");
+            if (decoder == null) Results.Add("SKIP  " + "video login".PadRight(14) + "no ffmpeg on this machine: playing not tried");
+            else
+            {
+                Cfg.VideoDecoder = decoder;
+                int before = srv.Unlocked;
+                Tap(PanelButton("▶ Watch video").Rect); Pump(200);
+                Check("video login", "Watch video plays it with the login", () => WaitFor(() => Map.Video != null && Map.Video.Live && srv.Unlocked > before, 20000));
+                Check("video login", "the video window shows no login", () => Clean() && !Leaks(Map.Video.Status));
+                Map.CloseVideo(); Pump(200);
+            }
+            Call(Form, "OpenBugReport"); Pump(300); Repaint();
+            var seenBefore = Directory.Exists(BugReport.Folder) ? Directory.GetFiles(BugReport.Folder, "*.zip") : new string[0];
+            Call(Form, "SaveBugReport", false); Pump(600);   // the button can be below the fold
+            var zip = Directory.Exists(BugReport.Folder) ? Directory.GetFiles(BugReport.Folder, "*.zip").Except(seenBefore).FirstOrDefault() : null;
+            Check("video login", "a bug report has no login in any of its files or its link", () =>
+            {
+                if (zip == null || Leaks((string)Field(Form, "_bugUrl"))) return false;
+                using (var za = System.IO.Compression.ZipFile.OpenRead(zip))
+                    return za.Entries.Where(e => !e.Name.EndsWith(".png", StringComparison.Ordinal)).All(e => { using (var r = new StreamReader(e.Open())) return !Leaks(r.ReadToEnd()); });
+            });
+            Check("video login", "nor does the log", () => !AppLog.Lines().Any(Leaks) && !AppLog.ReadFiles().Any(f => Leaks(Encoding.UTF8.GetString(f.Value))));
+            Check("video login", "nor the usage data", () => !Directory.Exists(Usage.DefaultDir)
+                || Directory.GetFiles(Usage.DefaultDir, "*", SearchOption.AllDirectories).All(f => !Leaks(File.ReadAllText(f))));
+        }
+        finally
+        {
+            Cfg.VideoDecoder = was; Map.CloseVideo(); srv.Dispose(); Call(Form, "ClosePanel");
+            Store.Remove("LOCKED"); Pump(100);
         }
     }
 

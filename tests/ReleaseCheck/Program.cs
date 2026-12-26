@@ -3371,7 +3371,7 @@ static partial class Program
         // TABTAK_GATE_ONLY=mapsync runs just the map server checks.
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "mapsync") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); Live.Save(); MapSyncChecks(); return; }
         // TABTAK_GATE_ONLY=video runs just the video checks.
-        if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "video") { Directory.CreateDirectory(Path.Combine(Out, "guide")); VideoChecks(); VideoListChecks(); VideoWindowChecks(); return; }
+        if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "video") { Directory.CreateDirectory(Path.Combine(Out, "guide")); VideoChecks(); VideoListChecks(); VideoLoginChecks(); VideoWindowChecks(); return; }
 
         // TABTAK_GATE_ONLY=usage runs just the anonymous usage data checks.
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "usage") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); UsageChecks(); return; }
@@ -3674,7 +3674,7 @@ static partial class Program
         EmergencyChecks();
         MedevacChecks();
         VideoChecks();
-        VideoListChecks();
+        VideoListChecks(); VideoLoginChecks();
         VideoWindowChecks();
         RadioChecks();
         TakServerPageChecks();
