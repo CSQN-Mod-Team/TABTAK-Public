@@ -66,6 +66,7 @@ namespace ArmaTakMap
             _map.ShowWorld = settings.WorldMap; _map.ShowImageryOutline = settings.ImageryOutline;
             _map.ShowMgrsGrid = settings.MgrsGrid; _map.ShowGarsGrid = settings.GarsGrid && !settings.MgrsGrid; _map.GridColor = GridColourOf(settings.GridColour);
             _map.OnlineExtent = ImageryTerrainExtent;
+            ImageryScaling.Current = settings.ImageryScaling;
             _map.GotoClicked += () => ShowPage("goto");   // v0.9.33: tap the grid readout to type a grid
             _map.Tag = $"{settings.SelfPort} / CoT port {settings.TeamPort}";
             // Always open locked to self. The map centres on the first own-position fix and follows it;
@@ -331,6 +332,7 @@ namespace ArmaTakMap
                 case "bugreport": BuildBugReportPage(); break;
                 case "bugreport-done": BuildBugReportDonePage(); break;
                 case "bearings": BuildBearingsPage(); break;
+                case "imageryscaling": BuildImageryScalingPage(); break;
                 case "goto": BuildGotoPage(); break;
                 case "manualpos": BuildManualPositionPage(); break;
                 case "layers": BuildLayerFilterPage(); break;
@@ -1006,6 +1008,7 @@ namespace ArmaTakMap
                 _dirty = true; ShowPage("settings");
             });
             Side.Button("Bearings: " + (Bearings.UseMagnetic ? "magnetic (°M, DCS model)" : "true (°T)") + "  ›", () => ShowPage("bearings"));
+            Side.Button("Map imagery scaling: " + ImageryScaling.Current + "x  ›", () => ShowPage("imageryscaling"));
             Side.Button("Player symbols: " + (_settings.TeamDots ? "team dots" : "2525C") + "  ›", () => ShowPage("symbols"));
             Side.Button("Icon packs: " + IconPacksSummary() + "  ›", () => ShowPage("iconpacks"));
             Side.Button("Plugins: " + PluginsSummary() + "  ›", () => ShowPage("plugins"));
