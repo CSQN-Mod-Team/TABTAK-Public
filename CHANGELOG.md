@@ -3,7 +3,7 @@
 What changed in each TABTAK version, newest first. Downloads are on the
 [Releases page](https://github.com/CSQN-Mod-Team/TABTAK-Public/releases). Add a section here with every version bump.
 
-## Not released yet
+## 0.12.0 (2026-12-28)
 
 - **The menu no longer repeats the top bar.** A tool on the top bar is left out of the ≡ menu. When the window is too
   narrow for the bar to show it, it is in the menu instead.

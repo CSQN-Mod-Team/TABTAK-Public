@@ -1,9 +1,5 @@
 {
-  "version": "0.11.0",
+  "version": "0.12.0",
   "url": "https://github.com/Roborob1234/TABTAK-Public/releases",
-  "notes": "The map no longer stutters with a combined elevation database, and hill shading is faster and lit from the north-west. The grid at the bottom left follows the map when it moves under a still mouse pointer. The TABTAK inside a mod says when an update is ready, shows what's new, and goes back by itself if an update crashes at start.",
-  "download": "https://github.com/Roborob1234/TABTAK-Public/releases/download/v0.11.0/TABTAK-0.11.0-public.zip",
-  "size": 12093474,
-  "sha256": "5d297d376930035be7ee374e69380d778a95b5cbf35519fdfad27cce3f3a551a",
-  "signature": "IoXZew8hz8QNOTiHwu3g1vyaHhb/DQ7wV0fSewnD1P3430Kbu7FGaKPJk+CqzqpZ2iYWbkmSlOlQN6hNQ7W564XMZ69Zcid5ph3dEPrwaVY6hSquiq+w4CVU7zfMwZpMVzOr5zQYLNkgM6jy2lTx4/qMorR5oDdNP544UFamlwiacqpbFjlJ1AaupkYsVBhg98kuhT/PyFKgy8573gvRkLR+9bRSirdcr2i1AovgUbZRmfKM7ExyMmvPIsJoTnNFGIS5yeAV8Dc7p4Q2R+ObSXs92vVEQFHp7i2KBey2oaPVeHALheBj4WFoOxZWwI7a7KQTjQ7wl4zYZrJNm9C5n8sC7Kk85dc0INNGWkd6lVRxn7TklKv7YAPefHD1sSQc9/cn77G2RTXOb5ov+lC/dc2+cf6eZhYNaB4DRukXjuafq5eCED7EcpCg+aqk9FqAt+u9R14Y0mV/V2rjKwUW9MnUr5Dv8rn5PgW5XHAhbnNPhhOYY+MIN+ydH208/8M0"
+  "notes": "The menu no longer repeats the tools that are on the top bar. When the window is too narrow for the bar to show one, it is in the menu instead. The user manual covers everything up to this version again."
 }
