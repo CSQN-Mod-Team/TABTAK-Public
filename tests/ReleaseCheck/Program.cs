@@ -3399,6 +3399,7 @@ static partial class Program
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "dots") { Pump(1500); TeamDotChecks(); return; }
         // TABTAK_GATE_ONLY=imagery runs just the checks that picking imagery keeps the view.
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "imagery") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); ImageryViewChecks(); return; }
+        if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "scaling") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); ImageryScalingChecks(); return; }
         // TABTAK_GATE_ONLY=takwarning runs just the TAK Server warning checks.
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "takwarning") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); TakWarningChecks(); return; }
         // TABTAK_GATE_ONLY=navmeasure runs just the Navigate and measure checks.
@@ -3868,6 +3869,7 @@ static partial class Program
         ButtonChecks();
         GameScreenChecks();
         ImageryViewChecks();
+        ImageryScalingChecks();
         VersionChecks();
         RenameChecks();
         PerformanceChecks();
