@@ -8,7 +8,7 @@ What changed in each TABTAK version, newest first. Downloads are on the
 - **The menu no longer repeats the top bar.** A tool on the top bar is left out of the ≡ menu. When the window is too
   narrow for the bar to show it, it is in the menu instead.
 
-## 0.11.0 (not released yet)
+## 0.11.0 (2026-12-26)
 
 All but the last are for the TABTAK that comes with a mod.
 
@@ -20,7 +20,7 @@ All but the last are for the TABTAK that comes with a mod.
 - **The grid at the bottom left follows the map.** When the map moves under a still mouse pointer, for example because it
   follows you, the grid, the height, the range and bearing line and a shape you are drawing now go with it.
 
-## 0.10.1 (not released yet)
+## 0.10.1 (2026-12-26, only in the unit's mod)
 
 - **No more stutter with a combined elevation database.** Heights are read in the background, and hill shading is made
   several times faster.
