@@ -374,12 +374,19 @@ namespace ArmaTakMap
                 Side.Button("Top bar", () => { _hideTools = false; ShowPage("menu"); }, !_hideTools, true);
                 Side.Button("Hide tools", () => { _hideTools = true; ShowPage("menu"); }, _hideTools, true);
             }
+            // A tool the top bar is showing is not repeated here. One the window has no room for on the bar is.
+            var onBar = _editToolbar ? new List<string>() : _map.ToolsOnBarBesidePanel();
+            if (!_editToolbar)
+            {
+                string shown = string.Join(",", onBar);   // the window may be resized while the menu is open
+                _refreshPage = () => { if (string.Join(",", _map.ToolsOnBarBesidePanel()) != shown) ShowPage("menu"); };
+            }
             var grid = Side.Add(new TilesItem());
             foreach (var t in _tools)
             {
                 string id = t.Id;
                 bool isHidden = hidden.Contains(id);
-                if (isHidden && !_editToolbar) continue;
+                if (!_editToolbar && (isHidden || onBar.Contains(id))) continue;
                 grid.Tiles.Add(new Tile
                 {
                     Name = t.Name, Glyph = t.Glyph, On = t.IsActive?.Invoke() ?? false,
@@ -399,7 +406,7 @@ namespace ArmaTakMap
             }
             AddPluginTiles(grid);   // v0.9.28: tiles added by plugins (not pinnable to the top bar)
             Side.Text(!_editToolbar
-                ? "Tools not on the top bar are here. Edit top bar also shows any you have hidden."
+                ? "Tools on the top bar are not repeated here. Edit top bar shows every tool, hidden ones too."
                 : _hideTools
                     ? "Tap a tool to hide it from this menu and the top bar. Tap a hidden (faded) tool to show it again."
                     : "Tap a tool to add it to the top bar or take it off. Tools with a green border are on the top bar. Faded tools are hidden: tap one to add it back.");
