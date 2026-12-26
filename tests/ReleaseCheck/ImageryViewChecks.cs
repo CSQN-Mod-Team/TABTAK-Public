@@ -15,6 +15,7 @@ static partial class Program
         var world = typeof(TrackStore).GetProperty("World");
         string worldWas = Store.World, terrainWas = Live.Terrain, imageryWas = Live.Imagery, pinWas = Live.MapPin, pinTerrainWas = Live.MapPinTerrain;
         bool mapsWas = Live.TerrainMaps;
+        string elevationWas = Live.ElevationFolder;
 
         // An online map with one tile in its cache, as after looking at it once: that tile is all TABTAK knows of its extent.
         string Source(string file, string name, int z, int x, int y, int maxZoom = 16)
@@ -66,6 +67,30 @@ static partial class Program
             Map.ZoomToImagery(); Repaint();
             Check(area, "Zoom to imagery goes to it", () => !Kept(awayLat, awayLon) && Map.ImageryMissing() == null);
 
+            // An online map states no extent: Zoom to imagery goes to its terrain (from the elevation folder's index),
+            // or else to you, or else to what has been looked at.
+            string elev = Path.Combine(Settings.UserDir, "viewelev");
+            Directory.CreateDirectory(Path.Combine(elev, "viewa", "DTED", "e025"));
+            File.WriteAllBytes(Path.Combine(elev, "viewa", "DTED", "e025", "n39.dt2"), new byte[0]);
+            File.WriteAllText(Path.Combine(elev, "index.json"), "{\"terrains\":{\"viewa\":{\"folder\":\"viewa/DTED\",\"bounds\":{\"south\":39.80,\"north\":39.90,\"west\":25.15,\"east\":25.27}}}}");
+            Live.ElevationFolder = elev;
+            Map.FollowSelf = false; Map.CenterOn(10, 10); Map.View.Zoom = zoom; Repaint();
+            Pick("basemap", "View A Satellite");
+            Call(Form, "ClosePanel"); Map.ZoomToImagery(); Repaint();
+            Check(area, "Zoom to imagery on an online map goes to the whole of its terrain", () =>
+                Math.Abs(Map.View.CenterLat - 39.85) < 1e-6 && Math.Abs(Map.View.CenterLon - 25.21) < 1e-6 && Map.View.Zoom > 10 && !Map.FollowSelf);
+            Pick("mapsterrain:viewb", "View B Satellite");
+            Call(Form, "ClosePanel"); Away(); Map.ZoomToImagery(); Repaint();
+            var far10 = Map.Imagery.Bounds;
+            Check(area, "with no known extent and you outside what has loaded, it goes to what has loaded", () =>
+                Map.View.CenterLat < far10[0] && Map.View.CenterLat > far10[1] && Map.View.CenterLon > far10[3] && Map.View.CenterLon < far10[2]);
+            Pick("mapsadvanced", "View A Topo");
+            Live.ElevationFolder = Path.Combine(Settings.UserDir, "no-such-folder");
+            Call(Form, "ClosePanel"); Map.FollowSelf = false; Map.CenterOn(lat + 0.001, lon + 0.001); Map.View.Zoom = 14; Repaint();
+            Map.View.CenterLat = Map.Imagery.Bounds[0] + 1; Map.ZoomToImagery(); Repaint();
+            Check(area, "without an extent for its terrain it goes to what has loaded", () => Map.View.CenterLat < Map.Imagery.Bounds[0] && Map.View.CenterLat > Map.Imagery.Bounds[1]);
+
+            Call(Form, "TakeMapDown");
             Away(); Live.MapPin = Live.MapPinTerrain = "";
             world.SetValue(Store, "viewa"); Live.Terrain = "viewb"; Call(Form, "FollowTerrain", "viewa"); Pump(100);
             Check(area, "a new terrain in Arma still brings the map to it", () => Up(here) && !Kept(awayLat, awayLon));
@@ -77,7 +102,7 @@ static partial class Program
             world.SetValue(Store, worldWas); Live.Terrain = terrainWas; Live.TerrainMaps = mapsWas;
             Call(Form, "TakeMapDown");
             if (!string.IsNullOrEmpty(imageryWas) && (bool)Call(Form, "TryLoadImagery", imageryWas, true)) Live.Imagery = imageryWas;
-            Live.MapPin = pinWas; Live.MapPinTerrain = pinTerrainWas; Live.Save();
+            Live.ElevationFolder = elevationWas; Live.MapPin = pinWas; Live.MapPinTerrain = pinTerrainWas; Live.Save();
             foreach (var c in caches) try { Directory.Delete(c, true); } catch (IOException) { }
             Map.FollowSelf = false; Pump(100);
         }
