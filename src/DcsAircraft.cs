@@ -61,7 +61,7 @@ namespace ArmaTakMap
         {
             var ev = chosen.Event;
             var other = (chosen == Own ? StandIn : Own)?.Event;
-            bool endpoint = string.IsNullOrEmpty(ev.Endpoint) && !string.IsNullOrEmpty(other?.Endpoint), video = ev.Video == null && other?.Video != null;
+            bool endpoint = string.IsNullOrEmpty(ev.Endpoint) && !string.IsNullOrEmpty(other?.Endpoint), video = other?.Video != null && (ev.Video == null || (ev.Video.Login.Length == 0 && other.Video.Login.Length > 0 && ev.Video.Url == other.Video.Url));
             if (!endpoint && !video) return ev;
             ev = ev.Copy();
             if (endpoint) ev.Endpoint = other.Endpoint;
