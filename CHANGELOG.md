@@ -9,6 +9,8 @@ What changed in each TABTAK version, newest first. Downloads are on the
   Tap one to watch it. The list updates by itself. Streams TABTAK can't check are listed apart.
 - **The menu no longer repeats the top bar.** A tool on the top bar is left out of the ≡ menu. When the window is too
   narrow for the bar to show it, it is in the menu instead.
+- **Map imagery scaling.** Names on a map no longer shrink while you zoom in. Settings > Map imagery scaling makes them
+  larger (2x, 4x), or the picture sharper with smaller names (1/2x, 1/4x), like the setting in ATAK.
 - **Zoom to imagery** now moves to an online map: to the terrain it was made for, or else to you or to the part of it
   you have already looked at. Before, it often did nothing.
 - The user manual (Settings > User manual) covers everything up to this version again. The one in 0.11.0 was still
