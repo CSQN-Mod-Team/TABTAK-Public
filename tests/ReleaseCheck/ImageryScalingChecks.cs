@@ -11,7 +11,7 @@ static partial class Program
     static void ImageryScalingChecks()
     {
         const string area = "map scaling";
-        const double lat = 39.8535, lon = 25.2085;
+        const double lat = 36.4200, lon = 19.3100;   // open sea, clear of what earlier checks left
         string root = Path.Combine(Out, "scaling-tiles"), was = Live.ImageryScaling;
         var cam = (Map.View.CenterLat, Map.View.CenterLon, Map.View.Zoom, Map.FollowSelf);
         var hidden = Map.Layers.Where(l => l.Visible).ToList();
@@ -36,8 +36,9 @@ static partial class Program
             Map.View.Zoom = zoom; Pump(400); Repaint();
             using (var shot = Capture("imagery-scaling"))
             {
-                var p = Map.View.ToScreen(lat, lon); var c = shot.GetPixel((int)p.X + 9, (int)p.Y + 9);
-                return Enumerable.Range(11, 7).FirstOrDefault(z => Same(c, colour(z)));
+                // Most of the area round the middle, so that a grid line or a cross there does not matter.
+                var p = Map.View.ToScreen(lat, lon); var mid = new Rectangle((int)p.X - 40, (int)p.Y - 40, 80, 80);
+                return Enumerable.Range(11, 7).FirstOrDefault(z => Fraction(shot, mid, c => Same(c, colour(z))) > 0.5);
             }
         };
         Action<string> pick = c => { ShowPageNow("imageryscaling"); Tap(PanelButton("○ " + c + "x").Rect); Pump(100); Call(Form, "ClosePanel"); Pump(100); };
