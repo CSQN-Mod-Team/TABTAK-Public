@@ -6,7 +6,7 @@
     <LangVersion>latest</LangVersion>
     <AssemblyName>TABTAK</AssemblyName>
     <RootNamespace>ArmaTakMap</RootNamespace>
-    <Version>0.11.0</Version>
+    <Version>0.11.2</Version>
     <!-- Shown in Explorer > Properties > Details: file version 0.8.9.0, product version 0.8.9. -->
     <FileVersion>$(Version).0</FileVersion>
     <AssemblyVersion>$(Version).0</AssemblyVersion>

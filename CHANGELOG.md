@@ -3,6 +3,13 @@
 What changed in each TABTAK version, newest first. Downloads are on the
 [Releases page](https://github.com/CSQN-Mod-Team/TABTAK-Public/releases). Add a section here with every version bump.
 
+## 0.11.2 (2026-12-27)
+
+- **Map imagery scaling.** Names on a map no longer shrink while you zoom in. Settings > Map imagery scaling makes them
+  larger (2x, 4x), or the picture sharper with smaller names (1/2x, 1/4x), like the setting in ATAK.
+- **Zoom to imagery** now moves to an online map: to the terrain it was made for, or else to you or to the part of it
+  you have already looked at. Before, it often did nothing.
+
 ## 0.11.0 (2026-12-26)
 
 All but the last are for the TABTAK that comes with a mod.

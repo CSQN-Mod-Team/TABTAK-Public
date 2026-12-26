@@ -1,5 +1,5 @@
 {
-  "version": "0.11.0",
+  "version": "0.11.2",
   "url": "https://github.com/Roborob1234/TABTAK-Public/releases",
-  "notes": "For the TABTAK that comes with a mod: it says when a new one is ready, shows what changed, and puts the old one back if the new one crashes at start."
+  "notes": "Two fixes. Names on a map no longer shrink while you zoom in, and Settings > Map imagery scaling makes them larger or sharper. Zoom to imagery now works on online maps."
 }
