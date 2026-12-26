@@ -31,3 +31,6 @@ PUBLIC-KEYS.txt
 .dotnet/
 test-out/
 *.log
+# Worktrees that coding agents make for themselves.
+.claude/worktrees/
+.claude/settings.local.json
