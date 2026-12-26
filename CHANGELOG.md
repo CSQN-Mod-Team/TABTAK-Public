@@ -7,6 +7,8 @@ What changed in each TABTAK version, newest first. Downloads are on the
 
 - **The menu no longer repeats the top bar.** A tool on the top bar is left out of the ≡ menu. When the window is too
   narrow for the bar to show it, it is in the menu instead.
+- The user manual (Settings > User manual) covers everything up to this version again. The one in 0.11.0 was still
+  about 0.9.50.
 
 ## 0.11.0 (2026-12-26)
 
