@@ -65,6 +65,7 @@ namespace ArmaTakMap
             LayerFilter.Load(settings.HiddenLayers);   // v0.9.31
             _map.ShowWorld = settings.WorldMap; _map.ShowImageryOutline = settings.ImageryOutline;
             _map.ShowMgrsGrid = settings.MgrsGrid; _map.ShowGarsGrid = settings.GarsGrid && !settings.MgrsGrid; _map.GridColor = GridColourOf(settings.GridColour);
+            _map.OnlineExtent = ImageryTerrainExtent;
             _map.GotoClicked += () => ShowPage("goto");   // v0.9.33: tap the grid readout to type a grid
             _map.Tag = $"{settings.SelfPort} / CoT port {settings.TeamPort}";
             // Always open locked to self. The map centres on the first own-position fix and follows it;
