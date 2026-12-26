@@ -197,7 +197,21 @@ static partial class Program
         TapButton("menu"); Pump(200);
     }
 
-    static void OpenTile(string name) { OpenMenu(); Tap(TileNamed(name).Rect); Pump(200); }
+    /// <summary>Opens a tool as a player does: its menu tile, or its top-bar button when the bar is showing it.</summary>
+    static void OpenTile(string name)
+    {
+        OpenMenu();
+        TapTool(name);
+    }
+
+    /// <summary>Taps a tool with the menu open: its top-bar button when the bar is showing it, else its menu tile.</summary>
+    static void TapTool(string name)
+    {
+        var pinned = Map.TopTools.FirstOrDefault(x => x.Name == name);
+        if (pinned != null && Buttons().ContainsKey("tool:" + pinned.Id)) TapButton("tool:" + pinned.Id);
+        else Tap(TileNamed(name).Rect);
+        Pump(200);
+    }
 
     static void Send(int port, string payload)
     {
@@ -3493,7 +3507,7 @@ static partial class Program
 
         // --- Every tile in the menu.
         var tiles = Map.Side.Items.OfType<TilesItem>().First().Tiles.Select(t => t.Name).ToList();
-        Check("menu", "menu lists all 29 tools", () => tiles.Count == 29);
+        Check("menu", "the menu and the top bar together have all 29 tools", () => tiles.Count + Buttons().Keys.Count(k => k.StartsWith("tool:")) == 29);
         var pages = new Dictionary<string, string> { { "Maps", "basemap" }, { "Contacts", "contacts" }, { "Data packages", "packages" }, { "Network", "network" }, { "TAK Server", "takserver" }, { "Settings", "settings" }, { "Report a bug", "bugreport" } };
         foreach (var kv in pages)
         {
@@ -3503,13 +3517,13 @@ static partial class Program
             Tap(new RectangleF(Map.Width - Map.SideWidth, 0, 44, 44)); Pump(200); // ◀ back
             Check("panel", $"◀ on {kv.Key} goes back to the menu", () => Page == "menu");
         }
-        OpenMenu(); lab = Map.ShowLabels; Tap(TileNamed("Labels").Rect);
+        OpenMenu(); lab = Map.ShowLabels; TapTool("Labels");
         Check("menu", "Labels tile toggles labels", () => Map.ShowLabels != lab);
-        Tap(TileNamed("Labels").Rect);
+        TapTool("Labels");
         bool pad = Map.ShowPanPad; Tap(TileNamed("Pan buttons").Rect);
         Check("menu", "Pan buttons tile toggles the pan pad", () => Map.ShowPanPad != pad && Buttons().ContainsKey("right") == Map.ShowPanPad);
         Tap(TileNamed("Pan buttons").Rect);
-        Map.View.Zoom = 5; Map.FollowSelf = true; Tap(TileNamed("Show all").Rect);
+        Map.View.Zoom = 5; Map.FollowSelf = true; TapTool("Show all");
         Check("menu", "Show all fits every contact and stops following", () => Map.View.Zoom > 10 && !Map.FollowSelf);
         Tap(TileNamed("Field Tablet").Rect);
         TabletEntryChecks();
@@ -3539,7 +3553,7 @@ static partial class Program
         Check("hide tools", "hiding a pinned tool takes it off the top bar", () => !Cfg.Toolbar.Split(',').Contains("contacts") && !Buttons().ContainsKey("tool:contacts"));
         Check("hide tools", "what is hidden is saved in the settings file", () => Settings.Load().HiddenTools == "elevation,contacts");
         Tap(PanelButton("Done").Rect); Pump(200);
-        Check("hide tools", "hidden tools are gone from the Tools menu", () => !InMenu("Elevation") && !InMenu("Contacts") && InMenu("Maps"));
+        Check("hide tools", "hidden tools are gone from the Tools menu", () => !InMenu("Elevation") && !InMenu("Contacts") && InMenu("Measure"));
         Tap(PanelButton("Edit top bar").Rect); Pump(200);
         Check("hide tools", "Edit top bar shows them again", () => InMenu("Elevation") && InMenu("Contacts"));
         Tap(TileNamed("Contacts").Rect); Pump(200);
@@ -3548,8 +3562,20 @@ static partial class Program
         Tap(TileNamed("Elevation").Rect); Pump(200);
         Check("hide tools", "Hide tools shows a hidden tool again", () => Cfg.HiddenTools == "" && !TileNamed("Elevation").Dimmed);
         Tap(PanelButton("Done").Rect); Pump(200);
-        Check("hide tools", "it is back in the Tools menu", () => InMenu("Elevation") && InMenu("Contacts"));
+        Check("hide tools", "it is back in the Tools menu", () => InMenu("Elevation"));
         Cfg.Toolbar = barBefore; Cfg.Save(); Call(Form, "ApplyToolbar"); Pump(200); Repaint();
+
+        // --- A tool on the top bar is not repeated in the menu, unless the window has no room for it on the bar.
+        Call(Form, "ClosePanel"); OpenMenu();
+        bool OnBarOrInMenu(string id) { var tool = ((List<ToolDef>)Field(Form, "_tools")).First(x => x.Id == id); return Buttons().ContainsKey("tool:" + id) != InMenu(tool.Name); }
+        List<string> Pins() => Cfg.Toolbar.Split(',').ToList();
+        Check("menu", "tools shown on the top bar are not in the menu", () => Buttons().ContainsKey("tool:contacts") && !InMenu("Contacts") && Pins().All(OnBarOrInMenu));
+        var sizeBefore = Form.ClientSize;
+        Form.ClientSize = new Size(640, 560); Pump(600); Repaint();
+        Check("menu", "in a narrow window the tools the bar has no room for are in the menu", () => Pins().Any(id => !Buttons().ContainsKey("tool:" + id)) && Pins().All(OnBarOrInMenu));
+        Form.ClientSize = sizeBefore; Pump(600); Repaint();
+        Check("menu", "widening the window takes them out of the open menu again", () => Pins().All(id => Buttons().ContainsKey("tool:" + id)) && !InMenu("Contacts"));
+        Call(Form, "ClosePanel"); Pump(100);
 
         // --- Contacts and details.
         OpenTile("Contacts");

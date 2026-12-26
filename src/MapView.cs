@@ -280,7 +280,8 @@ namespace ArmaTakMap
 
         /// <summary>The side panel, drawn on the right of this control. The map uses the rest.</summary>
         public readonly SidePanel Side = new SidePanel();
-        public int SideWidth => Side.Open ? Math.Min(Math.Max((int)S(300), (int)(Width * 0.36)), Math.Max((int)S(240), Width - (int)S(160))) : 0;
+        public int SideWidth => Side.Open ? OpenSideWidth : 0;
+        int OpenSideWidth => Math.Min(Math.Max((int)S(300), (int)(Width * 0.36)), Math.Max((int)S(240), Width - (int)S(160)));
         /// <summary>Width left of the side panel: the map and, when docked, the video beside it.</summary>
         int UW => Math.Max(1, Width - SideWidth);
         /// <summary>Width of the map area.</summary>
@@ -1905,6 +1906,20 @@ namespace ArmaTakMap
         static readonly Color Chrome = Color.FromArgb(40, 200, 70);
         static readonly Color PillBg = Color.FromArgb(175, 20, 20, 20);
 
+        /// <summary>How many pinned tools a map this wide has room for, beside the menu button.</summary>
+        int BarRoom(int width)
+        {
+            float size = B(46), gap = B(10), x = width - size - B(8) - size - gap;
+            int n = 0;
+            while (n < TopTools.Count && x > B(Low ? 126 : 80)) { n++; x -= size + gap; }
+            return n;
+        }
+
+        /// <summary>The pinned tools the top bar shows while the side panel is open. A narrow window has no room for
+        /// them all, and then the first ones are left off.</summary>
+        public List<string> ToolsOnBarBesidePanel() =>
+            TopTools.Skip(TopTools.Count - BarRoom(Math.Max(1, Width - OpenSideWidth))).Select(t => t.Id).ToList();
+
         void DrawTopBar(Graphics g)
         {
             float size = B(46), gap = B(10), y = B(8);
@@ -1915,7 +1930,7 @@ namespace ArmaTakMap
             _buttons.Add((TapArea(menu, 46), "menu"));
             x -= size + gap;
             // Pinned tools right to left, in reverse so the first pinned is leftmost.
-            for (int i = TopTools.Count - 1; i >= 0 && x > B(Low ? 126 : 80); i--)
+            for (int i = TopTools.Count - 1, first = TopTools.Count - BarRoom(UW); i >= first; i--)
             {
                 var t = TopTools[i];
                 var r = new RectangleF(x, y, size, size);
