@@ -2058,6 +2058,9 @@ namespace ArmaTakMap
             return null;
         }
 
+        /// <summary>The extent (north, south, east, west) of the terrain the online map up was made for, or null.</summary>
+        public Func<double[]> OnlineExtent;
+
         /// <summary>Shows the imagery: its whole coverage when known, at a zoom where its tiles draw.</summary>
         public bool ZoomToImagery()
         {
@@ -2066,10 +2069,17 @@ namespace ArmaTakMap
             var b = img.Bounds;
             if (img is OnlineTileLayer)
             {
-                // Only where tiles have loaded is known: go there (or stay on you), at the source's first zoom.
-                if (Store?.Self == null && b != null) { FollowSelf = false; View.CenterLat = (b[0] + b[1]) / 2; View.CenterLon = (b[2] + b[3]) / 2; }
+                // An XML source states no extent, and b is only what has loaded so far. The terrain's extent comes
+                // first; without one, you, unless you are away from everything that has loaded.
+                var terrain = OnlineExtent?.Invoke();
+                var me = Store?.Self?.Event;
+                if (terrain != null) b = terrain;
+                else if (me != null && (b == null || (me.Lat <= b[0] && me.Lat >= b[1] && me.Lon <= b[2] && me.Lon >= b[3])))
+                {
+                    FollowSelf = true; View.CenterLat = me.Lat; View.CenterLon = me.Lon; b = null;
+                }
             }
-            else if (b != null) { FollowSelf = false; FitBounds(b[0], b[1], b[2], b[3]); }
+            if (b != null) { FollowSelf = false; FitBounds(b[0], b[1], b[2], b[3]); }
             if (img is TileLayerBase tl && View.Zoom < tl.MinZoom) View.Zoom = tl.MinZoom;
             Invalidate(); ViewChanged?.Invoke();
             return true;
