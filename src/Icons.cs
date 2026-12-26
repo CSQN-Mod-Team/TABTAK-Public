@@ -63,6 +63,10 @@ namespace ArmaTakMap
                         g.DrawPolygon(p, new[] { P(r, 0.5f, 0.12f + o), P(r, 0.92f, 0.32f + o), P(r, 0.5f, 0.52f + o), P(r, 0.08f, 0.32f + o) });
                     }
                     break;
+                case "video": // a video camera
+                    g.DrawRectangle(p, r.X + r.Width * 0.06f, r.Y + r.Height * 0.28f, r.Width * 0.56f, r.Height * 0.46f);
+                    g.DrawPolygon(p, new[] { P(r, 0.62f, 0.45f), P(r, 0.94f, 0.28f), P(r, 0.94f, 0.74f), P(r, 0.62f, 0.57f) });
+                    break;
                 case "contacts": // two people
                     g.DrawEllipse(p, RectangleF.FromLTRB(r.X + r.Width * 0.18f, r.Y + r.Height * 0.12f, r.X + r.Width * 0.46f, r.Y + r.Height * 0.40f));
                     g.DrawArc(p, RectangleF.FromLTRB(r.X + r.Width * 0.04f, r.Y + r.Height * 0.48f, r.X + r.Width * 0.60f, r.Y + r.Height * 1.10f), 180, 180);

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Linq;
 using System.Windows.Forms;
 
 namespace ArmaTakMap
@@ -68,6 +69,114 @@ namespace ArmaTakMap
                 }
                 catch (Exception ex) { AppLog.Info("Video: picture not saved: " + ex.Message); Toast("The picture could not be saved: " + ex.Message); }
             }
+        }
+
+        // ---------- the Videos page: every feed that is being sent right now ----------
+
+        /// <summary>Seconds between two questions about one stream, and how long an answer is believed.</summary>
+        const double VideoAskEvery = 5, VideoAnswerGood = 15;
+        const int VideoAsksAtOnce = 8;
+
+        class StreamCheck { public StreamState State; public DateTime Answered, Asked; public bool Asking; }
+
+        /// <summary>By stream address. Used on the window's thread only.</summary>
+        readonly Dictionary<string, StreamCheck> _streams = new Dictionary<string, StreamCheck>(StringComparer.Ordinal);
+        string _videosShown;
+
+        /// <summary>One row per stream address: aircraft crews and DCS stand-ins can put one stream on several items.</summary>
+        class VideoRow { public CotEvent Event; public int Items = 1; public bool Mine; }
+
+        List<VideoRow> VideoRows()
+        {
+            var rows = new Dictionary<string, VideoRow>(StringComparer.Ordinal);
+            void Add(CotEvent ev, bool mine)
+            {
+                if (ev?.Video == null) return;
+                if (rows.TryGetValue(ev.Video.Url, out var row)) row.Items++;
+                else rows[ev.Video.Url] = new VideoRow { Event = ev, Mine = mine };
+            }
+            Add(_store.Self?.Event, true);
+            foreach (var t in _store.Snapshot().OrderBy(t => t.Event.DisplayName, StringComparer.OrdinalIgnoreCase).ThenBy(t => t.Event.Uid, StringComparer.Ordinal))
+                if (t.Event.Uid != _store.SelfUid) Add(t.Event, false);
+            return rows.Values.ToList();
+        }
+
+        /// <summary>Asks the servers, in the background, about each stream that is due.</summary>
+        void CheckStreams(List<VideoRow> rows)
+        {
+            var now = DateTime.UtcNow;
+            int asking = _streams.Values.Count(c => c.Asking);
+            // The longest unasked first, so that every stream gets its turn when there are many.
+            foreach (var feed in rows.Select(r => r.Event.Video).Where(v => VideoProbe.CanCheck(v.Protocol))
+                                     .OrderBy(v => _streams.TryGetValue(v.Url, out var c) ? c.Asked : DateTime.MinValue).ToList())
+            {
+                string url = feed.Url;
+                if (!_streams.TryGetValue(url, out var check)) _streams[url] = check = new StreamCheck();
+                if (check.Asking || (now - check.Asked).TotalSeconds < VideoAskEvery) continue;
+                if (asking >= VideoAsksAtOnce) break;
+                check.Asking = true; check.Asked = now; asking++;
+                new System.Threading.Thread(() =>
+                {
+                    var state = VideoProbe.Check(feed);
+                    try { BeginInvoke((Action)(() => { check.State = state; check.Answered = DateTime.UtcNow; check.Asking = false; })); }
+                    catch (InvalidOperationException) { }   // the window has closed
+                }) { IsBackground = true }.Start();
+            }
+        }
+
+        /// <summary>What is known about a stream, or null while the first answer is awaited.</summary>
+        StreamState? StreamStateOf(VideoFeed v)
+        {
+            if (!VideoProbe.CanCheck(v.Protocol)) return StreamState.CannotCheck;
+            return _streams.TryGetValue(v.Url, out var c) && (DateTime.UtcNow - c.Answered).TotalSeconds < VideoAnswerGood ? c.State : (StreamState?)null;
+        }
+
+        /// <summary>Everything the page shows, in one line: the page is rebuilt only when this changes.</summary>
+        string VideosSignature(List<VideoRow> rows)
+            => string.Join("\n", rows.Select(r => r.Event.Uid + "|" + r.Event.Video.Url + "|" + VideoTitle(r.Event) + "|" + r.Items + "|" + StreamStateOf(r.Event.Video)));
+
+        void BuildVideosPage()
+        {
+            Side.Title = "Videos";
+            var rows = VideoRows();
+            CheckStreams(rows);
+            var live = rows.Where(r => StreamStateOf(r.Event.Video) == StreamState.Live).ToList();
+            var unsure = rows.Where(r => StreamStateOf(r.Event.Video) is StreamState s && s != StreamState.Live && s != StreamState.Off).ToList();
+            int waiting = rows.Count(r => StreamStateOf(r.Event.Video) == null), off = rows.Count(r => StreamStateOf(r.Event.Video) == StreamState.Off);
+
+            void Row(VideoRow row, bool accent, string note)
+            {
+                var ev = row.Event;
+                var v = ev.Video;
+                string title = VideoTitle(ev), uid = ev.Uid;
+                Side.Button("▶ " + title + (row.Mine ? " (you)" : row.Items > 1 ? " +" + (row.Items - 1) : ""), () => WatchVideo(v, title, uid), accent);
+                if (note != null) Side.Text(note, Color.Gray, 12);
+            }
+
+            Side.Heading("Streaming now");
+            foreach (var r in live) Row(r, true, null);
+            if (waiting > 0) Side.Text("Checking " + waiting + (waiting == 1 ? " feed…" : " feeds…"), Color.Gray, 12);
+            else if (live.Count == 0) Side.Text(rows.Count == 0
+                ? "Nothing on the map has a video feed. An aircraft or camera shows up here when ArmaTAK, DCS or the TAK Server puts a stream on it."
+                : "Nobody is streaming right now.");
+            if (unsure.Count > 0)
+            {
+                Side.Heading("Couldn't check");
+                foreach (var r in unsure)
+                    Row(r, false, StreamStateOf(r.Event.Video) == StreamState.NeedsLogin ? "The video server wants a login."
+                        : StreamStateOf(r.Event.Video) == StreamState.NoAnswer ? "No answer from " + r.Event.Video.Address + "."
+                        : "TABTAK can't tell whether this " + r.Event.Video.Protocol.ToUpperInvariant() + " stream is being sent.");
+            }
+            if (off > 0) Side.Text(off == 1 ? "1 other feed on the map isn't sending." : off + " other feeds on the map aren't sending.", Color.Gray, 12);
+            if (rows.Count > 0) Side.Text("This list updates by itself.", Color.Gray, 12);
+
+            _videosShown = VideosSignature(rows);
+            _refreshPage = () =>
+            {
+                var now = VideoRows();
+                CheckStreams(now);
+                if (VideosSignature(now) != _videosShown) ShowPageNow("videos");
+            };
         }
 
         /// <summary>Right-click / long-press on an item with a video feed: Watch video, Details.</summary>
