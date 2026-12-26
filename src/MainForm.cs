@@ -192,6 +192,7 @@ namespace ArmaTakMap
                 });
             T("basemap", "Maps", "layers", () => TogglePage("basemap"), () => _page == "basemap");
             T("contacts", "Contacts", "contacts", () => TogglePage("contacts"), () => _page == "contacts");
+            T("videos", "Videos", "video", () => TogglePage("videos"), () => _page == "videos");
             if (_settings.Chat)
             {
                 T("chat", "Chat", "chat", () => TogglePage("chat"), () => _page == "chat" || (_page ?? "").StartsWith("conv:", StringComparison.Ordinal) || (_page ?? "").StartsWith("group", StringComparison.Ordinal));
@@ -318,6 +319,7 @@ namespace ArmaTakMap
             {
                 case "menu": BuildMenuPage(); break;
                 case "contacts": BuildContactsPage(); break;
+                case "videos": BuildVideosPage(); break;
                 case "basemap": BuildBasemapPage(); break;
                 case "network": BuildNetworkPage(); break;
                 case "takserver": BuildTakServerPage(); break;
