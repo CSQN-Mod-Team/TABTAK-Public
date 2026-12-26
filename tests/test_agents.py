@@ -127,6 +127,18 @@ def seeing_each_other(a, b):
     drop(b, "agent-b", "merged", "stale", "unrelated")
     check("Nobody else" in tool(a, "who")[1], "who forgets deleted branches")
 
+    fresh(b, "squashed")
+    commit(b, {"src/Squashed.cs": "s\n"})
+    push(b)
+    before = tool(a, "who")[1]
+    fresh(b, "squasher")
+    git(b, "merge", "-q", "--squash", "squashed")
+    commit(b, {})
+    git(b, "push", "-q", "origin", "HEAD:refs/heads/main")
+    text = tool(a, "who")[1]
+    check("squashed" in before and "Nobody else" in text, "who leaves out a squash-merged branch", text)
+    drop(b, "squashed")
+
 
 def checking(a, b):
     def expect(files, code, has, what, *args):

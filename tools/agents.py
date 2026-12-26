@@ -118,6 +118,10 @@ def branches(days):
         if not base:
             unrelated += 1
             continue
+        # Squash or rebase merged: not an ancestor, but merging it would change nothing. Old git or a conflict: listed.
+        p = git("merge-tree", "--write-tree", MAIN, ref, ok=None)
+        if not p.returncode and p.stdout.split("\n")[0] == out("rev-parse", MAIN + "^{tree}"):
+            continue
         changes = diff(base, ref)
         notes = [(os.path.basename(p)[:-3], show(ref, p)) for s, p in changes if s == "A" and is_note(p)]
         changed = {p for _, p in changes if not is_note(p)}
