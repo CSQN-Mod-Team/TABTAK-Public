@@ -6,7 +6,7 @@
     <LangVersion>latest</LangVersion>
     <AssemblyName>TABTAK</AssemblyName>
     <RootNamespace>ArmaTakMap</RootNamespace>
-    <Version>0.11.1</Version>
+    <Version>0.11.0</Version>
     <!-- Shown in Explorer > Properties > Details: file version 0.8.9.0, product version 0.8.9. -->
     <FileVersion>$(Version).0</FileVersion>
     <AssemblyVersion>$(Version).0</AssemblyVersion>
@@ -55,13 +55,6 @@
   <ItemGroup>
     <EmbeddedResource Include="../CHANGELOG.md" LogicalName="ArmaTakMap.changelog.md" />
   </ItemGroup>
-  <!-- The EXE names no folder of the PC it was built on (the path of its .pdb did). The obj folder first: a build can
-       put it outside the project. -->
-  <Target Name="HideBuildFolders" BeforeTargets="CoreCompile" Condition="'$(Configuration)' == 'Release'">
-    <PropertyGroup>
-      <PathMap>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)'))=/_/obj/,$(MSBuildProjectDirectory)=/_/src</PathMap>
-    </PropertyGroup>
-  </Target>
   <!-- Optional private extras, left out of a public build (see PublicRelease above). -->
   <ItemGroup Condition="'$(PublicRelease)' != 'true'">
     <!-- Salkhad DTED level 2 (v0.8.8): derived from the Salkhad terrain. -->

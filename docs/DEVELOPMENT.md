@@ -78,12 +78,6 @@ that EXE, so they are on without being asked until the player turns one off; no 
 folder holds whatever the plugins hold, keys included, so it goes only where those may go, never into this repository
 or a release.
 
-**When the mod's folder moves** (Steam's library on another drive), `app\bundle-from.txt` follows it, or updates and
-`Elevation` would be lost. A start from the mod's folder that has nothing to install writes its own folder there. A
-start of the copy in `app`, finding the folder gone, looks for the same path from `steamapps` on in the libraries of
-Steam's `steamapps\libraryfolders.vdf` (`SteamPath` in the registry). A start has no log open yet, so what it did is
-left in `app\bundle-notes.txt` for the next TABTAK that opens its log.
-
 That copy never goes online. Three things make its updates easier (`src/Bundle.cs`, `src/BundleUi.cs`):
 
 - **Ready.** While TABTAK runs it looks at the mod's folder every 30 s. When another bundle is wholly there, a banner
