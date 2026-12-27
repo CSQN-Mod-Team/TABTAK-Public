@@ -12,7 +12,7 @@ static partial class Program
         var types = new (string Label, string Type)[]
         {
             ("MH47", "a-f-A-M-H-M"), ("MH60", "a-f-A-M-H-M"), ("DAP", "a-f-A-M-H-A"), ("AH6", "a-f-A-M-H-A"),
-            ("MH6", "a-f-A-M-H-U-L"), ("HH60", "a-f-A-M-H-H"), ("CV22", "a-f-A-M-F-L"), ("UH60", "a-f-A-M-H-U-M"),
+            ("MH6", "a-f-A-M-H-M"), ("HH60", "a-f-A-M-H-H"), ("CV22", "a-f-A-M-F-L"), ("UH60", "a-f-A-M-H-U-M"),
             ("MED60", "a-f-A-M-H-O"), ("CH47", "a-f-A-M-H-C-H"), ("CH53", "a-f-A-M-H-C-H"), ("AH64", "a-f-A-M-H-A"),
             ("AH1Z", "a-f-A-M-H-A"), ("UH1Y", "a-f-A-M-H-U-M"), ("UH80", "a-f-A-M-H-U-M"), ("AH99", "a-f-A-M-H-A"),
             ("UH1H", "a-f-A-M-H-U-L"), ("B412", "a-f-A-M-H-U-L"), ("CH49", "a-f-A-M-H-C-M"), ("PO30", "a-f-A-M-H-U-L"),
@@ -57,10 +57,10 @@ static partial class Program
                 var sign = Symbols.ForVehicle(type, t.Item2);
                 return sign != null && sign != Symbols.For(type);
             }));
-        foreach (var label in new[] { "MH60", "MH47" })
+        foreach (var label in new[] { "MH6", "MH60", "MH47" })
             Check(area, label + " has the special operations sign with its weight, in every affiliation", () => "fhnu".All(a =>
             {
-                string type = "a-" + a + "-A-M-H-M", weight = label == "MH60" ? "M" : "H";
+                string type = "a-" + a + "-A-M-H-M", weight = label == "MH6" ? "L" : label == "MH60" ? "M" : "H";
                 var sign = Symbols.ForVehicle(type, label);
                 return sign != null && sign != Symbols.For(type) && Symbols.VehicleSignKey(type, label).EndsWith("|X-A-MHM" + weight + "--");
             }));

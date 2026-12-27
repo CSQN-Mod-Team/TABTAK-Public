@@ -52,9 +52,10 @@ for (const m of fs.readFileSync(path.join(src,'src/lettersidc/sidc/tactical-poin
       const gun = inside(a, 'EWA---'), missile = inside(a, 'EWMA--');
       const beside = (part, x) => '<g transform="translate(' + x + ' 100) scale(0.9) translate(-100 -100)">' + part.icon + '</g>';
       await draw(a.toLowerCase() + '|X-G-2S6---', 'S' + a + 'GPE-----', gun.frame + beside(gun, 83) + beside(missile, 117) + '</svg>');
-      // A special operations helicopter with its weight: the M of S-A-MHUM or the H of S-A-MHCH under the rotor.
+      // A special operations helicopter with its weight: the L of S-A-MHUL, the M of S-A-MHUM or the H of S-A-MHCH
+      // under the rotor.
       const sof = 'S' + a + 'APMHM---';
-      for (const [weight, from] of [['M', 'MHUM--'], ['H', 'MHCH--']]) {
+      for (const [weight, from] of [['L', 'MHUL--'], ['M', 'MHUM--'], ['H', 'MHCH--']]) {
         const mark = make('S' + a + 'AP' + from).asSVG().match(new RegExp('<text [^>]*>' + weight + '</text>'));
         if (!mark) throw new Error('no ' + weight + ' in ' + from);
         await draw(a.toLowerCase() + '|X-A-MHM' + weight + '--', sof, make(sof).asSVG().replace('</svg>', () => mark[0] + '</svg>'));
