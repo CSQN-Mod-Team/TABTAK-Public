@@ -6,3 +6,4 @@
 - **Vehicles.** With the next ArmaTAK you merge into the vehicle you get in: it is one symbol, its commander's.
   Passengers stay on the Contacts list and can be messaged; in someone else's vehicle your TABTAK tells the TAK
   Server you are there without saying where.
+- **Everybody should update.** Older versions can draw a passenger's trail to 0,0.
