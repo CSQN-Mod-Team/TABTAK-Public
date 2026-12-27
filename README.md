@@ -1,4 +1,4 @@
-# TABTAK (v0.11.0)
+# TABTAK (v0.12.0)
 
 A small Windows Cursor-on-Target (CoT) map client for Arma 3. It listens for the CoT that the
 **ArmaTAK** mod sends and draws it on a map, and it runs as an app inside **Rabbit Field Tablet**.
@@ -142,7 +142,7 @@ Everything, the panel included, is drawn by the one map control: Field Tablet sh
 not panels built from ordinary Windows buttons.
 
 - **Top right:** a row of tool icons. The **≡** button at the far right opens the side menu.
-- **Side menu:** shows every tool. Tools that aren't on the top bar are always here.
+- **Side menu:** shows the tools that aren't on the top bar, or that a narrow window has no room for there.
   **Edit top bar…** (or Settings → Choose top-bar tools) lets you tap tools onto or off the top bar.
   The choice is saved.
 - **Tools:** Maps (online sources, imagery, elevation), Contacts, Labels, Trails, Elevation,
