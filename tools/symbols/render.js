@@ -29,11 +29,11 @@ for (const m of fs.readFileSync(path.join(src,'src/lettersidc/sidc/tactical-poin
       if (!svg.startsWith(frame)) throw new Error('frame differs: ' + a + id);
       return { frame, icon: svg.slice(frame.length, -6) };
     };
-    const draw = async (key, a, svg) => {
+    const draw = async (key, base, svg) => {
       const img = new Image();
       img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
       await img.decode();
-      const s = make('S' + a + 'GPE-----'), o = s.getAnchor(), z = s.getSize();
+      const s = make(base), o = s.getAnchor(), z = s.getSize();
       const c = document.createElement('canvas');
       c.width = z.width; c.height = z.height;
       c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
@@ -46,12 +46,19 @@ for (const m of fs.readFileSync(path.join(src,'src/lettersidc/sidc/tactical-poin
       for (const id of ids.filter(i => /^S-G-EW[OX]/.test(i))) {
         const { frame, icon } = inside(a, id.slice(4));
         // Moved up and made smaller as the SP howitzer's gun is.
-        await draw(a.toLowerCase() + '|X' + id.slice(1), a, frame + '<g transform="translate(20,5) scale(0.8)">' + icon + '</g>' + tracks + '</svg>');
+        await draw(a.toLowerCase() + '|X' + id.slice(1), 'S' + a + 'GPE-----', frame + '<g transform="translate(20,5) scale(0.8)">' + icon + '</g>' + tracks + '</svg>');
       }
       // A vehicle with both AA guns and AA missiles: the two signs side by side in one frame.
       const gun = inside(a, 'EWA---'), missile = inside(a, 'EWMA--');
       const beside = (part, x) => '<g transform="translate(' + x + ' 100) scale(0.9) translate(-100 -100)">' + part.icon + '</g>';
-      await draw(a.toLowerCase() + '|X-G-2S6---', a, gun.frame + beside(gun, 83) + beside(missile, 117) + '</svg>');
+      await draw(a.toLowerCase() + '|X-G-2S6---', 'S' + a + 'GPE-----', gun.frame + beside(gun, 83) + beside(missile, 117) + '</svg>');
+      // A special operations helicopter with its weight: the M of S-A-MHUM or the H of S-A-MHCH under the rotor.
+      const sof = 'S' + a + 'APMHM---';
+      for (const [weight, from] of [['M', 'MHUM--'], ['H', 'MHCH--']]) {
+        const mark = make('S' + a + 'AP' + from).asSVG().match(new RegExp('<text [^>]*>' + weight + '</text>'));
+        if (!mark) throw new Error('no ' + weight + ' in ' + from);
+        await draw(a.toLowerCase() + '|X-A-MHM' + weight + '--', sof, make(sof).asSVG().replace('</svg>', () => mark[0] + '</svg>'));
+      }
     }
     return r;
   }, { ids: [...ids], size });

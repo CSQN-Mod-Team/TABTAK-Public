@@ -57,6 +57,16 @@ static partial class Program
                 var sign = Symbols.ForVehicle(type, t.Item2);
                 return sign != null && sign != Symbols.For(type);
             }));
+        foreach (var label in new[] { "MH60", "MH47" })
+            Check(area, label + " has the special operations sign with its weight, in every affiliation", () => "fhnu".All(a =>
+            {
+                string type = "a-" + a + "-A-M-H-M", weight = label == "MH60" ? "M" : "H";
+                var sign = Symbols.ForVehicle(type, label);
+                return sign != null && sign != Symbols.For(type) && Symbols.VehicleSignKey(type, label).EndsWith("|X-A-MHM" + weight + "--");
+            }));
+        Check(area, "the DAP, and another helicopter type, keep the 2525C symbol", () =>
+            Symbols.ForVehicle("a-f-A-M-H-A", "DAP") == null && Symbols.ForVehicle("a-f-A-M-H-M", "DAP") == null &&
+            Symbols.ForVehicle("a-f-A-M-H-U-M", "MH60") == null);
         Check(area, "the own signs need a label, and the 2S6's needs its label", () =>
             Symbols.ForVehicle("a-f-G-E-W-X-L", "") == null && Symbols.ForVehicle("a-f-G-E-W-M-A", "M6") == null &&
             Symbols.ForVehicle("a-f-G-E-W-H-M-S", "M109") == null && Symbols.ForVehicle("a-f-A-M-H-A", "AH64") == null);
