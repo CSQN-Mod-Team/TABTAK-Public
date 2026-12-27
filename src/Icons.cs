@@ -67,6 +67,14 @@ namespace ArmaTakMap
                     g.DrawRectangle(p, r.X + r.Width * 0.06f, r.Y + r.Height * 0.28f, r.Width * 0.56f, r.Height * 0.46f);
                     g.DrawPolygon(p, new[] { P(r, 0.62f, 0.45f), P(r, 0.94f, 0.28f), P(r, 0.94f, 0.74f), P(r, 0.62f, 0.57f) });
                     break;
+                case "checklist": // a sheet with two ticked lines
+                    g.DrawRectangle(p, r.X + r.Width * 0.14f, r.Y + r.Height * 0.08f, r.Width * 0.72f, r.Height * 0.84f);
+                    foreach (var y in new[] { 0.34f, 0.64f })
+                    {
+                        g.DrawLines(p, new[] { P(r, 0.25f, y), P(r, 0.32f, y + 0.08f), P(r, 0.43f, y - 0.08f) });
+                        g.DrawLine(p, P(r, 0.53f, y), P(r, 0.74f, y));
+                    }
+                    break;
                 case "contacts": // two people
                     g.DrawEllipse(p, RectangleF.FromLTRB(r.X + r.Width * 0.18f, r.Y + r.Height * 0.12f, r.X + r.Width * 0.46f, r.Y + r.Height * 0.40f));
                     g.DrawArc(p, RectangleF.FromLTRB(r.X + r.Width * 0.04f, r.Y + r.Height * 0.48f, r.X + r.Width * 0.60f, r.Y + r.Height * 1.10f), 180, 180);
