@@ -450,7 +450,7 @@ namespace ArmaTakMap
             foreach (var tr in tracks)
             {
                 var t = tr.Event;
-                string dist = self != null && self.Uid != t.Uid ? GeoMath.FormatDistance(GeoMath.Distance(self.Lat, self.Lon, t.Lat, t.Lon)) : "";
+                string dist = self != null && self.Uid != t.Uid && !t.NoPosition ? GeoMath.FormatDistance(GeoMath.Distance(self.Lat, self.Lon, t.Lat, t.Lon)) : "";
                 string type = MapView.Describe(t.Type);
                 int bracket = type.IndexOf("  [");
                 if (bracket > 0) type = type.Substring(0, bracket);
@@ -492,10 +492,10 @@ namespace ArmaTakMap
             if (NavItem(t.Event) is (string Label, Action Run) nav) Side.Button(nav.Label, nav.Run, _map.IsNavTarget(t.Event.Uid));   // v0.9.46
             var text = Side.Text("", Color.Gainsboro, 14);
             string uid = t.Event.Uid;
-            Side.Button("Centre on map", () =>
+            if (!t.Event.NoPosition) Side.Button("Centre on map", () =>
             {
                 var tt = _store.Snapshot().FirstOrDefault(x => x.Event.Uid == uid);
-                if (tt != null) { _map.FollowSelf = false; _map.CenterOn(tt.Event.Lat, tt.Event.Lon); }
+                if (tt != null && !tt.Event.NoPosition) { _map.FollowSelf = false; _map.CenterOn(tt.Event.Lat, tt.Event.Lon); }
             });
             if (!nineLine && t.Package != MinePackage && uid != _store.SelfUid && (t.Event.Type.StartsWith("a-h", StringComparison.Ordinal) || t.Event.IsSpi || t.Event.Type.StartsWith("b-m-p-s-m", StringComparison.Ordinal)) && !t.Event.IsDrawing)
                 Side.Button("9-line on this…", () => { var tt = _store.Snapshot().FirstOrDefault(x => x.Event.Uid == uid)?.Event ?? t.Event; NewNineLine(tt); ShowPage("nineline"); });
@@ -2407,8 +2407,7 @@ namespace ArmaTakMap
             if (DateTime.UtcNow - _takChosenAt > TimeSpan.FromSeconds(2)) UseTakServer();
             // On the TAK Server, our position goes there too, so TAK users and Zeus see us.
             // A new connection gets it at once: that is how the server learns who we are.
-            // Aboard someone else's vehicle the vehicle stands for us, so our own position stays off the server.
-            if (_tak.Connected && _store.Self?.Event is CotEvent me && !me.Aboard && (_tak.RegisteredUid == null || DateTime.UtcNow - _takSelfSent > TimeSpan.FromSeconds(5)))
+            if (_tak.Connected && _store.Self?.Event is CotEvent me && (_tak.RegisteredUid == null || DateTime.UtcNow - _takSelfSent > TimeSpan.FromSeconds(5)))
             {
                 _takSelfSent = DateTime.UtcNow;
                 _tak.SendSelf(me.Uid, TakFraming.SelfReport(me, MyName, Settings.AppVersion));

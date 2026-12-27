@@ -451,7 +451,9 @@ namespace ArmaTakMap
                     t.ExpiresUtc = source == FeedRole.Self || ev.IsLive ? now + life : DateTime.MaxValue;
                     t.Source = source;
                     t.Package = null;
-                    if (moved && !ev.IsDrawing && ev.Type.StartsWith("a-", StringComparison.Ordinal))
+                    // A contact with no position (aboard a vehicle) has no trail, to it or from it.
+                    if (ev.NoPosition || (t.Trail.Count > 0 && t.Trail[t.Trail.Count - 1].Lat == 0 && t.Trail[t.Trail.Count - 1].Lon == 0)) t.Trail.Clear();
+                    if (moved && !ev.NoPosition && !ev.IsDrawing && ev.Type.StartsWith("a-", StringComparison.Ordinal))
                     {
                         t.Trail.Add(new GeoPoint(ev.Lat, ev.Lon));
                         if (t.Trail.Count > TrailLength) t.Trail.RemoveAt(0);

@@ -22,6 +22,8 @@ static partial class Program
         Check(area, "in a vehicle, ArmaTAK's marks are read and not drawn", () =>
             own("a-f-A-M-H", "VEHICLE") is CotEvent v && v.InVehicle && !v.Aboard && v.SymbolWords == "" &&
             own("a-f-G-U-C-I", "ABOARD") is CotEvent a && a.Aboard && !a.InVehicle && a.SymbolWords == "");
+        Check(area, "aboard, the report to a TAK Server is a contact with no position", () =>
+            CotParser.Parse(TakFraming.SelfReport(own("a-f-G-U-C-I", "ABOARD"), "Me", "1")).Single() is CotEvent r && r.NoPosition && r.Callsign == "Me" && !MapView.Drawable(r));
 
         if (Map.Side.Open) { Call(Form, "ClosePanel"); Pump(200); }
         Map.FollowSelf = false;

@@ -3,5 +3,6 @@
 - **Unit symbols.** With the next ArmaTAK, people on foot get a symbol from their callsign: TACP, SOF, SOF
   reconnaissance, SOF CSAR and troop headquarters.
 - **My symbol.** Settings > Player symbols: pick your own symbol instead of the one your callsign gives.
-- **Vehicles.** With the next ArmaTAK you merge into the vehicle you get in: it is one symbol, its commander's. In
-  someone else's vehicle your TABTAK stops sending your position to the TAK Server until you get out.
+- **Vehicles.** With the next ArmaTAK you merge into the vehicle you get in: it is one symbol, its commander's.
+  Passengers stay on the Contacts list and can be messaged; in someone else's vehicle your TABTAK tells the TAK
+  Server you are there without saying where.

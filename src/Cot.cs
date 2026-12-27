@@ -31,9 +31,11 @@ namespace ArmaTakMap
         /// <summary>Words added to the symbol (UnitSymbol), e.g. "SOF HQ". "" for none.</summary>
         public string SymbolWords = "";
         /// <summary>Our own position in a vehicle, as ArmaTAK says it (never drawn as words). InVehicle: we command it,
-        /// and the type is the vehicle's. Aboard: someone else does, and we have merged into it, so we don't report
-        /// ourselves to a TAK Server.</summary>
+        /// and the type is the vehicle's. Aboard: someone else does, and we have merged into it, so our report to a
+        /// TAK Server carries no position (NoPosition).</summary>
         public bool InVehicle, Aboard;
+        /// <summary>0, 0: a contact with no position. It is listed and can be messaged, and is never drawn.</summary>
+        public bool NoPosition => Lat == 0 && Lon == 0;
         public double Course = double.NaN, Speed = double.NaN;
         public List<GeoPoint> Points = new List<GeoPoint>();
         public bool Closed;
