@@ -112,6 +112,8 @@ namespace ArmaTakMap
         public bool TeamDots = false;
         /// <summary>The player's own team colour and role (TeamDots names); "" = as the mission gives them.</summary>
         public string MyTeam = "", MyRole = "";
+        /// <summary>The symbol the player picked for themselves (UnitSymbol values); "" = by callsign.</summary>
+        public string MySymbol = "";
         /// <summary>Show our own position as its 2525C symbol instead of the blue dot.</summary>
         public bool OwnSymbol = false;
         /// <summary>v0.9.28: folder of plugins (one folder each, with a plugin.json); empty = Plugins beside TABTAK.exe.</summary>
@@ -319,6 +321,7 @@ namespace ArmaTakMap
             s.IconPackSymbols = B("IconPackSymbols", s.IconPackSymbols);
             s.TeamDots = B("TeamDots", s.TeamDots); s.OwnSymbol = B("OwnSymbol", s.OwnSymbol);
             s.MyTeam = ArmaTakMap.TeamDots.Colour(Str("MyTeam", s.MyTeam)); s.MyRole = ArmaTakMap.TeamDots.Role(Str("MyRole", s.MyRole));
+            s.MySymbol = UnitSymbol.Valid(Str("MySymbol", s.MySymbol));
             s.PluginFolder = Environment.ExpandEnvironmentVariables(Str("PluginFolder", s.PluginFolder)).Trim();
             s.PluginsApprovedOnly = B("PluginsApprovedOnly", s.PluginsApprovedOnly);
             s.PluginDevMode = B("PluginDevMode", s.PluginDevMode);
@@ -491,6 +494,7 @@ namespace ArmaTakMap
                     "# Your own team colour and role, e.g. Cyan and Medic; empty = as the mission gives them",
                     "MyTeam=" + MyTeam,
                     "MyRole=" + MyRole,
+                    "MySymbol=" + MySymbol,
                     "# Show your own position as its 2525C symbol instead of the blue dot",
                     "OwnSymbol=" + (OwnSymbol ? "true" : "false"),
                     "# Plugins (one folder each with a plugin.json; turned on one by one under Settings > Plugins); empty = Plugins beside TABTAK.exe",

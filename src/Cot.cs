@@ -28,6 +28,8 @@ namespace ArmaTakMap
         public string Callsign = "";
         public string Remarks = "";
         public string GroupName = "", GroupRole = "";
+        /// <summary>Words added to the symbol (UnitSymbol), e.g. "SOF HQ". "" for none.</summary>
+        public string SymbolWords = "";
         public double Course = double.NaN, Speed = double.NaN;
         public List<GeoPoint> Points = new List<GeoPoint>();
         public bool Closed;
@@ -256,6 +258,8 @@ namespace ArmaTakMap
                 if (c != null) { ev.Callsign = (string)c.Attribute("callsign") ?? ""; ev.Endpoint = (string)c.Attribute("endpoint"); }
                 var g = det.Element("__group");
                 if (g != null) { ev.GroupName = (string)g.Attribute("name") ?? ""; ev.GroupRole = (string)g.Attribute("role") ?? ""; }
+                var words = ((string)det.Element("__tabtak_symbol")?.Attribute("text") ?? "").Trim();
+                if (words.Length <= 16) ev.SymbolWords = words;
                 var t = det.Element("track");
                 if (t != null) { ev.HasTrack = true; ev.Course = D(t, "course"); ev.Speed = D(t, "speed"); }
                 var tv = det.Element("takv");

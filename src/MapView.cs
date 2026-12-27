@@ -1592,11 +1592,7 @@ namespace ArmaTakMap
             string top = (echelon + (f.Length > 0 ? " " + f : "")).Trim();
             // The frame fills the middle of the milsymbol image; leave its stroke margin.
             var frame = RectangleF.Inflate(dest, -dest.Width * 0.06f, -dest.Height * 0.06f);
-            if (sidc[10] == 'A')
-                using (var halo = new Pen(Color.FromArgb(alpha * 235 / 255, 255, 255, 255), S(4f)))
-                using (var pen = new Pen(Color.FromArgb(alpha, 10, 10, 10), S(1.4f)))
-                    foreach (var pn in new[] { halo, pen })
-                        g.DrawLine(pn, frame.Left, frame.Bottom - S(1), frame.Left, frame.Bottom + frame.Height * 0.9f);
+            if (sidc[10] == 'A') DrawStaff(g, frame, alpha);
             if (top.Length == 0) return;
             using (var font = new Font("Segoe UI", S(10), FontStyle.Bold, GraphicsUnit.Pixel))
             using (var halo = new SolidBrush(Color.FromArgb(alpha * 235 / 255, 255, 255, 255)))
@@ -1616,12 +1612,13 @@ namespace ArmaTakMap
         {
             // A 2525C SIDC (<__milsym id>) is more exact than the CoT type, and covers single-point
             // tactical graphics such as decision points (sent as a-u-G markers).
-            var sym = (e.DrawnSidc != null ? Symbols.ForSidc(e.DrawnSidc) : null) ?? Symbols.For(e.Type);
+            var sym = (e.DrawnSidc != null ? Symbols.ForSidc(e.DrawnSidc) : null) ?? Symbols.For(UnitSymbol.DrawType(e));
             if (sym != null)
             {
                 float k = S(SymbolScale);
                 var dest = DrawIcon(g, sym.Image, new RectangleF(p.X - sym.Anchor.X * k, p.Y - sym.Anchor.Y * k, sym.Image.Width * k, sym.Image.Height * k), alpha);
                 DrawAmplifiers(g, e, dest, alpha);
+                DrawSymbolWords(g, e, dest, alpha);
                 return;
             }
             char aff = e.Affiliation;

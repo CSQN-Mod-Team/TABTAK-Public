@@ -1085,6 +1085,7 @@ namespace ArmaTakMap
             // v0.9.35: the pilot's TGP stream ArmaTAK put on our own position goes on with our PLI, so TAK users can
             // open it from our icon.
             if (self.Video != null && VideoFeed.IsSafe(self.Video)) sb.Append(self.Video.ToDetailXml(self.Uid, callsign));
+            if (!self.ManualFix && self.SymbolWords != "") sb.Append($"<__tabtak_symbol text=\"{X(self.SymbolWords)}\"/>");
             sb.Append("<__tabtak/></detail></event>");
             return sb.ToString();
         }
