@@ -1613,13 +1613,15 @@ namespace ArmaTakMap
         {
             // A 2525C SIDC (<__milsym id>) is more exact than the CoT type, and covers single-point
             // tactical graphics such as decision points (sent as a-u-G markers).
-            var sym = (e.DrawnSidc != null ? Symbols.ForSidc(e.DrawnSidc) : null) ?? Symbols.For(UnitSymbol.DrawType(e));
+            var sym = (e.DrawnSidc != null ? Symbols.ForSidc(e.DrawnSidc) : null) ?? Symbols.ForVehicle(UnitSymbol.DrawType(e), e.VehicleLabel)
+                ?? Symbols.For(UnitSymbol.DrawType(e));
             if (sym != null)
             {
                 float k = S(SymbolScale);
                 var dest = DrawIcon(g, sym.Image, new RectangleF(p.X - sym.Anchor.X * k, p.Y - sym.Anchor.Y * k, sym.Image.Width * k, sym.Image.Height * k), alpha);
                 DrawAmplifiers(g, e, dest, alpha);
                 DrawSymbolWords(g, e, dest, alpha);
+                DrawVehicleLabel(g, e, dest, alpha);
                 return;
             }
             char aff = e.Affiliation;

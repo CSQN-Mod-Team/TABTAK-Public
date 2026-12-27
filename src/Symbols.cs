@@ -11,7 +11,7 @@ namespace ArmaTakMap
     /// resource symbols.bin (see tools/symbols). A CoT type such as a-f-G-U-C-I maps to the 2525C letter SIDC
     /// S F G P UCI---; if that exact function has no symbol, the nearest parent function is used.
     /// </summary>
-    public static class Symbols
+    public static partial class Symbols
     {
         public class Symbol { public Bitmap Image; public PointF Anchor; public bool FromPack; }
 

@@ -3865,6 +3865,7 @@ static partial class Program
         ExCheckChecks();   // TAK Server checklists
         TeamDotChecks();
         UnitSymbolChecks();
+        VehicleSymbolChecks();
         NavMeasureChecks();
         RepaintChecks();
         ManualPositionChecks();
