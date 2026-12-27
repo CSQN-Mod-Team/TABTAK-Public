@@ -34,7 +34,7 @@ TABTAK brings no map server, account or terrain heights. A plugin can (`provides
 | Messages in | `Network` (UDP and the track store), `Cot`, `DataPackage` |
 | Messages out | `Outbound` |
 | TAK Server | `TakServer`, `TakHealth`, `MissionAccount`, `ClientCert` |
-| Checklists (ExCheck on the TAK Server) | `ExCheck` (the calls and the XML), `ExCheckUi` (the pages) |
+| Checklists (ExCheck on the TAK Server) | `ExCheck` (the calls and the XML), `ExCheckUi` (the pages), `ExCheckTable` (the table) |
 | Maps | `MapSync`, `OnlineTiles`, `MbTiles`, `GeoRaster`, `Terrain`, `OtherTerrains` |
 | Heights | `TerrainElevation`, `CombinedElevation`, `Geoid` |
 | Coordinates and grids | `Geo`, `MgrsGrid`, `GarsGrid`, `Magnetic` |

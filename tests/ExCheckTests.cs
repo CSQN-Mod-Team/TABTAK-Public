@@ -41,6 +41,12 @@ static class ExCheckTests
         check(csv[0] == ",Task" && csv[1].StartsWith(",type=ShortString|") && csv[2] == "break=true|bgcolor=#2C3E50,Before we go" && csv[3] == ",Radios; both nets" && csv[4] == ",Say 'ready'", "checklists: a plain list becomes the server's CSV");
         const string own = ",Task,Who\n,type=ShortString,type=ShortString|editable=true\n,a,b\n";
         check(ExCsv.ToServer(own) == own, "checklists: a CSV already in the server's form is left alone");
+        // A spreadsheet of the execution-table kind: "Condition" over two columns, wrapped and quoted cells.
+        var sheet = ExCsv.ToServer("CONDITION,,TIME (L) NLT,HH,ORIGINATOR,NET,\r\nAMBER,\"Vehicles loaded,\nall of them\",19:05,-00:15,A1,MAIN,\r\nPhase two:,,,,,,\r\nBRONZE,Move,19:20,H,A2,MAIN,\r\n", true).Split('\n');
+        check(sheet[0] == ",Code word,CONDITION,TIME (L) NLT,HH,ORIGINATOR,NET", "checklists: the spreadsheet's columns, the merged one split (" + sheet[0] + ")");
+        check(sheet[2] == ",AMBER,Vehicles loaded; all of them,19:05,-00:15,A1,MAIN" && sheet[3] == "break=true|bgcolor=#2C3E50,Phase two,,,,," && sheet[4] == ",BRONZE,Move,19:20,H,A2,MAIN", "checklists: its rows");
+        check(ExCsv.ToServer("Condition\tTime\nReady\t19:00\n").StartsWith(",Condition,Time\n"), "checklists: rows pasted from a spreadsheet, told by the Condition column");
+
         int bad = 0;
         foreach (var s in new[] { "", "Only a heading:", ",Task\n,type=ShortString" })
             try { ExCsv.ToServer(s); } catch (FormatException) { bad++; }

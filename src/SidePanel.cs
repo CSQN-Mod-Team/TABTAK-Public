@@ -44,7 +44,11 @@ namespace ArmaTakMap
         public bool AtBottom => Scroll >= MaxScroll - S(4);
         readonly Dictionary<string, Bitmap> _icons = new Dictionary<string, Bitmap>();
 
-        public void Clear() { Items.Clear(); Focused = null; PinFrom = -1; }
+        /// <summary>A page that needs more room than the usual panel asks for this many unscaled pixels (a table); 0 =
+        /// the usual width. It takes no more than the window has.</summary>
+        public float Wide;
+
+        public void Clear() { Items.Clear(); Focused = null; PinFrom = -1; Wide = 0; }
 
         public T Add<T>(T item) where T : PanelItem { Items.Add(item); return item; }
         public void Heading(string text) => Add(new HeadingItem { Text = text });

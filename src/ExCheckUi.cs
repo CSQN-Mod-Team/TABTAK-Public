@@ -16,9 +16,9 @@ namespace ArmaTakMap
         public string Text = "", Sub = "";
         public bool Done, Late;
         public Action Tick, Open;
-        public RectangleF Box { get; private set; }
+        public RectangleF Box { get; protected set; }
 
-        static float BoxColumn(SidePanel p) => p.S(36);
+        protected static float BoxColumn(SidePanel p) => p.S(36);
 
         public override float Measure(Graphics g, SidePanel p, float width)
         {
@@ -218,7 +218,7 @@ namespace ArmaTakMap
             if (ExReady && !ExReadOnly)
             {
                 Side.Button("Add a template from a file…", ExAddTemplate);
-                Side.Text("A text file with one task on each line (end a line with : to make it a heading), or an ExCheck CSV. Everyone in your groups can use it.", Color.Gray, 12);
+                Side.Text("A spreadsheet saved as CSV, its first row naming the columns (such as Condition, Time (L) NLT, HH, Originator, Net), or a text file with one task on each line. Everyone in your groups can use it.", Color.Gray, 12);
             }
             Side.Button("◀ Checklists", () => ExOpen("excheck"));
         }
@@ -242,8 +242,12 @@ namespace ArmaTakMap
                 Side.Button("Start checklist", () => ExStart(uid, name.Value.Trim().Length > 0 ? name.Value.Trim() : t.Title, t.Description), true);
             }
             Side.Heading("Tasks");
+            var table = ExTable.For(t, tick: false);
+            if (table != null) { Side.Wide = ExTable.PanelWidth; Side.Add(new ExHeaderItem { Table = table }); }
             foreach (var task in t.Tasks)
-                if (task.IsHeading) Side.Text(task.HeadingText, Color.White);
+                if (table != null)
+                    Side.Add(task.IsHeading ? new ExBandItem { Text = task.HeadingText } : (PanelItem)new ExRowItem { Table = table, Cells = task.Values, Text = task.Title });
+                else if (task.IsHeading) Side.Text(task.HeadingText, Color.White);
                 else Side.Text("• " + task.Title, Color.Silver, 12);
             if (ExReady && !ExReadOnly)
             {
@@ -269,23 +273,24 @@ namespace ArmaTakMap
             if (c.Description.Length > 0) Side.Text(c.Description, Color.Silver, 12);
             Side.Text(ExProgress(c), Color.White);
             var now = DateTime.UtcNow;
+            var table = ExTable.For(c, tick: true);
+            if (table != null) { Side.Wide = ExTable.PanelWidth; Side.Add(new ExHeaderItem { Table = table }); }
             foreach (var task in c.Tasks)
             {
-                if (task.IsHeading) { Side.Heading(task.HeadingText); continue; }
+                if (task.IsHeading) { if (table != null) Side.Add(new ExBandItem { Text = task.HeadingText }); else Side.Heading(task.HeadingText); continue; }
                 var t = task;
                 bool saving = _exSaving.Contains(uid + "|" + t.Uid);
-                Side.Add(new ExTaskItem
-                {
-                    Text = t.Title, Done = t.Done, Late = t.Overdue(now) || t.Status == ExTask.CompleteLate,
-                    Sub = saving ? "Saving…" : ExTaskNote(t, now),
-                    Tick = ExReadOnly || !ExReady ? (Action)null : () => ExSave(uid, t, x => x.Done ? x.Reopened() : x.Completed(MyName, DateTime.UtcNow)),
-                    Open = () =>
+                var row = table != null ? new ExRowItem { Table = table, Cells = t.Values } : new ExTaskItem();
+                Side.Add(row);
+                row.Text = t.Title; row.Done = t.Done; row.Late = t.Overdue(now) || t.Status == ExTask.CompleteLate;
+                row.Sub = saving ? "Saving…" : ExTaskNote(t, now);
+                row.Tick = ExReadOnly || !ExReady ? (Action)null : () => ExSave(uid, t, x => x.Done ? x.Reopened() : x.Completed(MyName, DateTime.UtcNow));
+                row.Open = () =>
                     {
                         _exScroll[uid] = Side.Scroll;
                         foreach (var k in _exDraft.Keys.Where(k => k.StartsWith(t.Uid + "|", StringComparison.Ordinal)).ToList()) _exDraft.Remove(k);
                         ExOpen("excheck-task:" + uid + "|" + t.Uid);
-                    },
-                });
+                };
             }
             if (ExReady && !ExReadOnly)
             {
@@ -426,7 +431,7 @@ namespace ArmaTakMap
 
         void ExAddTemplate()
         {
-            using (var dlg = new OpenFileDialog { Title = "Add a checklist template", Filter = "Checklists (text or CSV)|*.csv;*.txt|All files|*.*" })
+            using (var dlg = new OpenFileDialog { Title = "Add a checklist template", Filter = "Checklists (CSV or text)|*.csv;*.tsv;*.txt|All files|*.*" })
                 if (dlg.ShowDialog(this) == DialogResult.OK) ExAddTemplate(dlg.FileName);
         }
 
@@ -437,7 +442,8 @@ namespace ArmaTakMap
             try
             {
                 if (new FileInfo(file).Length > 1 << 20) throw new FormatException("The file is too large for a checklist.");
-                csv = ExCsv.ToServer(File.ReadAllText(file));
+                string ext = Path.GetExtension(file).ToLowerInvariant();
+                csv = ExCsv.ToServer(File.ReadAllText(file), ext == ".csv" || ext == ".tsv");
             }
             catch (Exception ex) { Toast("Not added: " + ex.Message, "Checklist template not added."); return; }
             ExRun(server =>

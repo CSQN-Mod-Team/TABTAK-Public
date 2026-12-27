@@ -257,7 +257,7 @@ namespace ArmaTakMap
         /// form (row 2 starts each column with "type="), and returns the server's form. Throws FormatException with a
         /// message for the user.
         /// </summary>
-        public static string ToServer(string text)
+        public static string ToServer(string text, bool spreadsheet = false)
         {
             var lines = (text ?? "").TrimStart('\uFEFF').Replace("\r", "").Split('\n').Where(l => l.Trim().Length > 0).ToList();
             if (lines.Count == 0) throw new FormatException("The file is empty.");
@@ -266,6 +266,8 @@ namespace ArmaTakMap
                 if (lines.Count < 3) throw new FormatException("The file has no tasks under its two header rows.");
                 return string.Join("\n", lines) + "\n";
             }
+            var table = Table(text, spreadsheet);
+            if (table != null) return table;
             var sb = new StringBuilder(",Task\n,type=ShortString|width=300|bgcolor=#FFFFFF|textcolor=#000000|editable=false\n");
             int tasks = 0;
             foreach (var line in lines)
@@ -273,13 +275,78 @@ namespace ArmaTakMap
                 string t = line.Trim();
                 bool heading = t.EndsWith(":", StringComparison.Ordinal);
                 if (heading) t = t.TrimEnd(':').Trim(); else tasks++;
-                // The server splits rows on commas outside quotes and keeps the quotes, so a comma goes as a semicolon
-                // (not a look-alike character: a server running without a UTF-8 locale loses those).
-                t = t.Replace("\"", "'").Replace(',', ';');
-                sb.Append(heading ? "break=true|bgcolor=#2C3E50," : ",").Append(t).Append('\n');
+                sb.Append(heading ? "break=true|bgcolor=#2C3E50," : ",").Append(Cell(t)).Append('\n');
             }
             if (tasks == 0) throw new FormatException("The file has no tasks.");
             return sb.ToString();
+        }
+
+        /// <summary>The server splits rows on commas outside quotes and keeps the quotes, so a comma goes as a
+        /// semicolon (not a look-alike character: a server running without a UTF-8 locale loses those).</summary>
+        static string Cell(string s) => ExChecklist.Clean(s).Replace('\n', ' ').Replace('\t', ' ').Trim().Replace("\"", "'").Replace(',', ';');
+
+        /// <summary>
+        /// A spreadsheet whose first row names the columns, in the server's form; null when the text is not one. It is
+        /// one when it came as a CSV or names a "Condition" column, and has at least two columns.
+        /// </summary>
+        static string Table(string text, bool spreadsheet)
+        {
+            text = (text ?? "").TrimStart('\uFEFF', '\r', '\n');
+            string first = text.Split('\n')[0];
+            char split = first.Contains('\t') ? '\t' : first.Contains(',') ? ',' : ';';
+            var rows = Rows(text, split).Where(r => r.Any(c => c.Trim().Length > 0)).ToList();
+            if (rows.Count == 0) return null;
+            var names = rows[0].Select(c => Cell(c)).ToList();
+            if (!spreadsheet && !names.Any(n => n.Equals("condition", StringComparison.OrdinalIgnoreCase))) return null;
+            int width = rows.Max(r => r.Count);
+            while (names.Count < width) names.Add("");
+            // Columns with no name and nothing in them are left over from the spreadsheet.
+            var keep = Enumerable.Range(0, width).Where(i => rows.Any(r => i < r.Count && r[i].Trim().Length > 0)
+                || (i > 0 && names[i - 1].Equals("condition", StringComparison.OrdinalIgnoreCase))).ToList();
+            if (keep.Count < 2) return null;
+            if (rows.Count < 2) throw new FormatException("The file has column names but no rows under them.");
+            // "Condition" over two columns (a merged cell): the code word, then the condition itself.
+            for (int i = 1; i < width; i++)
+                if (names[i].Length == 0 && names[i - 1].Equals("condition", StringComparison.OrdinalIgnoreCase))
+                { names[i] = names[i - 1]; names[i - 1] = "Code word"; }
+            var sb = new StringBuilder();
+            foreach (var i in keep) sb.Append(',').Append(names[i].Length > 0 ? names[i] : "Column " + (i + 1));
+            sb.Append('\n');
+            foreach (var i in keep) sb.Append(",type=ShortString|width=").Append(names[i].Equals("condition", StringComparison.OrdinalIgnoreCase) ? 300 : 100).Append("|bgcolor=#FFFFFF|textcolor=#000000|editable=false");
+            sb.Append('\n');
+            foreach (var row in rows.Skip(1))
+            {
+                var cells = keep.Select(i => i < row.Count ? Cell(row[i]) : "").ToList();
+                bool heading = cells[0].EndsWith(":", StringComparison.Ordinal) && cells.Skip(1).All(c => c.Length == 0);
+                if (heading) cells[0] = cells[0].TrimEnd(':').Trim();
+                sb.Append(heading ? "break=true|bgcolor=#2C3E50," : ",").Append(string.Join(",", cells)).Append('\n');
+            }
+            return sb.ToString();
+        }
+
+        /// <summary>CSV rows: a quoted cell may hold the separator, quotes (doubled) and line breaks.</summary>
+        static List<List<string>> Rows(string text, char split)
+        {
+            var rows = new List<List<string>>();
+            var row = new List<string>();
+            var cell = new StringBuilder();
+            bool quoted = false;
+            for (int i = 0; i < text.Length; i++)
+            {
+                char c = text[i];
+                if (quoted)
+                {
+                    if (c != '"') cell.Append(c == '\r' ? ' ' : c);
+                    else if (i + 1 < text.Length && text[i + 1] == '"') { cell.Append('"'); i++; }
+                    else quoted = false;
+                }
+                else if (c == '"' && cell.Length == 0) quoted = true;
+                else if (c == split) { row.Add(cell.ToString()); cell.Clear(); }
+                else if (c == '\n') { row.Add(cell.ToString()); cell.Clear(); rows.Add(row); row = new List<string>(); }
+                else if (c != '\r') cell.Append(c);
+            }
+            if (cell.Length > 0 || row.Count > 0) { row.Add(cell.ToString()); rows.Add(row); }
+            return rows;
         }
     }
 }

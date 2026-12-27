@@ -57,10 +57,15 @@ static partial class Program
             }
         }
         public void ExCheckStop(string checklist) { lock (_gate) _lists.Remove(checklist); }
+        /// <summary>As the server reads it: a row of column names, a row of their types, then the tasks.</summary>
         public void ExCheckUpload(string csv, string name, string description, string callsign)
         {
-            var rows = csv.Split('\n').Skip(2).Where(r => r.Length > 0).ToList();
-            lock (_gate) _templates["up" + _templates.Count] = Xml("", "", name, string.Join("", rows.Select((r, i) => TaskXml(i, "u" + i, r.Substring(r.IndexOf(',') + 1), r.StartsWith("break=")))));
+            var rows = csv.Split('\n').Where(r => r.Length > 0).Select(r => r.Split(',')).ToList();
+            var columns = string.Concat(rows[0].Skip(1).Select(c => $"<checklistColumn><columnName>{c}</columnName><columnType>ShortString</columnType></checklistColumn>"));
+            var tasks = string.Concat(rows.Skip(2).Select((r, i) =>
+                $"<checklistTask><lineBreak>{(r[0].StartsWith("break=") ? "true" : "false")}</lineBreak><number>{i}</number><uid>u{i}</uid>"
+                + string.Concat(r.Skip(1).Select(v => new System.Xml.Linq.XElement("value", v).ToString())) + "</checklistTask>"));
+            lock (_gate) _templates["up" + _templates.Count] = $"<checklist><checklistDetails><uid></uid><name></name><templateName>{name}</templateName></checklistDetails><checklistColumns>{columns}</checklistColumns><checklistTasks>{tasks}</checklistTasks></checklist>";
         }
         public void ExCheckDeleteTemplate(string template) { lock (_gate) _templates.Remove(template); }
     }
@@ -148,6 +153,23 @@ static partial class Program
             Tap(PanelButton("Delete template").Rect);
             Tap(PanelButton("Tap again to delete it").Rect);
             Check(area, "and can be deleted again, after two taps", () => Shows(() => Page == "excheck-templates" && HasButton("Before moving") && !HasButton("Vehicle halt")));
+
+            // A spreadsheet with the columns of an execution table is shown as that table, in a wider panel.
+            int usual = Map.SideWidth;
+            string sheet = Path.Combine(Out, "Night move.csv");
+            File.WriteAllText(sheet, "CONDITION,,TIME (L) NLT,HH,ORIGINATOR,NET\nAMBER,Vehicles loaded and accounted for,19:05,-00:15,A1,MAIN\n"
+                + "BRONZE,\"Lead vehicle departs, lights off\",19:20,H,A2,MAIN\nCOBALT,Far side of the crossing secured,19:45,+00:25,A2,MAIN\n");
+            Call(Form, "ExAddTemplate", sheet);
+            Shows(() => HasButton("Night move"));
+            Tap(PanelButton("Night move").Rect);
+            Check(area, "a template with columns is shown as a table, with no boxes to tick", () => Shows(() => Map.Side.Items.OfType<ExRowItem>().Count() == 3) && Map.SideWidth > usual);
+            Tap(PanelButton("Start checklist").Rect);
+            Check(area, "started, the table has its column names and a row for each line", () => Shows(() => Map.Side.Items.OfType<ExHeaderItem>().Count() == 1 && Map.Side.Items.OfType<ExRowItem>().Count() == 3 && Says("0 of 3 done")));
+            TapBox("BRONZE");
+            Check(area, "a tap in the box at the left of a row ticks it", () => Shows(() => Row("BRONZE").Done && Row("BRONZE").Sub.StartsWith("Done ")));
+            Capture("excheck-table").Dispose(); Shot("checklists-table");
+            TapRow("COBALT"); Pump(200);
+            Check(area, "tapping the rest of a row opens it, with each column under its name", () => Page.StartsWith("excheck-task:") && Says("TIME (L) NLT: 19:45") && Says("ORIGINATOR: A2") && Map.SideWidth == usual);
         }
         finally
         {
