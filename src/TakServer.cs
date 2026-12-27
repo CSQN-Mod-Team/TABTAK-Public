@@ -1064,7 +1064,9 @@ namespace ArmaTakMap
             string T(DateTime t) => t.ToString("yyyy-MM-ddTHH:mm:ss.fffZ", CultureInfo.InvariantCulture);
             string N(double v) => v.ToString("0.0000000", CultureInfo.InvariantCulture);
             string X(string v) => SecurityElement.Escape(v ?? "");
-            string hae = double.IsNaN(self.Hae) ? "9999999.0" : self.Hae.ToString("0.0", CultureInfo.InvariantCulture);
+            // Aboard someone else's vehicle: still a contact, with no position, so nothing is drawn where we are.
+            double lat = self.Aboard ? 0 : self.Lat, lon = self.Aboard ? 0 : self.Lon;
+            string hae = self.Aboard || double.IsNaN(self.Hae) ? "9999999.0" : self.Hae.ToString("0.0", CultureInfo.InvariantCulture);
             string type = string.IsNullOrEmpty(self.Type) || !self.Type.StartsWith("a-f", StringComparison.Ordinal) ? "a-f-G-U-C" : self.Type;
             // Entered by hand: a headquarters for everyone. ATAK draws a user with a team as a circle with the role in it (HQ),
             // and one without a team by its type, as do older TABTAKs. Uid, callsign and team colour stay the same.
@@ -1072,7 +1074,7 @@ namespace ArmaTakMap
             string role = self.ManualFix ? "HQ" : string.IsNullOrEmpty(self.GroupRole) ? "Team Member" : self.GroupRole;
             var sb = new StringBuilder();
             sb.Append($"<event version=\"2.0\" uid=\"{X(self.Uid)}\" type=\"{X(type)}\" how=\"{(self.ManualFix ? "h-e" : "m-g")}\" time=\"{T(now)}\" start=\"{T(now)}\" stale=\"{T(now.AddSeconds(30))}\">");
-            sb.Append($"<point lat=\"{N(self.Lat)}\" lon=\"{N(self.Lon)}\" hae=\"{hae}\" ce=\"9999999.0\" le=\"9999999.0\"/>");
+            sb.Append($"<point lat=\"{N(lat)}\" lon=\"{N(lon)}\" hae=\"{hae}\" ce=\"9999999.0\" le=\"9999999.0\"/>");
             sb.Append("<detail>");
             sb.Append($"<takv device=\"{X(Environment.MachineName)}\" platform=\"TABTAK\" os=\"Windows\" version=\"{X(version)}\"/>");
             // With the endpoint, the server learns this connection's uid from it (see TakServerLink.RegisteredUid).
@@ -1081,10 +1083,11 @@ namespace ArmaTakMap
             // Entered by hand, not GPS: marked the way ATAK marks it, and said in words for everyone else.
             if (self.ManualFix) sb.Append($"<precisionlocation geopointsrc=\"USER\" altsrc=\"{(double.IsNaN(self.Hae) ? "???" : "DTED")}\"/><remarks>{X(TrackStore.ManualRemark)}</remarks>");
             if (!string.IsNullOrEmpty(self.GroupName)) sb.Append($"<__group name=\"{X(self.GroupName)}\" role=\"{X(role)}\"/>");
-            if (!double.IsNaN(self.Course)) sb.Append($"<track course=\"{self.Course.ToString("0.0", CultureInfo.InvariantCulture)}\" speed=\"{(double.IsNaN(self.Speed) ? 0 : self.Speed).ToString("0.0", CultureInfo.InvariantCulture)}\"/>");
+            if (!self.Aboard && !double.IsNaN(self.Course)) sb.Append($"<track course=\"{self.Course.ToString("0.0", CultureInfo.InvariantCulture)}\" speed=\"{(double.IsNaN(self.Speed) ? 0 : self.Speed).ToString("0.0", CultureInfo.InvariantCulture)}\"/>");
             // v0.9.35: the pilot's TGP stream ArmaTAK put on our own position goes on with our PLI, so TAK users can
             // open it from our icon.
             if (self.Video != null && VideoFeed.IsSafe(self.Video)) sb.Append(self.Video.ToDetailXml(self.Uid, callsign));
+            if (!self.ManualFix && self.SymbolWords != "") sb.Append($"<__tabtak_symbol text=\"{X(self.SymbolWords)}\"/>");
             sb.Append("<__tabtak/></detail></event>");
             return sb.ToString();
         }

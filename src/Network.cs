@@ -269,15 +269,16 @@ namespace ArmaTakMap
         public const string ManualRemark = "Position entered by hand";
         CotEvent _lastGps;       // the last own position from GPS: who we are, also after it went stale
 
-        /// <summary>The team colour and role the player picked (TeamDots), "" to keep what our position arrives with.</summary>
-        string _myTeam = "", _myRole = "";
+        /// <summary>The team colour and role the player picked (TeamDots), "" to keep what our position arrives with.
+        /// _mySymbol is the symbol they picked (UnitSymbol), "" for what ArmaTAK gives.</summary>
+        string _myTeam = "", _myRole = "", _mySymbol = "";
 
         /// <summary>Puts the player's own colour and role on our position, now and on every report from here on.</summary>
-        public void SetMyIcon(string team, string role)
+        public void SetMyIcon(string team, string role, string symbol = "")
         {
             lock (_lock)
             {
-                _myTeam = TeamDots.Colour(team); _myRole = TeamDots.Role(role);
+                _myTeam = TeamDots.Colour(team); _myRole = TeamDots.Role(role); _mySymbol = UnitSymbol.Valid(symbol);
                 if (SelfUid != null && _tracks.TryGetValue(SelfUid, out var t)) MyIcon(t.Event);
                 Version++;
             }
@@ -286,6 +287,10 @@ namespace ArmaTakMap
 
         void MyIcon(CotEvent ev)
         {
+            // Commanding a vehicle: its symbol, not ours, and no team colour, or TAK would draw a dot.
+            if (ev.InVehicle && !ev.ManualFix) { ev.GroupName = ""; ev.GroupRole = ""; return; }
+            if (_mySymbol != "" && !ev.ManualFix) { ev.Type = UnitSymbol.Type(_mySymbol); ev.SymbolWords = UnitSymbol.Words(_mySymbol); }
+            if (!ev.ManualFix && UnitSymbol.IsOwnSymbol(ev)) { ev.GroupName = ""; ev.GroupRole = ""; return; }
             if (_myTeam != "") ev.GroupName = _myTeam;
             if (_myRole == "") return;
             ev.GroupRole = _myRole;
@@ -446,7 +451,9 @@ namespace ArmaTakMap
                     t.ExpiresUtc = source == FeedRole.Self || ev.IsLive ? now + life : DateTime.MaxValue;
                     t.Source = source;
                     t.Package = null;
-                    if (moved && !ev.IsDrawing && ev.Type.StartsWith("a-", StringComparison.Ordinal))
+                    // A contact with no position (aboard a vehicle) has no trail, to it or from it.
+                    if (ev.NoPosition || (t.Trail.Count > 0 && t.Trail[t.Trail.Count - 1].Lat == 0 && t.Trail[t.Trail.Count - 1].Lon == 0)) t.Trail.Clear();
+                    if (moved && !ev.NoPosition && !ev.IsDrawing && ev.Type.StartsWith("a-", StringComparison.Ordinal))
                     {
                         t.Trail.Add(new GeoPoint(ev.Lat, ev.Lon));
                         if (t.Trail.Count > TrailLength) t.Trail.RemoveAt(0);

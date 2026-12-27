@@ -60,7 +60,7 @@ namespace ArmaTakMap
             // v0.9.25: icon packs (separate downloads with their own licences) from the Iconsets folder.
             Iconsets.UseSymbols = settings.IconPackSymbols;
             _map.ShowTeamDots = settings.TeamDots; _map.ShowOwnSymbol = settings.OwnSymbol;
-            _store.SetMyIcon(settings.MyTeam, settings.MyRole);
+            _store.SetMyIcon(settings.MyTeam, settings.MyRole, settings.MySymbol);
             Iconsets.Load(Iconsets.Folder(settings));
             LayerFilter.Load(settings.HiddenLayers);   // v0.9.31
             _map.ShowWorld = settings.WorldMap; _map.ShowImageryOutline = settings.ImageryOutline;
@@ -451,7 +451,7 @@ namespace ArmaTakMap
             foreach (var tr in tracks)
             {
                 var t = tr.Event;
-                string dist = self != null && self.Uid != t.Uid ? GeoMath.FormatDistance(GeoMath.Distance(self.Lat, self.Lon, t.Lat, t.Lon)) : "";
+                string dist = self != null && self.Uid != t.Uid && !t.NoPosition ? GeoMath.FormatDistance(GeoMath.Distance(self.Lat, self.Lon, t.Lat, t.Lon)) : "";
                 string type = MapView.Describe(t.Type);
                 int bracket = type.IndexOf("  [");
                 if (bracket > 0) type = type.Substring(0, bracket);
@@ -493,10 +493,10 @@ namespace ArmaTakMap
             if (NavItem(t.Event) is (string Label, Action Run) nav) Side.Button(nav.Label, nav.Run, _map.IsNavTarget(t.Event.Uid));   // v0.9.46
             var text = Side.Text("", Color.Gainsboro, 14);
             string uid = t.Event.Uid;
-            Side.Button("Centre on map", () =>
+            if (!t.Event.NoPosition) Side.Button("Centre on map", () =>
             {
                 var tt = _store.Snapshot().FirstOrDefault(x => x.Event.Uid == uid);
-                if (tt != null) { _map.FollowSelf = false; _map.CenterOn(tt.Event.Lat, tt.Event.Lon); }
+                if (tt != null && !tt.Event.NoPosition) { _map.FollowSelf = false; _map.CenterOn(tt.Event.Lat, tt.Event.Lon); }
             });
             if (!nineLine && t.Package != MinePackage && uid != _store.SelfUid && (t.Event.Type.StartsWith("a-h", StringComparison.Ordinal) || t.Event.IsSpi || t.Event.Type.StartsWith("b-m-p-s-m", StringComparison.Ordinal)) && !t.Event.IsDrawing)
                 Side.Button("9-line on this…", () => { var tt = _store.Snapshot().FirstOrDefault(x => x.Event.Uid == uid)?.Event ?? t.Event; NewNineLine(tt); ShowPage("nineline"); });
@@ -1333,6 +1333,14 @@ namespace ArmaTakMap
                 string text = n == "" ? "Automatic" : letters == "" ? n + " (plain)" : n + " (" + letters + ")";
                 Side.Button((_settings.MyRole == n ? "● " : "○ ") + text, () => SetMyIcon(_settings.MyTeam, n), _settings.MyRole == n, half: true);
             }
+            Side.Heading("My symbol");
+            foreach (var choice in new[] { ("Automatic", "") }.Concat(UnitSymbol.Choices))
+            {
+                var (n, value) = choice;
+                Side.Button((_settings.MySymbol == value ? "● " : "○ ") + n, () => { _settings.MySymbol = value; SetMyIcon(_settings.MyTeam, _settings.MyRole); }, _settings.MySymbol == value, half: true);
+            }
+            Side.Text("Automatic gives the symbol for your callsign. A symbol picked here replaces it, and goes without a team colour. To see it on yourself, turn on Show my own 2525C symbol below. In an Arma mission it needs an ArmaTAK newer than 1.8.0.", Color.Gray, 12);
+
             Side.Text("Automatic keeps what the mission gives you. Your choice goes out with your position, so ATAK, WinTAK and other TABTAK users see it. In an Arma mission ArmaTAK has to pass it on: it needs an ArmaTAK newer than 1.6.0.", Color.Gray, 12);
 
             Side.Heading("Your own position");
@@ -1347,8 +1355,8 @@ namespace ArmaTakMap
         void SetMyIcon(string team, string role)
         {
             _settings.MyTeam = team; _settings.MyRole = role; _settings.Save();
-            _store.SetMyIcon(team, role);
-            AppLog.Info($"Own icon: colour {(team == "" ? "automatic" : team)}, role {(role == "" ? "automatic" : role)}");
+            _store.SetMyIcon(team, role, _settings.MySymbol);
+            AppLog.Info($"Own icon: colour {(team == "" ? "automatic" : team)}, role {(role == "" ? "automatic" : role)}, symbol {(_settings.MySymbol == "" ? "automatic" : UnitSymbol.Name(_settings.MySymbol))}");
             _myIconChanged = true; _takSelfSent = DateTime.MinValue;   // both go out at the next tick
             _dirty = true; ShowPageNow("symbols");
         }
@@ -1359,10 +1367,10 @@ namespace ArmaTakMap
         /// </summary>
         void MyIconTick()
         {
-            bool chosen = _settings.MyTeam != "" || _settings.MyRole != "";
+            bool chosen = _settings.MyTeam != "" || _settings.MyRole != "" || _settings.MySymbol != "";
             if (!InArma || !(_myIconChanged || (chosen && DateTime.UtcNow - _myIconSent > TimeSpan.FromSeconds(10)))) return;
             _myIconChanged = false; _myIconSent = DateTime.UtcNow;
-            CotWriter.Send(_settings.ChatHost, _settings.ChatPort, CotWriter.MyIcon(_settings.MyTeam, _settings.MyRole));
+            CotWriter.Send(_settings.ChatHost, _settings.ChatPort, CotWriter.MyIcon(_settings.MyTeam, _settings.MyRole, _settings.MySymbol));
         }
 
         /// <summary>
