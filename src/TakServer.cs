@@ -92,7 +92,7 @@ namespace ArmaTakMap
     /// server sends goes into the track store; markers, drawings, deletes, chat and our own position go
     /// to the server, which then shares them with Arma (ArmaTAK's TAK Server sync) and other users.
     /// </summary>
-    public class TakServerLink : IDisposable
+    public partial class TakServerLink : IDisposable
     {
         public volatile string Status = "Not connected";
         public volatile bool Connected;
