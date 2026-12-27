@@ -195,6 +195,7 @@ namespace ArmaTakMap
             T("basemap", "Maps", "layers", () => TogglePage("basemap"), () => _page == "basemap");
             T("contacts", "Contacts", "contacts", () => TogglePage("contacts"), () => _page == "contacts");
             T("videos", "Videos", "video", () => TogglePage("videos"), () => _page == "videos");
+            T("checklists", "Checklists", "checklist", () => TogglePage("excheck"), () => IsExCheckPage(_page));
             if (_settings.Chat)
             {
                 T("chat", "Chat", "chat", () => TogglePage("chat"), () => _page == "chat" || (_page ?? "").StartsWith("conv:", StringComparison.Ordinal) || (_page ?? "").StartsWith("group", StringComparison.Ordinal));
@@ -342,7 +343,7 @@ namespace ArmaTakMap
                 case "chat": BuildChatPage(); break;
                 case "group-edit": BuildGroupEditPage(); break;
                 case "emergency": BuildEmergencyPage(); break;
-                default: if (page.StartsWith("conv:", StringComparison.Ordinal)) BuildConversationPage(page.Substring(5)); else if (page.StartsWith("group:", StringComparison.Ordinal)) BuildGroupPage(page.Substring(6)); else if (page.StartsWith("group-end:", StringComparison.Ordinal)) BuildGroupEndPage(page.Substring(10)); else if (page.StartsWith("emergency-confirm:", StringComparison.Ordinal)) BuildEmergencyConfirmPage(page.Substring(18)); else if (page.StartsWith("mapsterrain:", StringComparison.Ordinal)) BuildTerrainMapsPage(page.Substring(12)); else if (page.StartsWith("medevac-zmist:", StringComparison.Ordinal)) BuildMedevacZMistPage(int.TryParse(page.Substring(14), out int zi) ? zi : -1); else BuildPluginPages(page); break;
+                default: if (IsExCheckPage(page)) BuildExCheckPage(page); else if (page.StartsWith("conv:", StringComparison.Ordinal)) BuildConversationPage(page.Substring(5)); else if (page.StartsWith("group:", StringComparison.Ordinal)) BuildGroupPage(page.Substring(6)); else if (page.StartsWith("group-end:", StringComparison.Ordinal)) BuildGroupEndPage(page.Substring(10)); else if (page.StartsWith("emergency-confirm:", StringComparison.Ordinal)) BuildEmergencyConfirmPage(page.Substring(18)); else if (page.StartsWith("mapsterrain:", StringComparison.Ordinal)) BuildTerrainMapsPage(page.Substring(12)); else if (page.StartsWith("medevac-zmist:", StringComparison.Ordinal)) BuildMedevacZMistPage(int.TryParse(page.Substring(14), out int zi) ? zi : -1); else BuildPluginPages(page); break;
                 case "packages": BuildPackagesPage(); break;
                 case "import-choice": BuildImportChoicePage(); break;
                 case "shapes": BuildShapesPage(); break;

@@ -3396,6 +3396,8 @@ static partial class Program
         // TABTAK_GATE_ONLY=gars runs just the GARS grid checks.
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "dcs") { Pump(1500); DcsChecks(); return; }
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "gars") { Pump(1500); GarsChecks(); return; }
+        // TABTAK_GATE_ONLY=excheck runs just the checklist checks.
+        if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "excheck") { Pump(1500); ExCheckChecks(); return; }
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "dots") { Pump(1500); TeamDotChecks(); return; }
         // TABTAK_GATE_ONLY=imagery runs just the checks that picking imagery keeps the view.
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "imagery") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); ImageryViewChecks(); return; }
@@ -3510,7 +3512,7 @@ static partial class Program
 
         // --- Every tile in the menu.
         var tiles = Map.Side.Items.OfType<TilesItem>().First().Tiles.Select(t => t.Name).ToList();
-        Check("menu", "the menu and the top bar together have all 30 tools", () => tiles.Count + Buttons().Keys.Count(k => k.StartsWith("tool:")) == 30);
+        Check("menu", "the menu and the top bar together have all 31 tools", () => tiles.Count + Buttons().Keys.Count(k => k.StartsWith("tool:")) == 31);
         var pages = new Dictionary<string, string> { { "Maps", "basemap" }, { "Contacts", "contacts" }, { "Data packages", "packages" }, { "Network", "network" }, { "TAK Server", "takserver" }, { "Settings", "settings" }, { "Report a bug", "bugreport" } };
         foreach (var kv in pages)
         {
@@ -3859,6 +3861,7 @@ static partial class Program
         UnderPointerChecks();
         MgrsChecks();
         GarsChecks();
+        ExCheckChecks();   // TAK Server checklists
         TeamDotChecks();
         NavMeasureChecks();
         RepaintChecks();

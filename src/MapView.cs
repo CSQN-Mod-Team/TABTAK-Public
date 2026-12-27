@@ -281,7 +281,8 @@ namespace ArmaTakMap
         /// <summary>The side panel, drawn on the right of this control. The map uses the rest.</summary>
         public readonly SidePanel Side = new SidePanel();
         public int SideWidth => Side.Open ? OpenSideWidth : 0;
-        int OpenSideWidth => Math.Min(Math.Max((int)S(300), (int)(Width * 0.36)), Math.Max((int)S(240), Width - (int)S(160)));
+        int UsualSideWidth => Math.Min(Math.Max((int)S(300), (int)(Width * 0.36)), Math.Max((int)S(240), Width - (int)S(160)));
+        int OpenSideWidth => Math.Min(Side.Wide > 0 ? Math.Max(UsualSideWidth, (int)S(Side.Wide)) : UsualSideWidth, Side.Half ? Width / 2 : int.MaxValue);
         /// <summary>Width left of the side panel: the map and, when docked, the video beside it.</summary>
         int UW => Math.Max(1, Width - SideWidth);
         /// <summary>Width of the map area.</summary>
