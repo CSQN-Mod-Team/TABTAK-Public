@@ -25,6 +25,18 @@ static partial class Program
         Check(area, "aboard, the report to a TAK Server is a contact with no position", () =>
             CotParser.Parse(TakFraming.SelfReport(own("a-f-G-U-C-I", "ABOARD"), "Me", "1")).Single() is CotEvent r && r.NoPosition && r.Callsign == "Me" && !MapView.Drawable(r));
 
+        // A passenger: walks, boards (sent at 0, 0, here with no delete first), rides, gets out 2 km on and walks.
+        var trails = new TrackStore();
+        void At(double la, double lo) => trails.Apply(new CotEvent { Uid = "PAX", Type = "a-f-G-U-C-I", Lat = la, Lon = lo, Time = DateTime.UtcNow, Stale = DateTime.UtcNow.AddMinutes(5) }, FeedRole.Team);
+        System.Collections.Generic.List<GeoPoint> Trail() => trails.Snapshot().Single().Trail;
+        At(38.360, 24.110); At(38.361, 24.110);
+        At(0, 0);
+        Check(area, "no trail runs to a contact with no position", () => Trail().Count == 0);
+        At(38.380, 24.110);
+        Check(area, "getting out, the trail starts again there", () => Trail().Count == 1 && Trail()[0].Lat == 38.380);
+        At(38.381, 24.110);
+        Check(area, "and follows from there only", () => Trail().Count == 2 && Trail().All(p => p.Lat >= 38.380));
+
         if (Map.Side.Open) { Call(Form, "ClosePanel"); Pump(200); }
         Map.FollowSelf = false;
         Map.Store.Clear();
