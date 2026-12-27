@@ -287,6 +287,8 @@ namespace ArmaTakMap
 
         void MyIcon(CotEvent ev)
         {
+            // Commanding a vehicle: its symbol, not ours, and no team colour, or TAK would draw a dot.
+            if (ev.InVehicle && !ev.ManualFix) { ev.GroupName = ""; ev.GroupRole = ""; return; }
             if (_mySymbol != "" && !ev.ManualFix) { ev.Type = UnitSymbol.Type(_mySymbol); ev.SymbolWords = UnitSymbol.Words(_mySymbol); }
             if (!ev.ManualFix && UnitSymbol.IsOwnSymbol(ev)) { ev.GroupName = ""; ev.GroupRole = ""; return; }
             if (_myTeam != "") ev.GroupName = _myTeam;

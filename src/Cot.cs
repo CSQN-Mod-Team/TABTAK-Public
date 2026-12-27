@@ -30,6 +30,10 @@ namespace ArmaTakMap
         public string GroupName = "", GroupRole = "";
         /// <summary>Words added to the symbol (UnitSymbol), e.g. "SOF HQ". "" for none.</summary>
         public string SymbolWords = "";
+        /// <summary>Our own position in a vehicle, as ArmaTAK says it (never drawn as words). InVehicle: we command it,
+        /// and the type is the vehicle's. Aboard: someone else does, and we have merged into it, so we don't report
+        /// ourselves to a TAK Server.</summary>
+        public bool InVehicle, Aboard;
         public double Course = double.NaN, Speed = double.NaN;
         public List<GeoPoint> Points = new List<GeoPoint>();
         public bool Closed;
@@ -259,7 +263,9 @@ namespace ArmaTakMap
                 var g = det.Element("__group");
                 if (g != null) { ev.GroupName = (string)g.Attribute("name") ?? ""; ev.GroupRole = (string)g.Attribute("role") ?? ""; }
                 var words = ((string)det.Element("__tabtak_symbol")?.Attribute("text") ?? "").Trim();
-                if (words.Length <= 16) ev.SymbolWords = words;
+                if (words == "VEHICLE") ev.InVehicle = true;
+                else if (words == "ABOARD") ev.Aboard = true;
+                else if (words.Length <= 16) ev.SymbolWords = words;
                 var t = det.Element("track");
                 if (t != null) { ev.HasTrack = true; ev.Course = D(t, "course"); ev.Speed = D(t, "speed"); }
                 var tv = det.Element("takv");

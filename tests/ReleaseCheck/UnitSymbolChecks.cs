@@ -16,6 +16,13 @@ static partial class Program
             "<event version=\"2.0\" uid=\"W-1\" type=\"a-f-G-U-C-R\" how=\"m-g\" time=\"2026-01-01T00:00:00Z\" start=\"2026-01-01T00:00:00Z\" stale=\"2030-01-01T00:00:00Z\">" +
             "<point lat=\"1\" lon=\"2\" hae=\"0\" ce=\"1\" le=\"1\"/><detail><__tabtak_symbol text=\"SOF HQ\"/></detail></event>").Single().SymbolWords == "SOF HQ");
 
+        Func<string, string, CotEvent> own = (type, words) => CotParser.Parse(
+            "<event version=\"2.0\" uid=\"W-2\" type=\"" + type + "\" how=\"m-g\" time=\"2026-01-01T00:00:00Z\" start=\"2026-01-01T00:00:00Z\" stale=\"2030-01-01T00:00:00Z\">" +
+            "<point lat=\"1\" lon=\"2\" hae=\"0\" ce=\"1\" le=\"1\"/><detail><__tabtak_symbol text=\"" + words + "\"/></detail></event>").Single();
+        Check(area, "in a vehicle, ArmaTAK's marks are read and not drawn", () =>
+            own("a-f-A-M-H", "VEHICLE") is CotEvent v && v.InVehicle && !v.Aboard && v.SymbolWords == "" &&
+            own("a-f-G-U-C-I", "ABOARD") is CotEvent a && a.Aboard && !a.InVehicle && a.SymbolWords == "");
+
         if (Map.Side.Open) { Call(Form, "ClosePanel"); Pump(200); }
         Map.FollowSelf = false;
         Map.Store.Clear();

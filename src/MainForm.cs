@@ -2407,7 +2407,8 @@ namespace ArmaTakMap
             if (DateTime.UtcNow - _takChosenAt > TimeSpan.FromSeconds(2)) UseTakServer();
             // On the TAK Server, our position goes there too, so TAK users and Zeus see us.
             // A new connection gets it at once: that is how the server learns who we are.
-            if (_tak.Connected && _store.Self?.Event is CotEvent me && (_tak.RegisteredUid == null || DateTime.UtcNow - _takSelfSent > TimeSpan.FromSeconds(5)))
+            // Aboard someone else's vehicle the vehicle stands for us, so our own position stays off the server.
+            if (_tak.Connected && _store.Self?.Event is CotEvent me && !me.Aboard && (_tak.RegisteredUid == null || DateTime.UtcNow - _takSelfSent > TimeSpan.FromSeconds(5)))
             {
                 _takSelfSent = DateTime.UtcNow;
                 _tak.SendSelf(me.Uid, TakFraming.SelfReport(me, MyName, Settings.AppVersion));
