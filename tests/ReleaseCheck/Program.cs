@@ -3862,6 +3862,7 @@ static partial class Program
         GarsChecks();
         TeamDotChecks();
         UnitSymbolChecks();
+        VehicleSymbolChecks();
         NavMeasureChecks();
         RepaintChecks();
         ManualPositionChecks();
