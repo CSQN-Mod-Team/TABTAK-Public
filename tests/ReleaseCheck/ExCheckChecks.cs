@@ -14,6 +14,7 @@ static partial class Program
         readonly Dictionary<string, string> _lists = new Dictionary<string, string>(), _templates = new Dictionary<string, string>();
         public bool Refuse;
         public int Saves;
+        public DateTime StartAt = DateTime.UtcNow;
 
         static string Xml(string uid, string name, string template, string tasks) =>
             $"<checklist><checklistDetails><uid>{uid}</uid><name>{name}</name><templateName>{template}</templateName><creatorCallsign>VIPER</creatorCallsign></checklistDetails>"
@@ -52,6 +53,7 @@ static partial class Program
                 string uid = "run" + _lists.Count;
                 c.Element("checklistDetails").Element("uid").Value = uid;
                 c.Element("checklistDetails").Element("name").Value = name;
+                c.Element("checklistDetails").Add(new System.Xml.Linq.XElement("startTime", ExChecklist.Time(StartAt)));
                 _lists[uid] = c.ToString();
                 return ExChecklist.Parse(_lists[uid]);
             }
@@ -150,6 +152,7 @@ static partial class Program
             Check(area, "a text file becomes a template", () => Shows(() => HasButton("Vehicle halt")));
             Capture("excheck-templates").Dispose();
             Tap(PanelButton("Vehicle halt").Rect);
+            Shows(() => HasButton("Delete template"));   // the template is read from the server first
             Tap(PanelButton("Delete template").Rect);
             Tap(PanelButton("Tap again to delete it").Rect);
             Check(area, "and can be deleted again, after two taps", () => Shows(() => Page == "excheck-templates" && HasButton("Before moving") && !HasButton("Vehicle halt")));
@@ -163,10 +166,13 @@ static partial class Program
             Shows(() => HasButton("Night move"));
             Tap(PanelButton("Night move").Rect);
             Check(area, "a template with columns is shown as a table, with no boxes to tick", () => Shows(() => Map.Side.Items.OfType<ExRowItem>().Count() == 3) && Map.SideWidth > usual);
+            // Started long enough ago that every time in the sheet has passed.
+            server.StartAt = DateTime.UtcNow.AddDays(-3);
             Tap(PanelButton("Start checklist").Rect);
             Check(area, "started, the table has its column names and a row for each line", () => Shows(() => Map.Side.Items.OfType<ExHeaderItem>().Count() == 1 && Map.Side.Items.OfType<ExRowItem>().Count() == 3 && Says("0 of 3 done")));
+            Check(area, "rows past their NLT time are red", () => Map.Side.Items.OfType<ExRowItem>().All(r => r.Late && !r.Done));
             TapBox("BRONZE");
-            Check(area, "a tap in the box at the left of a row ticks it", () => Shows(() => Row("BRONZE").Done && Row("BRONZE").Sub.StartsWith("Done ")));
+            Check(area, "a tap in the box at the left of a row ticks it", () => Shows(() => Row("BRONZE").Done && Row("BRONZE").Sub.StartsWith("Done ") && Row("BRONZE").Sub.Contains(" ET") && Row("BRONZE").Sub.Contains("(late)")));
             Capture("excheck-table").Dispose(); Shot("checklists-table");
             TapRow("COBALT"); Pump(200);
             Check(area, "tapping the rest of a row opens it, with each column under its name", () => Page.StartsWith("excheck-task:") && Says("TIME (L) NLT: 19:45") && Says("ORIGINATOR: A2") && Map.SideWidth == usual);

@@ -47,6 +47,15 @@ static class ExCheckTests
         check(sheet[2] == ",AMBER,Vehicles loaded; all of them,19:05,-00:15,A1,MAIN" && sheet[3] == "break=true|bgcolor=#2C3E50,Phase two,,,,," && sheet[4] == ",BRONZE,Move,19:20,H,A2,MAIN", "checklists: its rows");
         check(ExCsv.ToServer("Condition\tTime\nReady\t19:00\n").StartsWith(",Condition,Time\n"), "checklists: rows pasted from a spreadsheet, told by the Condition column");
 
+        // "NLT" times are Eastern clock times, on the day the checklist was started.
+        var started = new DateTime(2026, 1, 15, 23, 0, 0, DateTimeKind.Utc);   // 18:00 Eastern
+        check(ExTimes.Due("21:05", started) == new DateTime(2026, 1, 16, 2, 5, 0, DateTimeKind.Utc), "checklists: an NLT time is Eastern (" + ExTimes.Due("21:05", started) + ")");
+        check(ExTimes.Due("00:30", started) == new DateTime(2026, 1, 16, 5, 30, 0, DateTimeKind.Utc) && ExTimes.Due("17:00", started) == new DateTime(2026, 1, 15, 22, 0, 0, DateTimeKind.Utc), "checklists: past midnight is the next day; an hour before the start is that day");
+        check(ExTimes.Due("2105", new DateTime(2026, 7, 15, 23, 0, 0, DateTimeKind.Utc)) == new DateTime(2026, 7, 16, 1, 5, 0, DateTimeKind.Utc) && ExTimes.Due("H", started) == null, "checklists: summer time is followed; other words are not times");
+        var timed = ExChecklist.Parse("<checklist><checklistDetails><uid>x</uid><startTime>2026-01-15T23:00:00.000Z</startTime></checklistDetails><checklistColumns><checklistColumn><columnName>Condition</columnName></checklistColumn><checklistColumn><columnName>TIME (L) NLT</columnName></checklistColumn></checklistColumns>"
+            + "<checklistTasks><checklistTask><number>0</number><uid>a</uid><value>Ready</value><value>21:05</value></checklistTask></checklistTasks></checklist>").Tasks[0];
+        check(!timed.Overdue(started) && timed.Overdue(started.AddHours(4)) && timed.Completed("x", started.AddHours(4)).Status == ExTask.CompleteLate && !timed.ToXml().Contains("Nlt"), "checklists: a row past its NLT is late, and ticked then it is complete (late)");
+
         int bad = 0;
         foreach (var s in new[] { "", "Only a heading:", ",Task\n,type=ShortString" })
             try { ExCsv.ToServer(s); } catch (FormatException) { bad++; }

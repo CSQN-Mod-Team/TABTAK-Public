@@ -6,8 +6,8 @@ using System.Linq;
 namespace ArmaTakMap
 {
     /// <summary>
-    /// A checklist with columns, drawn as the execution table it was written as: a grey row of column names over white
-    /// rows with black lines, a box to tick at the left, and a ticked row turned green.
+    /// A checklist with columns, drawn as the execution table it was written as: in the panel's dark colours: a row of
+    /// column names over lined rows, a box to tick at the left, and a ticked row turned green.
     /// </summary>
     public class ExTable
     {
@@ -64,7 +64,7 @@ namespace ArmaTakMap
         internal static void CellBox(Graphics g, SidePanel p, RectangleF r, Color fill)
         {
             using (var b = new SolidBrush(fill)) g.FillRectangle(b, r);
-            using (var pen = new Pen(Color.FromArgb(20, 20, 20), p.S(1))) g.DrawRectangle(pen, r.X, r.Y, r.Width, r.Height);
+            using (var pen = new Pen(Color.FromArgb(92, 98, 108), p.S(1))) g.DrawRectangle(pen, r.X, r.Y, r.Width, r.Height);
         }
 
         internal static void Centred(Graphics g, string text, Font f, Brush b, RectangleF r)
@@ -101,14 +101,14 @@ namespace ArmaTakMap
         {
             var w = Table.Widths(g, p, Rect.Width);
             float x = Rect.X;
-            var grey = Color.FromArgb(180, 180, 180);
-            if (Table.Tick) { ExTable.CellBox(g, p, new RectangleF(x, Rect.Y, ExTable.TickWidth(p), Rect.Height), grey); x += ExTable.TickWidth(p); }
+            var head = SidePanel.HeaderBg;
+            if (Table.Tick) { ExTable.CellBox(g, p, new RectangleF(x, Rect.Y, ExTable.TickWidth(p), Rect.Height), head); x += ExTable.TickWidth(p); }
             using (var f = ExTable.Font(p, ExTable.FontSize(p, Rect.Width), FontStyle.Bold))
                 foreach (var h in Heads())
                 {
                     var cell = new RectangleF(x, Rect.Y, w.Skip(h.From).Take(h.To - h.From + 1).Sum(), Rect.Height);
-                    ExTable.CellBox(g, p, cell, grey);
-                    ExTable.Centred(g, h.Name, f, Brushes.Black, cell);
+                    ExTable.CellBox(g, p, cell, head);
+                    ExTable.Centred(g, h.Name, f, Brushes.White, cell);
                     x += cell.Width;
                 }
         }
@@ -123,8 +123,8 @@ namespace ArmaTakMap
         { using (var f = ExTable.Font(p, 12, FontStyle.Bold)) return g.MeasureString(Text, f, (int)width).Height + p.S(6); }
         public override void Draw(Graphics g, SidePanel p)
         {
-            ExTable.CellBox(g, p, Rect, Color.FromArgb(210, 210, 210));
-            using (var f = ExTable.Font(p, 12, FontStyle.Bold)) ExTable.Centred(g, Text, f, Brushes.Black, Rect);
+            ExTable.CellBox(g, p, Rect, Color.FromArgb(52, 57, 66));
+            using (var f = ExTable.Font(p, 12, FontStyle.Bold)) ExTable.Centred(g, Text, f, Brushes.White, Rect);
         }
     }
 
@@ -161,7 +161,7 @@ namespace ArmaTakMap
         public override void Draw(Graphics g, SidePanel p)
         {
             var w = Table.Widths(g, p, Rect.Width);
-            var fill = Done ? Color.FromArgb(190, 232, 196) : Late ? Color.FromArgb(255, 205, 205) : Color.White;
+            var fill = Done ? SidePanel.AccentBg : Late ? Color.FromArgb(95, 32, 36) : SidePanel.TileBg;
             float x = Rect.X;
             Box = RectangleF.Empty;
             if (Table.Tick)
@@ -170,15 +170,15 @@ namespace ArmaTakMap
                 ExTable.CellBox(g, p, cell, fill);
                 float bs = p.S(18);
                 Box = new RectangleF(cell.X + (cell.Width - bs) / 2, cell.Y + (cell.Height - bs) / 2, bs, bs);
-                using (var pen = new Pen(Color.FromArgb(40, 40, 40), p.S(1.5f))) g.DrawRectangle(pen, Box.X, Box.Y, Box.Width, Box.Height);
+                using (var pen = new Pen(Done ? SidePanel.Accent : Color.FromArgb(150, 156, 166), p.S(1.5f))) g.DrawRectangle(pen, Box.X, Box.Y, Box.Width, Box.Height);
                 if (Done)
-                    using (var pen = new Pen(Color.FromArgb(20, 110, 40), p.S(2.6f)))
+                    using (var pen = new Pen(Color.White, p.S(2.6f)))
                         g.DrawLines(pen, new[] { new PointF(Box.X + bs * 0.2f, Box.Y + bs * 0.52f), new PointF(Box.X + bs * 0.42f, Box.Y + bs * 0.75f), new PointF(Box.X + bs * 0.82f, Box.Y + bs * 0.25f) });
                 x += cell.Width;
             }
             float px = ExTable.FontSize(p, Rect.Width);
             using (var f = ExTable.Font(p, px)) using (var fs = ExTable.Font(p, 10.5f))
-            using (var grey = new SolidBrush(Color.FromArgb(80, 80, 80)))
+            using (var grey = new SolidBrush(Color.FromArgb(175, 190, 180)))
                 for (int i = 0; i < w.Length; i++)
                 {
                     var cell = new RectangleF(x, Rect.Y, w[i], Rect.Height);
@@ -187,10 +187,10 @@ namespace ArmaTakMap
                     {
                         float th = g.MeasureString(Cell(i), f, (int)w[i]).Height, sh = g.MeasureString(Sub, fs, (int)w[i]).Height;
                         float y = cell.Y + (cell.Height - th - sh) / 2;
-                        ExTable.Centred(g, Cell(i), f, Brushes.Black, new RectangleF(cell.X, y, cell.Width, th));
+                        ExTable.Centred(g, Cell(i), f, Brushes.White, new RectangleF(cell.X, y, cell.Width, th));
                         ExTable.Centred(g, Sub, fs, grey, new RectangleF(cell.X, y + th, cell.Width, sh));
                     }
-                    else ExTable.Centred(g, Cell(i), f, Brushes.Black, cell);
+                    else ExTable.Centred(g, Cell(i), f, Brushes.White, cell);
                     x += cell.Width;
                 }
         }

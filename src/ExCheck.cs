@@ -29,6 +29,9 @@ namespace ArmaTakMap
         public XElement Xml { get; private set; }
         public ExTask(XElement xml) { Xml = xml; }
 
+        /// <summary>When a running checklist's "NLT" column says this task is due (not part of the task's XML).</summary>
+        public DateTime? Nlt { get; set; }
+
         public static ExTask Parse(string xml) => new ExTask(ExChecklist.Root(xml, "checklistTask"));
 
         string Get(string name) => (string)Xml.Element(name) ?? "";
@@ -51,7 +54,7 @@ namespace ArmaTakMap
         static bool TryTime(string s, out DateTime utc) => DateTime.TryParse(s, CultureInfo.InvariantCulture,
             DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out utc);
 
-        public bool Overdue(DateTime nowUtc) => !IsHeading && !Done && (Status == Late || (TryTime(DueDTG, out var due) && due < nowUtc));
+        public bool Overdue(DateTime nowUtc) => !IsHeading && !Done && (Status == Late || (TryTime(DueDTG, out var due) && due < nowUtc) || Nlt < nowUtc);
 
         void Set(string name, string value)
         {
@@ -63,7 +66,7 @@ namespace ArmaTakMap
             if (after != null) after.AddAfterSelf(new XElement(name, value)); else Xml.AddFirst(new XElement(name, value));
         }
 
-        ExTask Copy() => new ExTask(new XElement(Xml));
+        ExTask Copy() => new ExTask(new XElement(Xml)) { Nlt = Nlt };
 
         public ExTask Completed(string callsign, DateTime nowUtc)
         {
@@ -149,6 +152,7 @@ namespace ArmaTakMap
             foreach (var t in e.Element("checklistTasks")?.Elements("checklistTask") ?? Enumerable.Empty<XElement>())
                 list.Tasks.Add(new ExTask(new XElement(t)));
             list.Tasks = list.Tasks.OrderBy(t => t.Number).ToList();
+            ExTimes.Apply(list);
             return list;
         }
 
@@ -170,6 +174,52 @@ namespace ArmaTakMap
                             && r.TryGetValue("uid", out var uid) && uid is string s && s.Length > 0 && !uids.Contains(s))
                             uids.Add(s);
             return uids;
+        }
+    }
+
+    /// <summary>
+    /// A "NLT" column (no later than) holds clock times in US Eastern time. In a running checklist each is the first
+    /// such time from six hours before the checklist was started, so an operation that runs past midnight stays in order.
+    /// </summary>
+    public static class ExTimes
+    {
+        static readonly TimeZoneInfo Zone = FindZone();
+        static TimeZoneInfo FindZone()
+        {
+            foreach (var id in new[] { "Eastern Standard Time", "America/New_York" })
+                try { return TimeZoneInfo.FindSystemTimeZoneById(id); }
+                catch (Exception) { }
+            return null;   // no such zone on this computer: nothing is marked late by the clock
+        }
+
+        static DateTime? ToUtc(DateTime local)
+        {
+            // The hour that the spring change skips does not exist: the one after it is meant.
+            if (Zone.IsInvalidTime(local)) local = local.AddHours(1);
+            return TimeZoneInfo.ConvertTimeToUtc(local, Zone);
+        }
+
+        public static DateTime? Due(string clock, DateTime startUtc)
+        {
+            if (Zone == null || !DateTime.TryParseExact((clock ?? "").Trim(), new[] { "H:mm", "HH:mm", "HHmm" }, CultureInfo.InvariantCulture, DateTimeStyles.None, out var t)) return null;
+            var earliest = startUtc.AddHours(-6);
+            var day = TimeZoneInfo.ConvertTimeFromUtc(earliest, Zone).Date;
+            var due = ToUtc(DateTime.SpecifyKind(day + t.TimeOfDay, DateTimeKind.Unspecified));
+            if (due < earliest) due = ToUtc(DateTime.SpecifyKind(day.AddDays(1) + t.TimeOfDay, DateTimeKind.Unspecified));
+            return due;
+        }
+
+        /// <summary>A moment as Eastern clock time, or null where the computer doesn't know the zone.</summary>
+        public static string Clock(DateTime utc) => Zone == null ? null : TimeZoneInfo.ConvertTimeFromUtc(utc, Zone).ToString("HH:mm", CultureInfo.InvariantCulture);
+
+        public static bool Uses(ExChecklist c) => c.Columns.Any(x => x.Name.IndexOf("NLT", StringComparison.OrdinalIgnoreCase) >= 0);
+
+        public static void Apply(ExChecklist c)
+        {
+            int column = c.Columns.FindIndex(x => x.Name.IndexOf("NLT", StringComparison.OrdinalIgnoreCase) >= 0);
+            if (column < 0 || !DateTime.TryParse(c.StartTime, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var start)) return;
+            foreach (var task in c.Tasks)
+                if (!task.IsHeading && column < task.Values.Count) task.Nlt = Due(task.Values[column], start);
         }
     }
 

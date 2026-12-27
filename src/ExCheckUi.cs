@@ -283,7 +283,7 @@ namespace ArmaTakMap
                 var row = table != null ? new ExRowItem { Table = table, Cells = t.Values } : new ExTaskItem();
                 Side.Add(row);
                 row.Text = t.Title; row.Done = t.Done; row.Late = t.Overdue(now) || t.Status == ExTask.CompleteLate;
-                row.Sub = saving ? "Saving…" : ExTaskNote(t, now);
+                row.Sub = saving ? "Saving…" : ExTaskNote(t, now, ExTimes.Uses(c));
                 row.Tick = ExReadOnly || !ExReady ? (Action)null : () => ExSave(uid, t, x => x.Done ? x.Reopened() : x.Completed(MyName, DateTime.UtcNow));
                 row.Open = () =>
                     {
@@ -306,13 +306,13 @@ namespace ArmaTakMap
             if (_exScroll.TryGetValue(uid, out float scroll)) { Side.Scroll = scroll; _exScroll.Remove(uid); }
         }
 
-        static string ExTime(string dtg) => DateTime.TryParse(dtg, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var t)
-            ? t.ToString("HH:mm'Z'", CultureInfo.InvariantCulture) : dtg;
+        static string ExTime(string dtg, bool eastern = false) => !DateTime.TryParse(dtg, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var t) ? dtg
+            : eastern && ExTimes.Clock(t) is string clock ? clock + " ET" : t.ToString("HH:mm'Z'", CultureInfo.InvariantCulture);
 
-        static string ExTaskNote(ExTask t, DateTime now)
+        static string ExTaskNote(ExTask t, DateTime now, bool eastern = false)
         {
             var parts = new List<string>();
-            if (t.Done) parts.Add("Done" + (t.CompleteDTG.Length > 0 ? " " + ExTime(t.CompleteDTG) : "") + (t.CompleteBy.Length > 0 ? " by " + t.CompleteBy : "") + (t.Status == ExTask.CompleteLate ? " (late)" : ""));
+            if (t.Done) parts.Add("Done" + (t.CompleteDTG.Length > 0 ? " " + ExTime(t.CompleteDTG, eastern) : "") + (t.CompleteBy.Length > 0 ? " by " + t.CompleteBy : "") + (t.Status == ExTask.CompleteLate ? " (late)" : ""));
             else
             {
                 if (t.DueDTG.Length > 0) parts.Add("Due " + ExTime(t.DueDTG));
@@ -335,7 +335,7 @@ namespace ArmaTakMap
             Side.Title = "Task";
             bool canWrite = ExReady && !ExReadOnly, saving = _exSaving.Contains(uid + "|" + taskUid);
             Side.Text(t.Title, Color.White, 15);
-            Side.Text(saving ? "Saving…" : t.Done ? ExTaskNote(t.WithNotes(null), DateTime.UtcNow) : t.Overdue(DateTime.UtcNow) ? "Late" : "Not done", t.Overdue(DateTime.UtcNow) ? Color.FromArgb(255, 120, 120) : Color.Silver, 12);
+            Side.Text(saving ? "Saving…" : t.Done ? ExTaskNote(t.WithNotes(null), DateTime.UtcNow, ExTimes.Uses(c)) : t.Overdue(DateTime.UtcNow) ? "Late" : "Not done", t.Overdue(DateTime.UtcNow) ? Color.FromArgb(255, 120, 120) : Color.Silver, 12);
 
             var values = t.Values;
             var fields = new Dictionary<int, FieldItem>();
@@ -393,7 +393,7 @@ namespace ArmaTakMap
             {
                 if (!_exOpen.TryGetValue(checklist, out var list)) return;
                 int i = list.Tasks.FindIndex(x => x.Uid == task.Uid);
-                if (i >= 0) list.Tasks[i] = task;
+                if (i >= 0) { task.Nlt = task.Nlt ?? list.Tasks[i].Nlt; list.Tasks[i] = task; }
             }
             var wanted = change(shown);
             Put(wanted);
