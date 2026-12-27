@@ -160,6 +160,7 @@ namespace ArmaTakMap
             ExCheckAccount();
             if ((DateTime.UtcNow - _exAsked).TotalSeconds >= ExEvery) ExLoad(page);
             Side.Title = "Checklists";
+            Side.Half = true;   // the map keeps the left half
             if (!ExReady)
                 Side.Text("Checklists are kept on the TAK Server. Connect to one to use them.", Color.Orange);
             if (ExReady && _exError != null) Side.Text(_exError, Color.Orange, 12);

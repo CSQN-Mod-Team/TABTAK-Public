@@ -18,6 +18,7 @@ namespace ArmaTakMap
         public bool Tick;
         List<List<string>> _rows;
         float[] _widths;
+        List<int> _shown;
         float _for = -1;
 
         /// <summary>Null for a checklist of one or two columns, which reads better as a plain list.</summary>
@@ -28,11 +29,31 @@ namespace ArmaTakMap
         };
 
         public static float TickWidth(SidePanel p) => p.S(32);
+        /// <summary>Too narrow even for the condition (the docked phone): the code word and its time are left.</summary>
+        internal static bool Tiny(SidePanel p, float width) => width < p.S(300);
+
+        int Find(Func<string, bool> name) => Names.FindIndex(n => name(n));
+        int Condition => Find(n => n.Equals("Condition", StringComparison.OrdinalIgnoreCase));
+
+        /// <summary>
+        /// The columns drawn in this width, as places in Names. A narrow panel keeps the code word, the condition and
+        /// the NLT time; the rest are read by opening the row.
+        /// </summary>
+        public List<int> Shown(SidePanel p, float width)
+        {
+            if (width >= p.S(500)) return Enumerable.Range(0, Names.Count).ToList();
+            int code = Find(n => n == "Code word"), condition = Condition >= 0 ? Condition : 1;
+            var keep = new List<int> { code >= 0 ? code : 0 };
+            if (!Tiny(p, width) || code < 0) keep.Add(condition);
+            keep.Add(Find(n => n.IndexOf("NLT", StringComparison.OrdinalIgnoreCase) >= 0));
+            return keep.Where(i => i >= 0).Distinct().OrderBy(i => i).ToList();
+        }
+
         internal static float FontSize(SidePanel p, float width) => width >= p.S(600) ? 13 : 11;
         internal static Font Font(SidePanel p, float px, FontStyle style = FontStyle.Regular) => new Font("Segoe UI", p.S(px), style, GraphicsUnit.Pixel);
 
         /// <summary>
-        /// Each column gets the width of its longest text. With room over, all grow alike; short of room, the widest
+        /// Each column shown gets the width of its longest text. With room over, all grow alike; short of room, the widest
         /// are narrowed to a common limit and their text wraps.
         /// </summary>
         public float[] Widths(Graphics g, SidePanel p, float width)
@@ -40,14 +61,16 @@ namespace ArmaTakMap
             float room = width - (Tick ? TickWidth(p) : 0);
             if (_for == room) return _widths;
             float px = FontSize(p, width), pad = p.S(10);
-            var want = new float[Names.Count];
+            _shown = Shown(p, width);
+            var want = new float[_shown.Count];
             using (var f = Font(p, px)) using (var bold = Font(p, px, FontStyle.Bold))
                 for (int i = 0; i < want.Length; i++)
                 {
                     // A column name may wrap between its words.
-                    want[i] = Names[i].Split(' ').Max(w => g.MeasureString(w, bold).Width) + pad;
+                    int c = _shown[i];
+                    want[i] = Names[c].Split(' ').Max(w => g.MeasureString(w, bold).Width) + pad;
                     foreach (var r in _rows)
-                        if (i < r.Count) want[i] = Math.Max(want[i], g.MeasureString(r[i].Trim(), f).Width + pad);
+                        if (c < r.Count) want[i] = Math.Max(want[i], g.MeasureString(r[c].Trim(), f).Width + pad);
                 }
             float total = want.Sum();
             if (total <= room) _widths = want.Select(w => w * room / total).ToArray();
@@ -80,13 +103,14 @@ namespace ArmaTakMap
         public ExTable Table;
         public override float BottomGap(SidePanel p) => 0;
 
-        List<(string Name, int From, int To)> Heads()
+        // From and To are places among the columns shown.
+        List<(string Name, int From, int To)> Heads(List<int> shown)
         {
             var heads = new List<(string, int, int)>();
-            for (int i = 0; i < Table.Names.Count; i++)
-                if (Table.Names[i] == "Code word" && i + 1 < Table.Names.Count && Table.Names[i + 1].Equals("Condition", StringComparison.OrdinalIgnoreCase))
-                { heads.Add((Table.Names[i + 1], i, i + 1)); i++; }
-                else heads.Add((Table.Names[i], i, i));
+            for (int i = 0; i < shown.Count; i++)
+                if (Table.Names[shown[i]] == "Code word" && i + 1 < shown.Count && Table.Names[shown[i + 1]].Equals("Condition", StringComparison.OrdinalIgnoreCase))
+                { heads.Add((Table.Names[shown[i + 1]], i, i + 1)); i++; }
+                else heads.Add((Table.Names[shown[i]], i, i));
             return heads;
         }
 
@@ -94,7 +118,7 @@ namespace ArmaTakMap
         {
             var w = Table.Widths(g, p, width);
             using (var f = ExTable.Font(p, ExTable.FontSize(p, width), FontStyle.Bold))
-                return Math.Max(p.S(24), Heads().Max(h => g.MeasureString(h.Name, f, (int)w.Skip(h.From).Take(h.To - h.From + 1).Sum()).Height) + p.S(6));
+                return Math.Max(p.S(24), Heads(Table.Shown(p, width)).Max(h => g.MeasureString(h.Name, f, (int)w.Skip(h.From).Take(h.To - h.From + 1).Sum()).Height) + p.S(6));
         }
 
         public override void Draw(Graphics g, SidePanel p)
@@ -104,7 +128,7 @@ namespace ArmaTakMap
             var head = SidePanel.HeaderBg;
             if (Table.Tick) { ExTable.CellBox(g, p, new RectangleF(x, Rect.Y, ExTable.TickWidth(p), Rect.Height), head); x += ExTable.TickWidth(p); }
             using (var f = ExTable.Font(p, ExTable.FontSize(p, Rect.Width), FontStyle.Bold))
-                foreach (var h in Heads())
+                foreach (var h in Heads(Table.Shown(p, Rect.Width)))
                 {
                     var cell = new RectangleF(x, Rect.Y, w.Skip(h.From).Take(h.To - h.From + 1).Sum(), Rect.Height);
                     ExTable.CellBox(g, p, cell, head);
@@ -135,11 +159,12 @@ namespace ArmaTakMap
         public List<string> Cells;
         public override float BottomGap(SidePanel p) => 0;
 
-        /// <summary>The column the small print goes in.</summary>
-        int NoteColumn()
+        /// <summary>The place among the columns shown that the small print goes in; -1 where there is no room for it.</summary>
+        int NoteColumn(SidePanel p, float width, List<int> shown)
         {
-            int i = Table.Names.FindIndex(n => n.Equals("Condition", StringComparison.OrdinalIgnoreCase));
-            return i >= 0 ? i : Math.Min(1, Table.Names.Count - 1);
+            if (ExTable.Tiny(p, width)) return -1;   // green and red say it
+            int i = shown.FindIndex(c => Table.Names[c].Equals("Condition", StringComparison.OrdinalIgnoreCase));
+            return i >= 0 ? i : Math.Min(1, shown.Count - 1);
         }
 
         string Cell(int i) => i < Cells.Count ? Cells[i].Trim() : "";
@@ -147,12 +172,14 @@ namespace ArmaTakMap
         public override float Measure(Graphics g, SidePanel p, float width)
         {
             var w = Table.Widths(g, p, width);
+            var shown = Table.Shown(p, width);
+            int note = NoteColumn(p, width, shown);
             float px = ExTable.FontSize(p, width), h = p.S(30);
             using (var f = ExTable.Font(p, px)) using (var fs = ExTable.Font(p, 10.5f))
                 for (int i = 0; i < w.Length; i++)
                 {
-                    float th = g.MeasureString(Cell(i), f, (int)w[i]).Height;
-                    if (i == NoteColumn() && Sub.Length > 0) th += g.MeasureString(Sub, fs, (int)w[i]).Height;
+                    float th = g.MeasureString(Cell(shown[i]), f, (int)w[i]).Height;
+                    if (i == note && Sub.Length > 0) th += g.MeasureString(Sub, fs, (int)w[i]).Height;
                     h = Math.Max(h, th + p.S(8));
                 }
             return h;
@@ -161,6 +188,8 @@ namespace ArmaTakMap
         public override void Draw(Graphics g, SidePanel p)
         {
             var w = Table.Widths(g, p, Rect.Width);
+            var shown = Table.Shown(p, Rect.Width);
+            int note = NoteColumn(p, Rect.Width, shown);
             var fill = Done ? SidePanel.AccentBg : Late ? Color.FromArgb(95, 32, 36) : SidePanel.TileBg;
             float x = Rect.X;
             Box = RectangleF.Empty;
@@ -183,14 +212,14 @@ namespace ArmaTakMap
                 {
                     var cell = new RectangleF(x, Rect.Y, w[i], Rect.Height);
                     ExTable.CellBox(g, p, cell, fill);
-                    if (i == NoteColumn() && Sub.Length > 0)
+                    if (i == note && Sub.Length > 0)
                     {
-                        float th = g.MeasureString(Cell(i), f, (int)w[i]).Height, sh = g.MeasureString(Sub, fs, (int)w[i]).Height;
+                        float th = g.MeasureString(Cell(shown[i]), f, (int)w[i]).Height, sh = g.MeasureString(Sub, fs, (int)w[i]).Height;
                         float y = cell.Y + (cell.Height - th - sh) / 2;
-                        ExTable.Centred(g, Cell(i), f, Brushes.White, new RectangleF(cell.X, y, cell.Width, th));
+                        ExTable.Centred(g, Cell(shown[i]), f, Brushes.White, new RectangleF(cell.X, y, cell.Width, th));
                         ExTable.Centred(g, Sub, fs, grey, new RectangleF(cell.X, y + th, cell.Width, sh));
                     }
-                    else ExTable.Centred(g, Cell(i), f, Brushes.White, cell);
+                    else ExTable.Centred(g, Cell(shown[i]), f, Brushes.White, cell);
                     x += cell.Width;
                 }
         }

@@ -47,8 +47,10 @@ namespace ArmaTakMap
         /// <summary>A page that needs more room than the usual panel asks for this many unscaled pixels (a table); 0 =
         /// the usual width. It takes no more than the window has.</summary>
         public float Wide;
+        /// <summary>A page that keeps to the right half of the window, whatever it asks for.</summary>
+        public bool Half;
 
-        public void Clear() { Items.Clear(); Focused = null; PinFrom = -1; Wide = 0; }
+        public void Clear() { Items.Clear(); Focused = null; PinFrom = -1; Wide = 0; Half = false; }
 
         public T Add<T>(T item) where T : PanelItem { Items.Add(item); return item; }
         public void Heading(string text) => Add(new HeadingItem { Text = text });

@@ -174,6 +174,20 @@ static partial class Program
             TapBox("BRONZE");
             Check(area, "a tap in the box at the left of a row ticks it", () => Shows(() => Row("BRONZE").Done && Row("BRONZE").Sub.StartsWith("Done ") && Row("BRONZE").Sub.Contains(" ET") && Row("BRONZE").Sub.Contains("(late)")));
             Capture("excheck-table").Dispose(); Shot("checklists-table");
+            {
+                // The panel keeps to the right half, on the phone as on the tablet; docked, the table has fewer columns.
+                var was = Form.ClientSize; var min = Form.MinimumSize; Form.MinimumSize = Size.Empty;
+                try
+                {
+                    foreach (var size in new[] { new Size(1306, 536), new Size(470, 183) })
+                    {
+                        Form.ClientSize = size; Pump(1200); Repaint();
+                        Check(area, $"at {size.Width}x{size.Height} the checklist takes the right half and no more", () => Map.SideWidth == Map.Width / 2 && Map.Side.Items.OfType<ExRowItem>().Count() == 3);
+                        Capture(size.Width > 500 ? "excheck-phone" : "excheck-docked").Dispose();
+                    }
+                }
+                finally { Form.ClientSize = was; Form.MinimumSize = min; Pump(1200); Repaint(); }
+            }
             TapRow("COBALT"); Pump(200);
             Check(area, "tapping the rest of a row opens it, with each column under its name", () => Page.StartsWith("excheck-task:") && Says("TIME (L) NLT: 19:45") && Says("ORIGINATOR: A2") && Map.SideWidth == usual);
         }
