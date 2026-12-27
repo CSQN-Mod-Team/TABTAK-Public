@@ -3512,7 +3512,7 @@ static partial class Program
 
         // --- Every tile in the menu.
         var tiles = Map.Side.Items.OfType<TilesItem>().First().Tiles.Select(t => t.Name).ToList();
-        Check("menu", "the menu and the top bar together have all 30 tools", () => tiles.Count + Buttons().Keys.Count(k => k.StartsWith("tool:")) == 30);
+        Check("menu", "the menu and the top bar together have all 31 tools", () => tiles.Count + Buttons().Keys.Count(k => k.StartsWith("tool:")) == 31);
         var pages = new Dictionary<string, string> { { "Maps", "basemap" }, { "Contacts", "contacts" }, { "Data packages", "packages" }, { "Network", "network" }, { "TAK Server", "takserver" }, { "Settings", "settings" }, { "Report a bug", "bugreport" } };
         foreach (var kv in pages)
         {
