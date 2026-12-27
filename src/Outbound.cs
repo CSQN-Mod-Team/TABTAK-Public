@@ -25,9 +25,11 @@ namespace ArmaTakMap
             var now = DateTime.UtcNow;
             string T(DateTime t) => t.ToString("yyyy-MM-ddTHH:mm:ss.fffZ", CultureInfo.InvariantCulture);
             string X(string v) => SecurityElement.Escape(v ?? "");
+            // Named only when one is picked: without it the message is the one ArmaTAK has always had.
+            var pick = UnitSymbol.Valid(symbol).Length == 0 ? "" : $" symbol=\"{X(UnitSymbol.Valid(symbol))}\"";
             return $"<?xml version=\"1.0\" encoding=\"UTF-8\"?><event version=\"2.0\" uid=\"TABTAK.icon\" type=\"y-a-t-m\" how=\"h-e\" time=\"{T(now)}\" start=\"{T(now)}\" stale=\"{T(now.AddSeconds(30))}\">" +
                    "<point lat=\"0\" lon=\"0\" hae=\"9999999.0\" ce=\"9999999.0\" le=\"9999999.0\"/>" +
-                   $"<detail><__tabtak_icon team=\"{X(TeamDots.Colour(team))}\" role=\"{X(TeamDots.Role(role))}\" symbol=\"{X(UnitSymbol.Valid(symbol))}\"/></detail></event>";
+                   $"<detail><__tabtak_icon team=\"{X(TeamDots.Colour(team))}\" role=\"{X(TeamDots.Role(role))}\"{pick}/></detail></event>";
         }
 
         /// <summary>
