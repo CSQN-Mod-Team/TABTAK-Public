@@ -3406,6 +3406,8 @@ static partial class Program
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "scaling") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); ImageryScalingChecks(); return; }
         // TABTAK_GATE_ONLY=takwarning runs just the TAK Server warning checks.
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "takwarning") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); TakWarningChecks(); return; }
+        // TABTAK_GATE_ONLY=routes runs just the route checks.
+        if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "routes") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); RouteChecks(); return; }
         // TABTAK_GATE_ONLY=navmeasure runs just the Navigate and measure checks.
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "navmeasure") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); NavMeasureChecks(); return; }
 
@@ -3869,6 +3871,7 @@ static partial class Program
         UnitSymbolChecks();
         VehicleSymbolChecks();
         NavMeasureChecks();
+        RouteChecks();   // routes: drawing, sending, following
         RepaintChecks();
         ManualPositionChecks();
         DockedChecks();

@@ -203,6 +203,7 @@ namespace ArmaTakMap
             }
             T("marker", "Drop marker", "marker", StartPlacing, () => _map.PlaceAt != null);
             T("shapes", "Shapes", "shapes", ToggleShapes, () => _map.Drawing == _shapes);
+            T("routes", "Routes", "route", () => TogglePage("routes"), () => Routing || _follow != null || _page == "routes");
             T("measure", "Measure", "measure", ToggleMeasure, () => Measuring || _page == "measure");
             T("navigate", "Navigate to", "navigate", () => TogglePage("navigate"), () => _map.Nav.Count > 0 || _page == "navigate");
             T("pointer", "Digital pointer", "pointer", TogglePointer, () => _dpOn);
@@ -348,6 +349,7 @@ namespace ArmaTakMap
                 case "import-choice": BuildImportChoicePage(); break;
                 case "shapes": BuildShapesPage(); break;
                 case "measure": BuildMeasurePage(); break;
+                case "routes": BuildRoutesPage(); break;
                 case "navigate": BuildNavigatePage(); break;
                 case "mapsadvanced": BuildMapsAdvancedPage(); break;
                 case "mapsterrains": BuildOtherTerrainsPage(); break;
@@ -510,12 +512,13 @@ namespace ArmaTakMap
                 var evm = t.Event;
                 Side.Button("Delete request from all maps", () => DeleteMarker(evm));
             }
-            else if (t.Package == MinePackage) { Side.Button("9-line on this…", () => { NewNineLine(t.Event); ShowPage("nineline"); }); AddMarkerEditor(t.Event); }
+            else if (t.Package == MinePackage) { if (!t.Event.IsRoute) Side.Button("9-line on this…", () => { NewNineLine(t.Event); ShowPage("nineline"); }); else AddRouteDetails(t); AddMarkerEditor(t.Event); }
             else if (_settings.Chat && t.Package == null && uid != _store.SelfUid && t.Event.Type.StartsWith("a-f", StringComparison.Ordinal) && !t.Event.IsDrawing)
             {
                 string name = t.Event.DisplayName;
                 Side.Button("Message " + name + "…", () => { _store.Chat.SetTitle(uid, name); ShowPage("conv:" + uid); }, true);
             }
+            if (t.Event.IsRoute && t.Package != MinePackage) AddRouteDetails(t);
             if (t.Package == null && uid != _store.SelfUid && !t.Event.IsLive)
             {
                 // v0.9.23: marks from others no longer go stale, so a leftover one can be taken off this map by hand.
@@ -2432,6 +2435,7 @@ namespace ArmaTakMap
                 _drawnVersion = _store.Version;
                 _map.Invalidate();
             }
+            FollowTick();
             if (_refreshPage != null) { _refreshPage(); _map.Invalidate(); }
             // Belt and braces: if the host changed our size without us noticing, lay out again.
             if (_map.Width != ClientSize.Width || _map.Height != ClientSize.Height) LayoutChildren();

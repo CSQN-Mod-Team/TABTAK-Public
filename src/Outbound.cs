@@ -165,7 +165,7 @@ namespace ArmaTakMap
         }
 
         /// <summary>A marker, or a drawing (circle, ellipse, rectangle, polyline) in ATAK's form.</summary>
-        public static string For(CotEvent e) => e.IsDrawing ? CotShapes.Shape(e) : e.NineLine != null ? NineLine.TargetCot(e) : e.Medevac != null ? Medevac.Cot(e) : Marker(e);
+        public static string For(CotEvent e) => e.IsRoute ? Routes.Xml(e, MarkLife) : e.IsDrawing ? CotShapes.Shape(e) : e.NineLine != null ? NineLine.TargetCot(e) : e.Medevac != null ? Medevac.Cot(e) : Marker(e);
 
         public static string Delete(string targetUid, string targetType)
         {

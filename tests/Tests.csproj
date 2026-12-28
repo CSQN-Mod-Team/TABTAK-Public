@@ -29,6 +29,7 @@
     <Compile Include="../src/ChatGroups.cs" />
     <Compile Include="../src/TakServer.cs" />
     <Compile Include="../src/ExCheck.cs" />
+    <Compile Include="../src/Route.cs" />
     <Compile Include="../src/Plugins/Json.cs" />
     <Compile Include="../src/Settings.cs" />
     <Compile Include="../src/BugReport.cs" />

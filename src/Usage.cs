@@ -27,7 +27,7 @@ namespace ArmaTakMap
         /// <summary>Everything that can be counted. Anything else is left out, so no free text can get in.</summary>
         public static readonly string[] Features =
         {
-            "basemap", "contacts", "chat", "marker", "shapes", "measure", "navigate", "pointer", "nineline", "medevac",
+            "basemap", "contacts", "chat", "marker", "shapes", "routes", "measure", "navigate", "pointer", "nineline", "medevac",
             "rangebearing", "mgrsgrid", "garsgrid", "goto", "labels", "trails", "layers", "import", "elevation", "fit",
             "network", "takserver", "settings", "bugreport", "radios", "harris", "waverelay", "emergency", "tablet", "clear",
             "pan", "plugins", "plugin", "iconpacks", "bearings", "manualpos", "update", "details", "video", "videos", "checklists",
