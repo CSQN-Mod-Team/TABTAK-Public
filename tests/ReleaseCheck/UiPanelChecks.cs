@@ -247,6 +247,14 @@ static partial class Program
                 using (var bmp = new Bitmap(10, 10)) using (var g = Graphics.FromImage(bmp)) return bot.Fits(g, Map.Side, bot.Rect.Width);
             });
 
+            // ---- the refresh of the page being left ----
+            Open("chat");
+            SetField(Form, "_refreshPage", (Action)(() => Call(Form, "ShowPageNow", "chat")));   // as when a message has just come in
+            Call(Form, "ShowPage", "settings");
+            ((Action)Field(Form, "_refreshPage"))?.Invoke();   // the timer, before the new page is built
+            Pump(200);
+            Check(area, "a page that refreshes as you leave it doesn't come back", () => Page == "settings");
+
             // ---- hints ----
             Open("settings");
             var hint = Map.Side.Items.OfType<TextItem>().First(t => t.Color == Color.Gray);

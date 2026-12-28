@@ -9,3 +9,4 @@
 - "Message a player" lists players only, not AI units.
 - The back arrow goes one level up instead of always to the menu.
 - Colours are shown as colours when you pick one. Callsigns on the map are larger and clearer.
+- A page you open no longer jumps back to the one you left when a message or checklist update arrives at that moment.

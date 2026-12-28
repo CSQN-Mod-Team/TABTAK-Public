@@ -305,6 +305,7 @@ namespace ArmaTakMap
         {
             NoteFrom(page);
             _page = page;
+            _refreshPage = null;   // the old page's: run before the new page is built, it would bring the old one back
             if (IsHandleCreated) BeginInvoke((Action)(() => { if (_page == page) ShowPageNow(page); }));
             else ShowPageNow(page);
         }
