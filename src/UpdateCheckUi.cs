@@ -179,12 +179,7 @@ namespace ArmaTakMap
                 if (signed && (!_update.CanInstall || _installErr != null)) Side.Text("By hand: close TABTAK, copy the files from the zip over the old ones, and start it again. Your settings, markers, maps and plugins are kept.", Color.Gray, 12);
             }
             Side.Button(_updateChecking ? "Checking…" : "Check now", () => { CheckForUpdate(true); ShowPageNow("update"); });
-            Side.Button("Check automatically: " + (_settings.UpdateCheck ? "on" : "off"), () =>
-            {
-                _settings.UpdateCheck = !_settings.UpdateCheck; _settings.Save();
-                AppLog.Info("UpdateCheck " + (_settings.UpdateCheck ? "on" : "off"));
-                ShowPage("update");
-            }, _settings.UpdateCheck);
+            SwitchRow("Check automatically", _settings.UpdateCheck, v => _settings.UpdateCheck = v);
             Side.Text("TABTAK looks for a newer version when it starts and once a day. It installs one only when you press Update now.", Color.Gray, 12);
             string before = Updater.PreviousVersion(Settings.ExePath);
             if (before != null)

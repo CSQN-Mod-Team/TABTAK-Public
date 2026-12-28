@@ -1233,10 +1233,7 @@ namespace ArmaTakMap
             Side.Text("Automatic keeps what the mission gives you. Your choice goes out with your position, so ATAK, WinTAK and other TABTAK users see it. In an Arma mission ArmaTAK has to pass it on: it needs an ArmaTAK newer than 1.6.0.", Color.Gray, 12);
 
             Side.Heading("Your own position");
-            Side.Button((_settings.OwnSymbol ? "● " : "○ ") + "Show my own 2525C symbol", () =>
-            {
-                _settings.OwnSymbol = _map.ShowOwnSymbol = !_settings.OwnSymbol; Changed();
-            }, _settings.OwnSymbol);
+            SwitchRow("Show my own 2525C symbol", _settings.OwnSymbol, v => _settings.OwnSymbol = _map.ShowOwnSymbol = v);
             Side.Text("Draws you as your 2525C symbol, with a red box, instead of your dot.", Color.Gray, 12);
         }
 
@@ -1279,12 +1276,10 @@ namespace ArmaTakMap
             }
             if (packs.Count == 0)
                 Side.Text("Put an icon pack (.zip, or a folder with an iconset.xml) in " + folder + " and press Reload. Icons sent with a marker (ATAK iconsets) and 2525C symbols are then drawn from it.", Color.Gray, 12);
-            Side.Button((_settings.IconPackSymbols ? "● " : "○ ") + "Draw 2525C symbols from the icon pack", () =>
+            SwitchRow("Draw 2525C symbols from the icon pack", _settings.IconPackSymbols, v =>
             {
-                _settings.IconPackSymbols = !_settings.IconPackSymbols; _settings.Save();
-                Iconsets.UseSymbols = _settings.IconPackSymbols; Symbols.ClearCache();
-                _dirty = true; ShowPageNow("iconpacks");
-            }, _settings.IconPackSymbols);
+                _settings.IconPackSymbols = Iconsets.UseSymbols = v; Symbols.ClearCache();
+            });
             Side.Text(Iconsets.SymbolCount == 0 ? "No installed pack has 2525C symbols: TABTAK's built-in symbols (milsymbol) are used."
                      : _settings.IconPackSymbols ? Iconsets.SymbolCount + " symbols from the pack; anything it lacks is drawn by TABTAK's built-in symbols."
                      : "Off: TABTAK's built-in symbols (milsymbol) are used.", Color.Gray, 12);

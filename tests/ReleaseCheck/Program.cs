@@ -3025,7 +3025,7 @@ static partial class Program
         Check("icon packs", "Settings shows \"Icon packs: none installed\"", () => packsBtn != null && packsBtn.Text.Contains("none installed"));
         packsBtn.OnClick(); Pump(200);
         Check("icon packs", "it opens the Icon packs page with its folder, Reload and the 2525C switch",
-            () => Map.Side.Title == "Icon packs" && PanelButton("Reload icon packs") != null && PanelButton("● Draw 2525C symbols") != null && Map.Side.Items.OfType<TextItem>().Any(t => t.Text.Contains(dir)));
+            () => Map.Side.Title == "Icon packs" && PanelButton("Reload icon packs") != null && PanelButton("Draw 2525C symbols from the icon pack: on") != null && Map.Side.Items.OfType<TextItem>().Any(t => t.Text.Contains(dir)));
         PanelButton("Reload icon packs").OnClick(); Pump(300);
         Check("icon packs", "Reload finds the pack in IconsetFolder= (name, uid, 2 icons, 1 symbol, licence line)",
             () => Iconsets.All.Count == 1 && Iconsets.All[0].Name == "Test pack" && Iconsets.All[0].Uid == "tabtak-test-pack" && Iconsets.All[0].Files.Count == 2
@@ -3067,7 +3067,7 @@ static partial class Program
 
             OpenSettings("set-map"); PanelButton("Icon packs:").OnClick(); Pump(200);
             Check("icon packs", "Settings names the installed pack", () => Map.Side.Title == "Icon packs");
-            PanelButton("● Draw 2525C symbols").OnClick(); Pump(200);
+            PanelButton("Draw 2525C symbols from the icon pack: on").OnClick(); Pump(200);
             Check("icon packs", "switching the pack's symbols off is saved (IconPackSymbols=false) and brings back the built-in symbol",
                 () => !Settings.LoadFrom(Cfg.Path).IconPackSymbols && !Symbols.For("a-f-G-U-C-I").FromPack && Settings.LoadFrom(Cfg.Path).IconsetFolder == dir);
             Call(Form, "ClosePanel"); Pump(200); Repaint();
@@ -3078,7 +3078,7 @@ static partial class Program
             off.Dispose();
             Check("icon packs", "with it off the unit is drawn with the built-in symbol (" + orangeOff + " orange px)", () => orangeOff < 10);
             OpenSettings("set-map"); PanelButton("Icon packs:").OnClick(); Pump(200);
-            PanelButton("○ Draw 2525C symbols").OnClick(); Pump(200);
+            PanelButton("Draw 2525C symbols from the icon pack: off").OnClick(); Pump(200);
             Check("icon packs", "and back on", () => Settings.LoadFrom(Cfg.Path).IconPackSymbols && Symbols.For("a-f-G-U-C-I").FromPack);
             var f5 = new MainForm(Settings.LoadFrom(Cfg.Path)); f5.Dispose();
             Check("icon packs", "the pack is loaded again at start-up", () => Iconsets.All.Count == 1 && Symbols.For("a-f-G-U-C-I").FromPack);
