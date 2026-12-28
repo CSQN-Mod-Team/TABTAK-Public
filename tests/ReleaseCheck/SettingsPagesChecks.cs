@@ -130,7 +130,7 @@ static partial class Program
             Switch("settings", "Clear map when the R25 is docked", "DockedClean", () => Cfg.DockedClean);
             Choice("settings", "Message sound", 3, () => "MessageSound=" + Cfg.MessageSound);
             Choice("set-map", "Tap opens", 2, () => "TapOpens=" + Cfg.TapOpens);
-            Open("set-map");
+            Open("set-map"); Shot("settings-map");
             Check(area, "Tap opens is the first row of Map screen, above Hold to point, with a line that says what it does", () =>
             {
                 List<string> Texts() => Map.Side.Items.OfType<TextItem>().Select(t => t.Text).ToList();

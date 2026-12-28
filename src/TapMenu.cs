@@ -394,7 +394,7 @@ namespace ArmaTakMap
             {
                 if (!box.IsEmpty) break;
                 if (!own.IsEmpty && new RectangleF(x, row, width, d).IntersectsWith(own)) continue;
-                var places = across.SelectMany(px => new[] { S(3), 0f }.Select(air => new RectangleF(px, row - pill.Height - air, pill.Width, pill.Height)))
+                var places = across.SelectMany(px => new[] { S(3), 0f, -S(3) }.Select(air => new RectangleF(px, row - pill.Height - air, pill.Width, pill.Height)))
                     .Where(r => own.IsEmpty || !r.IntersectsWith(own)).ToList();
                 if (places.Count == 0) continue;
                 box = places.OrderBy(r => r.IntersectsWith(item)).First();
