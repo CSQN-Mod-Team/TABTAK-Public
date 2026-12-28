@@ -241,6 +241,7 @@ namespace ArmaTakMap
         void ApplyToolbar()
         {
             _map.TopTools = Pinned.Select(id => _tools.First(t => t.Id == id)).ToList();
+            _map.AllTools = _tools;
             _map.Invalidate();
         }
 
@@ -1031,6 +1032,12 @@ namespace ArmaTakMap
                 AppLog.Info("DockedFollow " + (_settings.DockedFollow ? "on" : "off"));
                 ShowPage("settings");
             }, _settings.DockedFollow);
+            Side.Button("Clear map when the R25 is docked: " + (_settings.DockedClean ? "on" : "off"), () =>
+            {
+                _settings.DockedClean = !_settings.DockedClean; _settings.Save();
+                AppLog.Info("DockedClean " + (_settings.DockedClean ? "on" : "off"));
+                ShowPage("settings");
+            }, _settings.DockedClean);
             Side.Text("While the tablet is small over the game, the map stays on you. At full size it goes back to where you were looking.", Color.Gray, 12);
             Side.Heading("Inside Arma");
             Side.Button("Screens inside Arma: " + (_settings.GameScreen ? "on" : "off"), () =>
