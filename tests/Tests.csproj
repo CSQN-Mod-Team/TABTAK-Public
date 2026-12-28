@@ -16,6 +16,7 @@
     <Compile Include="../src/GeoRaster.cs" />
     <Compile Include="../src/Network.cs" />
     <Compile Include="../src/TeamDots.cs" />
+    <Compile Include="../src/UnitSymbol.cs" />
     <Compile Include="../src/DcsAircraft.cs" />
     <Compile Include="../src/TakHealth.cs" />
     <Compile Include="../src/MissionAccount.cs" />
@@ -27,6 +28,9 @@
     <Compile Include="../src/Outbound.cs" />
     <Compile Include="../src/ChatGroups.cs" />
     <Compile Include="../src/TakServer.cs" />
+    <Compile Include="../src/MissionPace.cs" />
+    <Compile Include="../src/ExCheck.cs" />
+    <Compile Include="../src/Plugins/Json.cs" />
     <Compile Include="../src/Settings.cs" />
     <Compile Include="../src/BugReport.cs" />
     <Compile Include="../src/UpdateCheck.cs" />

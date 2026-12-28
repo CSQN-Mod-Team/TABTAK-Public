@@ -112,6 +112,8 @@ namespace ArmaTakMap
         public bool TeamDots = false;
         /// <summary>The player's own team colour and role (TeamDots names); "" = as the mission gives them.</summary>
         public string MyTeam = "", MyRole = "";
+        /// <summary>The symbol the player picked for themselves (UnitSymbol values); "" = by callsign.</summary>
+        public string MySymbol = "";
         /// <summary>Show our own position as its 2525C symbol instead of the blue dot.</summary>
         public bool OwnSymbol = false;
         /// <summary>v0.9.28: folder of plugins (one folder each, with a plugin.json); empty = Plugins beside TABTAK.exe.</summary>
@@ -126,6 +128,8 @@ namespace ArmaTakMap
         public string Shape = "circle";
         /// <summary>Chat panel: on since v0.7 (ArmaTAK's player chat relay; no cTab needed).</summary>
         public bool Chat = true;
+        /// <summary>The sound a received chat message makes: off, ping (Windows) or vibrate (MessageSound.cs).</summary>
+        public string MessageSound = "off";
         /// <summary>ArmaTAK's "TAK chat input port": chat and markers sent from here go there (UDP).</summary>
         public string ChatHost = "127.0.0.1";
         public int ChatPort = 17013;
@@ -319,6 +323,7 @@ namespace ArmaTakMap
             s.IconPackSymbols = B("IconPackSymbols", s.IconPackSymbols);
             s.TeamDots = B("TeamDots", s.TeamDots); s.OwnSymbol = B("OwnSymbol", s.OwnSymbol);
             s.MyTeam = ArmaTakMap.TeamDots.Colour(Str("MyTeam", s.MyTeam)); s.MyRole = ArmaTakMap.TeamDots.Role(Str("MyRole", s.MyRole));
+            s.MySymbol = UnitSymbol.Valid(Str("MySymbol", s.MySymbol));
             s.PluginFolder = Environment.ExpandEnvironmentVariables(Str("PluginFolder", s.PluginFolder)).Trim();
             s.PluginsApprovedOnly = B("PluginsApprovedOnly", s.PluginsApprovedOnly);
             s.PluginDevMode = B("PluginDevMode", s.PluginDevMode);
@@ -337,6 +342,7 @@ namespace ArmaTakMap
             if (s.MagneticDate.Length > 0 && !TryMagneticDate(s.MagneticDate, out _)) s.MagneticDate = "";
             s.ApplyBearings();
             s.ChatHost = Str("ChatHost", s.ChatHost); s.ChatPort = I("ChatPort", s.ChatPort); s.ChatName = Str("ChatName", s.ChatName); s.Chat = B("Chat", s.Chat);
+            s.MessageSound = Str("MessageSound", s.MessageSound).Trim().ToLowerInvariant();
             s.TakServer = B("TakServer", s.TakServer);
             s.TakHost = Str("TakHost", s.TakHost).Trim(); s.TakUser = Str("TakUser", s.TakUser).Trim(); s.TakPassword = Str("TakPassword", s.TakPassword);
             s.TakEnrollPort = I("TakEnrollPort", s.TakEnrollPort); s.TakStreamPort = I("TakStreamPort", s.TakStreamPort);
@@ -491,6 +497,7 @@ namespace ArmaTakMap
                     "# Your own team colour and role, e.g. Cyan and Medic; empty = as the mission gives them",
                     "MyTeam=" + MyTeam,
                     "MyRole=" + MyRole,
+                    "MySymbol=" + MySymbol,
                     "# Show your own position as its 2525C symbol instead of the blue dot",
                     "OwnSymbol=" + (OwnSymbol ? "true" : "false"),
                     "# Plugins (one folder each with a plugin.json; turned on one by one under Settings > Plugins); empty = Plugins beside TABTAK.exe",
@@ -513,6 +520,8 @@ namespace ArmaTakMap
                     "ChatName=" + ChatName,
                     "# Chat panel (players' tablets and EUDs, through ArmaTAK's player chat relay or the TAK Server)",
                     "Chat=" + (Chat ? "true" : "false"),
+                    "# Sound on a received chat message: off, ping (Windows notification) or vibrate (phone buzz)",
+                    "MessageSound=" + MessageSound,
                     "# Connect to the TAK Server with the account ArmaTAK gives this player's side or Zeus slot; while connected, markers and chat go through the TAK Server",
                     "TakServer=" + (TakServer ? "true" : "false"),
                     "# A TAK Server typed in on the TAK Server page (used when ArmaTAK gives no account)",

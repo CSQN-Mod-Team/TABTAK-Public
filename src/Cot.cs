@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Text.RegularExpressions;
 using System.Xml;
 using System.Xml.Linq;
@@ -28,6 +29,20 @@ namespace ArmaTakMap
         public string Callsign = "";
         public string Remarks = "";
         public string GroupName = "", GroupRole = "";
+        /// <summary>Words added to the symbol (UnitSymbol), e.g. "SOF HQ". "" for none.</summary>
+        public string SymbolWords = "";
+        /// <summary>The team colour of a person sent with their own symbol instead of one ("DOT:Yellow"), for team dots.</summary>
+        public string DotColour = "";
+        public string TeamOrDot => GroupName.Length > 0 ? GroupName : DotColour;
+        /// <summary>Our own position in a vehicle, as ArmaTAK says it (never drawn as words). InVehicle: we command it,
+        /// and the type is the vehicle's. Aboard: someone else does, and we have merged into it, so our report to a
+        /// TAK Server carries no position (NoPosition).</summary>
+        public bool InVehicle, Aboard;
+        /// <summary>The short type label of a vehicle, e.g. "MH47", drawn under its symbol (ArmaTAK sends it as the word
+        /// "#MH47"). "" for none.</summary>
+        public string VehicleLabel = "";
+        /// <summary>0, 0: a contact with no position. It is listed and can be messaged, and is never drawn.</summary>
+        public bool NoPosition => Lat == 0 && Lon == 0;
         public double Course = double.NaN, Speed = double.NaN;
         public List<GeoPoint> Points = new List<GeoPoint>();
         public bool Closed;
@@ -256,6 +271,7 @@ namespace ArmaTakMap
                 if (c != null) { ev.Callsign = (string)c.Attribute("callsign") ?? ""; ev.Endpoint = (string)c.Attribute("endpoint"); }
                 var g = det.Element("__group");
                 if (g != null) { ev.GroupName = (string)g.Attribute("name") ?? ""; ev.GroupRole = (string)g.Attribute("role") ?? ""; }
+                ReadSymbolText(ev, (string)det.Element("__tabtak_symbol")?.Attribute("text"));
                 var t = det.Element("track");
                 if (t != null) { ev.HasTrack = true; ev.Course = D(t, "course"); ev.Speed = D(t, "speed"); }
                 var tv = det.Element("takv");
@@ -483,6 +499,26 @@ namespace ArmaTakMap
             if (!OnEarth(la, lo)) return;
             ev.Points.Add(new GeoPoint(ev.Lat, ev.Lon));
             ev.Points.Add(new GeoPoint(la, lo));
+        }
+
+        /// <summary>
+        /// Splits &lt;__tabtak_symbol text="..."/&gt; into its marks: VEHICLE, ABOARD, DOT:colour and the vehicle's type label
+        /// ("#MH47", 1 to 6 capitals or digits, else dropped). The other words are the symbol's (SymbolWords).
+        /// </summary>
+        static void ReadSymbolText(CotEvent ev, string text)
+        {
+            var words = new List<string>();
+            foreach (var word in (text ?? "").Split((char[])null, StringSplitOptions.RemoveEmptyEntries))
+            {
+                if (word == "VEHICLE") ev.InVehicle = true;
+                else if (word == "ABOARD") ev.Aboard = true;
+                else if (word.StartsWith("DOT:", StringComparison.Ordinal)) ev.DotColour = TeamDots.Colour(word.Substring(4));
+                else if (word[0] != '#') words.Add(word);
+                else if (word.Length >= 2 && word.Length <= 7 && word.Skip(1).All(c => (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')))
+                    ev.VehicleLabel = word.Substring(1);
+            }
+            string rest = string.Join(" ", words);
+            if (rest.Length <= 16) ev.SymbolWords = rest;
         }
 
         static double D(XElement e, string attr)

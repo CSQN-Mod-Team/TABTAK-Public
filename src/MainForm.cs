@@ -60,7 +60,7 @@ namespace ArmaTakMap
             // v0.9.25: icon packs (separate downloads with their own licences) from the Iconsets folder.
             Iconsets.UseSymbols = settings.IconPackSymbols;
             _map.ShowTeamDots = settings.TeamDots; _map.ShowOwnSymbol = settings.OwnSymbol;
-            _store.SetMyIcon(settings.MyTeam, settings.MyRole);
+            _store.SetMyIcon(settings.MyTeam, settings.MyRole, settings.MySymbol);
             Iconsets.Load(Iconsets.Folder(settings));
             LayerFilter.Load(settings.HiddenLayers);   // v0.9.31
             _map.ShowWorld = settings.WorldMap; _map.ShowImageryOutline = settings.ImageryOutline;
@@ -195,6 +195,7 @@ namespace ArmaTakMap
             T("basemap", "Maps", "layers", () => TogglePage("basemap"), () => _page == "basemap");
             T("contacts", "Contacts", "contacts", () => TogglePage("contacts"), () => _page == "contacts");
             T("videos", "Videos", "video", () => TogglePage("videos"), () => _page == "videos");
+            T("checklists", "Checklists", "checklist", () => TogglePage("excheck"), () => IsExCheckPage(_page));
             if (_settings.Chat)
             {
                 T("chat", "Chat", "chat", () => TogglePage("chat"), () => _page == "chat" || (_page ?? "").StartsWith("conv:", StringComparison.Ordinal) || (_page ?? "").StartsWith("group", StringComparison.Ordinal));
@@ -342,7 +343,7 @@ namespace ArmaTakMap
                 case "chat": BuildChatPage(); break;
                 case "group-edit": BuildGroupEditPage(); break;
                 case "emergency": BuildEmergencyPage(); break;
-                default: if (page.StartsWith("conv:", StringComparison.Ordinal)) BuildConversationPage(page.Substring(5)); else if (page.StartsWith("group:", StringComparison.Ordinal)) BuildGroupPage(page.Substring(6)); else if (page.StartsWith("group-end:", StringComparison.Ordinal)) BuildGroupEndPage(page.Substring(10)); else if (page.StartsWith("emergency-confirm:", StringComparison.Ordinal)) BuildEmergencyConfirmPage(page.Substring(18)); else if (page.StartsWith("mapsterrain:", StringComparison.Ordinal)) BuildTerrainMapsPage(page.Substring(12)); else if (page.StartsWith("medevac-zmist:", StringComparison.Ordinal)) BuildMedevacZMistPage(int.TryParse(page.Substring(14), out int zi) ? zi : -1); else BuildPluginPages(page); break;
+                default: if (IsExCheckPage(page)) BuildExCheckPage(page); else if (page.StartsWith("conv:", StringComparison.Ordinal)) BuildConversationPage(page.Substring(5)); else if (page.StartsWith("group:", StringComparison.Ordinal)) BuildGroupPage(page.Substring(6)); else if (page.StartsWith("group-end:", StringComparison.Ordinal)) BuildGroupEndPage(page.Substring(10)); else if (page.StartsWith("emergency-confirm:", StringComparison.Ordinal)) BuildEmergencyConfirmPage(page.Substring(18)); else if (page.StartsWith("mapsterrain:", StringComparison.Ordinal)) BuildTerrainMapsPage(page.Substring(12)); else if (page.StartsWith("medevac-zmist:", StringComparison.Ordinal)) BuildMedevacZMistPage(int.TryParse(page.Substring(14), out int zi) ? zi : -1); else BuildPluginPages(page); break;
                 case "packages": BuildPackagesPage(); break;
                 case "import-choice": BuildImportChoicePage(); break;
                 case "shapes": BuildShapesPage(); break;
@@ -450,7 +451,7 @@ namespace ArmaTakMap
             foreach (var tr in tracks)
             {
                 var t = tr.Event;
-                string dist = self != null && self.Uid != t.Uid ? GeoMath.FormatDistance(GeoMath.Distance(self.Lat, self.Lon, t.Lat, t.Lon)) : "";
+                string dist = self != null && self.Uid != t.Uid && !t.NoPosition ? GeoMath.FormatDistance(GeoMath.Distance(self.Lat, self.Lon, t.Lat, t.Lon)) : "";
                 string type = MapView.Describe(t.Type);
                 int bracket = type.IndexOf("  [");
                 if (bracket > 0) type = type.Substring(0, bracket);
@@ -492,10 +493,10 @@ namespace ArmaTakMap
             if (NavItem(t.Event) is (string Label, Action Run) nav) Side.Button(nav.Label, nav.Run, _map.IsNavTarget(t.Event.Uid));   // v0.9.46
             var text = Side.Text("", Color.Gainsboro, 14);
             string uid = t.Event.Uid;
-            Side.Button("Centre on map", () =>
+            if (!t.Event.NoPosition) Side.Button("Centre on map", () =>
             {
                 var tt = _store.Snapshot().FirstOrDefault(x => x.Event.Uid == uid);
-                if (tt != null) { _map.FollowSelf = false; _map.CenterOn(tt.Event.Lat, tt.Event.Lon); }
+                if (tt != null && !tt.Event.NoPosition) { _map.FollowSelf = false; _map.CenterOn(tt.Event.Lat, tt.Event.Lon); }
             });
             if (!nineLine && t.Package != MinePackage && uid != _store.SelfUid && (t.Event.Type.StartsWith("a-h", StringComparison.Ordinal) || t.Event.IsSpi || t.Event.Type.StartsWith("b-m-p-s-m", StringComparison.Ordinal)) && !t.Event.IsDrawing)
                 Side.Button("9-line on this…", () => { var tt = _store.Snapshot().FirstOrDefault(x => x.Event.Uid == uid)?.Event ?? t.Event; NewNineLine(tt); ShowPage("nineline"); });
@@ -1019,6 +1020,7 @@ namespace ArmaTakMap
                 _dirty = true; ShowPage("settings");
             });
             Side.Text("TABTAK draws the pointer itself, because the tablet's own pointer is hidden behind Windows apps. Auto shows it only where you can't see the Windows pointer.", Color.Gray, 12);
+            if (_settings.Chat) AddMessageSoundSetting();
             Side.Heading("Docked tablet");
             Side.Button("Stay on me when docked: " + (_settings.DockedFollow ? "on" : "off"), () =>
             {
@@ -1332,6 +1334,14 @@ namespace ArmaTakMap
                 string text = n == "" ? "Automatic" : letters == "" ? n + " (plain)" : n + " (" + letters + ")";
                 Side.Button((_settings.MyRole == n ? "● " : "○ ") + text, () => SetMyIcon(_settings.MyTeam, n), _settings.MyRole == n, half: true);
             }
+            Side.Heading("My symbol");
+            foreach (var choice in new[] { ("Automatic", "") }.Concat(UnitSymbol.Choices))
+            {
+                var (n, value) = choice;
+                Side.Button((_settings.MySymbol == value ? "● " : "○ ") + n, () => { _settings.MySymbol = value; SetMyIcon(_settings.MyTeam, _settings.MyRole); }, _settings.MySymbol == value, half: true);
+            }
+            Side.Text("Automatic gives the symbol for your callsign. A symbol picked here replaces it, and goes without a team colour. To see it on yourself, turn on Show my own 2525C symbol below. In an Arma mission it needs an ArmaTAK newer than 1.8.0.", Color.Gray, 12);
+
             Side.Text("Automatic keeps what the mission gives you. Your choice goes out with your position, so ATAK, WinTAK and other TABTAK users see it. In an Arma mission ArmaTAK has to pass it on: it needs an ArmaTAK newer than 1.6.0.", Color.Gray, 12);
 
             Side.Heading("Your own position");
@@ -1346,8 +1356,8 @@ namespace ArmaTakMap
         void SetMyIcon(string team, string role)
         {
             _settings.MyTeam = team; _settings.MyRole = role; _settings.Save();
-            _store.SetMyIcon(team, role);
-            AppLog.Info($"Own icon: colour {(team == "" ? "automatic" : team)}, role {(role == "" ? "automatic" : role)}");
+            _store.SetMyIcon(team, role, _settings.MySymbol);
+            AppLog.Info($"Own icon: colour {(team == "" ? "automatic" : team)}, role {(role == "" ? "automatic" : role)}, symbol {(_settings.MySymbol == "" ? "automatic" : UnitSymbol.Name(_settings.MySymbol))}");
             _myIconChanged = true; _takSelfSent = DateTime.MinValue;   // both go out at the next tick
             _dirty = true; ShowPageNow("symbols");
         }
@@ -1358,10 +1368,10 @@ namespace ArmaTakMap
         /// </summary>
         void MyIconTick()
         {
-            bool chosen = _settings.MyTeam != "" || _settings.MyRole != "";
+            bool chosen = _settings.MyTeam != "" || _settings.MyRole != "" || _settings.MySymbol != "";
             if (!InArma || !(_myIconChanged || (chosen && DateTime.UtcNow - _myIconSent > TimeSpan.FromSeconds(10)))) return;
             _myIconChanged = false; _myIconSent = DateTime.UtcNow;
-            CotWriter.Send(_settings.ChatHost, _settings.ChatPort, CotWriter.MyIcon(_settings.MyTeam, _settings.MyRole));
+            CotWriter.Send(_settings.ChatHost, _settings.ChatPort, CotWriter.MyIcon(_settings.MyTeam, _settings.MyRole, _settings.MySymbol));
         }
 
         /// <summary>
@@ -1519,6 +1529,8 @@ namespace ArmaTakMap
         string MyUid => _store.SelfUid ?? ("TABTAK-" + Environment.MachineName);
         string MyName => !string.IsNullOrWhiteSpace(_settings.ChatName) ? _settings.ChatName.Trim()
             : !string.IsNullOrEmpty(_store.Self?.Event.Callsign) ? _store.Self.Event.Callsign : "Tablet";
+        /// <summary>The remarks on something made here: who made it.</summary>
+        string PlacedByRemark => "From " + MyName;
         (double lat, double lon) MyPos => _store.Self != null ? (_store.Self.Event.Lat, _store.Self.Event.Lon) : (_map.View.CenterLat, _map.View.CenterLon);
 
         void OnChatReceived(ChatMessage m)
@@ -1528,6 +1540,7 @@ namespace ArmaTakMap
             {
                 string conv = m.Conversation;
                 NoteNineLineReply(m);
+                MessageSound.Received(_settings.MessageSound);
                 if (_page == "conv:" + conv) return; // already reading it
                 _map.Toast = m.Group == null ? $"{m.From}: {m.Text}" : m.Notice ? $"{m.Group}: {m.Text}" : $"{m.From} to {m.Group}: {m.Text}";
                 _map.ToastUntil = DateTime.UtcNow.AddSeconds(8);
@@ -1796,7 +1809,7 @@ namespace ArmaTakMap
             var ev = new CotEvent
             {
                 Uid = "TABTAK-mk-" + Guid.NewGuid().ToString("N").Substring(0, 12), Type = "b-m-p-s-m",
-                Lat = lat, Lon = lon, Hae = hae, Callsign = "Marker " + n, StrokeArgb = _markerColour, Remarks = "From TABTAK",
+                Lat = lat, Lon = lon, Hae = hae, Callsign = "Marker " + n, StrokeArgb = _markerColour, Remarks = PlacedByRemark,
                 Time = DateTime.UtcNow, Stale = DateTime.UtcNow + CotWriter.MarkLife,
             };
             PublishMarker(ev);
@@ -1838,6 +1851,7 @@ namespace ArmaTakMap
             while (MyMarkers.Any(m => m.Callsign == baseName + " " + n)) n++;
             ev.Uid = "TABTAK-sh-" + Guid.NewGuid().ToString("N").Substring(0, 12);
             ev.Callsign = baseName + " " + n;
+            ev.Remarks = PlacedByRemark;
             PublishMarker(ev);
             // Like ATAK: the finished shape opens on its own page to name it, colour it or delete it.
             _map.Drawing = null;

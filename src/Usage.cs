@@ -30,7 +30,7 @@ namespace ArmaTakMap
             "basemap", "contacts", "chat", "marker", "shapes", "measure", "navigate", "pointer", "nineline", "medevac",
             "rangebearing", "mgrsgrid", "garsgrid", "goto", "labels", "trails", "layers", "import", "elevation", "fit",
             "network", "takserver", "settings", "bugreport", "radios", "harris", "waverelay", "emergency", "tablet", "clear",
-            "pan", "plugins", "plugin", "iconpacks", "bearings", "manualpos", "update", "details", "video", "videos",
+            "pan", "plugins", "plugin", "iconpacks", "bearings", "manualpos", "update", "details", "video", "videos", "checklists",
         };
 
         /// <summary>Everything about the TAK Server link that can be counted: seconds connected per kind of account, connections
@@ -50,6 +50,7 @@ namespace ArmaTakMap
             if (head == "menu" || head == "usage") return null;
             foreach (var f in new[] { "nineline", "medevac", "bugreport", "harris", "waverelay", "emergency" })
                 if (head.StartsWith(f, StringComparison.Ordinal)) return f;
+            if (head.StartsWith("excheck", StringComparison.Ordinal)) return "checklists";
             if (head == "plugins") return "plugins";
             if (head.StartsWith("plugin", StringComparison.Ordinal)) return "plugin";
             return Features.Contains(head) ? head : null;

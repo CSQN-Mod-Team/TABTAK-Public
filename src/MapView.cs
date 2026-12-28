@@ -281,7 +281,8 @@ namespace ArmaTakMap
         /// <summary>The side panel, drawn on the right of this control. The map uses the rest.</summary>
         public readonly SidePanel Side = new SidePanel();
         public int SideWidth => Side.Open ? OpenSideWidth : 0;
-        int OpenSideWidth => Math.Min(Math.Max((int)S(300), (int)(Width * 0.36)), Math.Max((int)S(240), Width - (int)S(160)));
+        int UsualSideWidth => Math.Min(Math.Max((int)S(300), (int)(Width * 0.36)), Math.Max((int)S(240), Width - (int)S(160)));
+        int OpenSideWidth => Math.Min(Side.Wide > 0 ? Math.Max(UsualSideWidth, (int)S(Side.Wide)) : UsualSideWidth, Side.Half ? Width / 2 : int.MaxValue);
         /// <summary>Width left of the side panel: the map and, when docked, the video beside it.</summary>
         int UW => Math.Max(1, Width - SideWidth);
         /// <summary>Width of the map area.</summary>
@@ -1592,11 +1593,7 @@ namespace ArmaTakMap
             string top = (echelon + (f.Length > 0 ? " " + f : "")).Trim();
             // The frame fills the middle of the milsymbol image; leave its stroke margin.
             var frame = RectangleF.Inflate(dest, -dest.Width * 0.06f, -dest.Height * 0.06f);
-            if (sidc[10] == 'A')
-                using (var halo = new Pen(Color.FromArgb(alpha * 235 / 255, 255, 255, 255), S(4f)))
-                using (var pen = new Pen(Color.FromArgb(alpha, 10, 10, 10), S(1.4f)))
-                    foreach (var pn in new[] { halo, pen })
-                        g.DrawLine(pn, frame.Left, frame.Bottom - S(1), frame.Left, frame.Bottom + frame.Height * 0.9f);
+            if (sidc[10] == 'A') DrawStaff(g, frame, alpha);
             if (top.Length == 0) return;
             using (var font = new Font("Segoe UI", S(10), FontStyle.Bold, GraphicsUnit.Pixel))
             using (var halo = new SolidBrush(Color.FromArgb(alpha * 235 / 255, 255, 255, 255)))
@@ -1616,12 +1613,15 @@ namespace ArmaTakMap
         {
             // A 2525C SIDC (<__milsym id>) is more exact than the CoT type, and covers single-point
             // tactical graphics such as decision points (sent as a-u-G markers).
-            var sym = (e.DrawnSidc != null ? Symbols.ForSidc(e.DrawnSidc) : null) ?? Symbols.For(e.Type);
+            var sym = (e.DrawnSidc != null ? Symbols.ForSidc(e.DrawnSidc) : null) ?? Symbols.ForVehicle(UnitSymbol.DrawType(e), e.VehicleLabel)
+                ?? Symbols.For(UnitSymbol.DrawType(e));
             if (sym != null)
             {
                 float k = S(SymbolScale);
                 var dest = DrawIcon(g, sym.Image, new RectangleF(p.X - sym.Anchor.X * k, p.Y - sym.Anchor.Y * k, sym.Image.Width * k, sym.Image.Height * k), alpha);
                 DrawAmplifiers(g, e, dest, alpha);
+                DrawSymbolWords(g, e, dest, alpha);
+                DrawVehicleLabel(g, e, dest, alpha);
                 return;
             }
             char aff = e.Affiliation;
@@ -1710,7 +1710,7 @@ namespace ArmaTakMap
         /// <summary>A team dot for a contact that has a team colour; false (nothing drawn) for one that has none.</summary>
         bool DrawTeamDot(Graphics g, CotEvent e, PointF p, int alpha)
         {
-            if (!TeamDots.TryRgb(e.GroupName, out int rgb)) return false;
+            if (!TeamDots.TryRgb(e.TeamOrDot, out int rgb)) return false;
             var colour = Color.FromArgb(alpha, (rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255);
             float r = S(DotRadius);
             _lastIcon = new RectangleF(p.X - r, p.Y - r, r * 2, r * 2);
@@ -1735,7 +1735,7 @@ namespace ArmaTakMap
         {
             var p = View.ToScreen(e.Lat, e.Lon);
             float r = S(8);
-            if (ShowTeamDots && !ShowOwnSymbol && TeamDots.TryRgb(e.GroupName, out _))
+            if (ShowTeamDots && !ShowOwnSymbol && TeamDots.TryRgb(e.TeamOrDot, out _))
             {   // our own team dot, with the red ring that says it is you
                 r = S(DotRadius);
                 if (!e.ManualFix && !double.IsNaN(e.Course)) DrawHeading(g, p, e.Course, r * 2.6f, Color.White);
