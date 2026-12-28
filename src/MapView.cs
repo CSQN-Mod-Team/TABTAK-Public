@@ -1710,7 +1710,7 @@ namespace ArmaTakMap
         /// <summary>A team dot for a contact that has a team colour; false (nothing drawn) for one that has none.</summary>
         bool DrawTeamDot(Graphics g, CotEvent e, PointF p, int alpha)
         {
-            if (!TeamDots.TryRgb(e.GroupName, out int rgb)) return false;
+            if (!TeamDots.TryRgb(e.TeamOrDot, out int rgb)) return false;
             var colour = Color.FromArgb(alpha, (rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255);
             float r = S(DotRadius);
             _lastIcon = new RectangleF(p.X - r, p.Y - r, r * 2, r * 2);
@@ -1735,7 +1735,7 @@ namespace ArmaTakMap
         {
             var p = View.ToScreen(e.Lat, e.Lon);
             float r = S(8);
-            if (ShowTeamDots && !ShowOwnSymbol && TeamDots.TryRgb(e.GroupName, out _))
+            if (ShowTeamDots && !ShowOwnSymbol && TeamDots.TryRgb(e.TeamOrDot, out _))
             {   // our own team dot, with the red ring that says it is you
                 r = S(DotRadius);
                 if (!e.ManualFix && !double.IsNaN(e.Course)) DrawHeading(g, p, e.Course, r * 2.6f, Color.White);

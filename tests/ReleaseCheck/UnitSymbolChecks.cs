@@ -22,6 +22,11 @@ static partial class Program
         Check(area, "in a vehicle, ArmaTAK's marks are read and not drawn", () =>
             own("a-f-A-M-H", "VEHICLE") is CotEvent v && v.InVehicle && !v.Aboard && v.SymbolWords == "" &&
             own("a-f-G-U-C-I", "ABOARD") is CotEvent a && a.Aboard && !a.InVehicle && a.SymbolWords == "");
+        Check(area, "a symbol's dot colour is read apart from its words", () =>
+            own("a-f-F-G", "HQ DOT:White") is CotEvent d && d.SymbolWords == "HQ" && d.DotColour == "White" && d.TeamOrDot == "White" && d.GroupName == "" &&
+            own("a-f-F-G", "DOT:DarkBlue").DotColour == "Dark Blue" && own("a-f-F-G", "DOT:Nonsense").DotColour == "");
+        Check(area, "and goes on to a TAK Server without becoming the team colour", () =>
+            TakFraming.SelfReport(own("a-f-F-G", "DOT:Red"), "Me", "1") is string x && x.Contains("<__tabtak_symbol text=\"DOT:Red\"/>") && !x.Contains("__group"));
         Check(area, "aboard, the report to a TAK Server is a contact with no position", () =>
             CotParser.Parse(TakFraming.SelfReport(own("a-f-G-U-C-I", "ABOARD"), "Me", "1")).Single() is CotEvent r && r.NoPosition && r.Callsign == "Me" && !MapView.Drawable(r));
 

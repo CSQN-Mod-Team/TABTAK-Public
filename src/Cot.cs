@@ -31,6 +31,9 @@ namespace ArmaTakMap
         public string GroupName = "", GroupRole = "";
         /// <summary>Words added to the symbol (UnitSymbol), e.g. "SOF HQ". "" for none.</summary>
         public string SymbolWords = "";
+        /// <summary>The team colour of a person sent with their own symbol instead of one ("DOT:Yellow"), for team dots.</summary>
+        public string DotColour = "";
+        public string TeamOrDot => GroupName.Length > 0 ? GroupName : DotColour;
         /// <summary>Our own position in a vehicle, as ArmaTAK says it (never drawn as words). InVehicle: we command it,
         /// and the type is the vehicle's. Aboard: someone else does, and we have merged into it, so our report to a
         /// TAK Server carries no position (NoPosition).</summary>
@@ -499,7 +502,7 @@ namespace ArmaTakMap
         }
 
         /// <summary>
-        /// Splits &lt;__tabtak_symbol text="..."/&gt; into its marks: VEHICLE, ABOARD and the vehicle's type label
+        /// Splits &lt;__tabtak_symbol text="..."/&gt; into its marks: VEHICLE, ABOARD, DOT:colour and the vehicle's type label
         /// ("#MH47", 1 to 6 capitals or digits, else dropped). The other words are the symbol's (SymbolWords).
         /// </summary>
         static void ReadSymbolText(CotEvent ev, string text)
@@ -509,6 +512,7 @@ namespace ArmaTakMap
             {
                 if (word == "VEHICLE") ev.InVehicle = true;
                 else if (word == "ABOARD") ev.Aboard = true;
+                else if (word.StartsWith("DOT:", StringComparison.Ordinal)) ev.DotColour = TeamDots.Colour(word.Substring(4));
                 else if (word[0] != '#') words.Add(word);
                 else if (word.Length >= 2 && word.Length <= 7 && word.Skip(1).All(c => (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')))
                     ev.VehicleLabel = word.Substring(1);

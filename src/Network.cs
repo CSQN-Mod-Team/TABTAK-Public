@@ -290,8 +290,14 @@ namespace ArmaTakMap
             // Commanding a vehicle: its symbol, not ours, and no team colour, or TAK would draw a dot.
             if (ev.InVehicle && !ev.ManualFix) { ev.GroupName = ""; ev.GroupRole = ""; return; }
             if (_mySymbol != "" && !ev.ManualFix) { ev.Type = UnitSymbol.Type(_mySymbol); ev.SymbolWords = UnitSymbol.Words(_mySymbol); }
-            if (!ev.ManualFix && UnitSymbol.IsOwnSymbol(ev)) { ev.GroupName = ""; ev.GroupRole = ""; return; }
+            if (!ev.ManualFix && UnitSymbol.IsOwnSymbol(ev))
+            {
+                if (_myTeam != "") ev.DotColour = _myTeam;
+                ev.GroupName = ""; ev.GroupRole = ""; return;
+            }
+            // The colour picked here, else the one ArmaTAK gives our callsign.
             if (_myTeam != "") ev.GroupName = _myTeam;
+            else if (ev.DotColour != "") ev.GroupName = ev.DotColour;
             if (_myRole == "") return;
             ev.GroupRole = _myRole;
             if (string.IsNullOrEmpty(ev.GroupName)) ev.GroupName = TeamDots.DefaultColour;   // a role travels with a colour
@@ -331,7 +337,7 @@ namespace ArmaTakMap
                     Event = new CotEvent
                     {
                         Uid = uid, Type = gps?.Type ?? "a-f-G-U-C", How = "h-e", Callsign = string.IsNullOrEmpty(gps?.Callsign) ? callsign : gps.Callsign,
-                        GroupName = gps?.GroupName ?? "", GroupRole = gps?.GroupRole ?? "",
+                        GroupName = gps?.GroupName ?? "", GroupRole = gps?.GroupRole ?? "", DotColour = gps?.DotColour ?? "",
                         Lat = lat, Lon = lon, Hae = hae, Time = now, Start = now, Stale = now.AddYears(1), Remarks = ManualRemark, ManualFix = true,
                     },
                     ReceivedUtc = now, ExpiresUtc = DateTime.MaxValue, Source = FeedRole.Self,
