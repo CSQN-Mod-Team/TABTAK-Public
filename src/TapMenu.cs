@@ -214,12 +214,15 @@ namespace ArmaTakMap
 
                 var rects = new RectangleF[slots.Count];
                 var box = RectangleF.Empty;
-                TapRow = Height < S(260) || VW < S(260) || !PlaceRing(at, pill, rects, out box);
+                // Your callsign is written on the side away from your heading: the pill keeps off that too.
+                double course = me == null ? double.NaN : me.Event.Course % 360;
+                bool labelLeft = course > 0 && course < 180;
+                var labelled = own.IsEmpty ? own : RectangleF.FromLTRB(own.Left - (labelLeft ? S(80) : 0), own.Top, own.Right + (labelLeft ? 0 : S(80)), own.Bottom);
+                TapRow = Height < S(260) || VW < S(260) || !PlaceRing(at, labelled, pill, rects, out box);
                 if (TapRow)
                 {
-                    // Your callsign is written on the side away from your heading: the pill tries the other side first.
-                    double course = me == null ? double.NaN : me.Event.Course % 360;
-                    PlaceRow(own, course > 0 && course < 180, pill, rects, out box);
+                    // In the row the pill tries the side without your callsign first.
+                    PlaceRow(own, labelLeft, pill, rects, out box);
                 }
 
                 if (!TapRow)
@@ -314,7 +317,7 @@ namespace ArmaTakMap
         }
 
         /// <summary>The ring round the item, or as near to it as it fits. False when there is no such place.</summary>
-        bool PlaceRing(PointF at, SizeF pill, RectangleF[] rects, out RectangleF box)
+        bool PlaceRing(PointF at, RectangleF own, SizeF pill, RectangleF[] rects, out RectangleF box)
         {
             var off = TapKeepOff();
             var map = new RectangleF(S(3), S(3), VW - S(6), Height - S(6));
@@ -339,13 +342,12 @@ namespace ArmaTakMap
                     if (!ok) continue;
                     float x = Math.Max(S(4), Math.Min(VW - pill.Width - S(4), c.X - pill.Width / 2));
                     float top = rects.Min(r => r.Y), bottom = rects.Max(r => r.Bottom);
-                    foreach (float y in new[] { bottom + S(4), top - pill.Height - S(4) })
-                    {
-                        var r = new RectangleF(x, y, pill.Width, pill.Height);
-                        if (!Free(r)) continue;
-                        box = r; _ringCentre = c;
-                        return true;
-                    }
+                    // The pill goes below the ring; above it where only that leaves your own position free.
+                    var places = new[] { bottom + S(4), top - pill.Height - S(4) }.Select(y => new RectangleF(x, y, pill.Width, pill.Height)).Where(Free).ToList();
+                    if (places.Count == 0) continue;
+                    box = places.OrderBy(r => r.IntersectsWith(own)).First();
+                    _ringCentre = c;
+                    return true;
                 }
             return false;
         }
