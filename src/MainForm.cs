@@ -86,7 +86,7 @@ namespace ArmaTakMap
             };
 
             // v0.9.15: right-click (or long press) on a hostile offers the 9-line.
-            _map.ContextItems = ev => WithNavItem(ev, VideoContextItems(ev).Concat(NineLineContextItems(ev) ?? new List<(string Label, Action Run)>()).Concat(PluginContactItems(ev)).ToList());
+            _map.ContextItems = ev => WithLosItem(ev, WithNavItem(ev, VideoContextItems(ev).Concat(NineLineContextItems(ev) ?? new List<(string Label, Action Run)>()).Concat(PluginContactItems(ev)).ToList()));
             Side.Back = () => { if (_page == "menu") { if (_editToolbar) { _editToolbar = _hideTools = false; ShowPage("menu"); } else ClosePanel(); } else ShowPage("menu"); };
             Side.Close = ClosePanel;
             Controls.Add(_map);
@@ -103,6 +103,7 @@ namespace ArmaTakMap
             InitGroups();
             InitEmergency();
             InitNavigate();
+            InitLineOfSight();
             InitManualPosition();
             _tak = new TakServerLink(_store, Path.Combine(Settings.UserDir, "takserver"));
             _tak.Happened = what => { if (_usageOn) _takHappened.Enqueue(what); };
@@ -205,6 +206,7 @@ namespace ArmaTakMap
             T("shapes", "Shapes", "shapes", ToggleShapes, () => _map.Drawing == _shapes);
             T("measure", "Measure", "measure", ToggleMeasure, () => Measuring || _page == "measure");
             T("navigate", "Navigate to", "navigate", () => TogglePage("navigate"), () => _map.Nav.Count > 0 || _page == "navigate");
+            T("los", "Line of sight", "los", ToggleLos, () => _page == "los");
             T("pointer", "Digital pointer", "pointer", TogglePointer, () => _dpOn);
             T("nineline", "9-line", "nineline", OpenNineLineTool, () => (_page ?? "").StartsWith("nineline", StringComparison.Ordinal));
             T("medevac", "MEDEVAC", "medevac", OpenMedevacTool, () => (_page ?? "").StartsWith("medevac", StringComparison.Ordinal));
@@ -349,6 +351,7 @@ namespace ArmaTakMap
                 case "shapes": BuildShapesPage(); break;
                 case "measure": BuildMeasurePage(); break;
                 case "navigate": BuildNavigatePage(); break;
+                case "los": BuildLosPage(); break;
                 case "mapsadvanced": BuildMapsAdvancedPage(); break;
                 case "mapsterrains": BuildOtherTerrainsPage(); break;
 #if !NO_UPDATER
@@ -2396,6 +2399,7 @@ namespace ArmaTakMap
             TakHealthTick();
             UsageTick();
             PointerTick();
+            LosTick();
             ManualPositionTick();
             MedevacTick();
             PluginTick();
