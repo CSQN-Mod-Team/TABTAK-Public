@@ -565,7 +565,6 @@ namespace ArmaTakMap
                         break;
                 }
             }
-            if (HarrisStandIn(out _) == p) Side.Button("< Radios", () => ShowPage("radios"));
             Side.Text(p.Manifest.Name + " " + p.Manifest.Version + " (plugin)", Color.Gray, 11);
         }
 

@@ -274,7 +274,7 @@ static partial class Program
 
         Map.Select(beUid); Pump(300);
         lock (Sent) Sent.Clear();
-        Tap(PanelButton("Delete from all maps").Rect); Pump(300);
+        Tap(PanelButton("Delete from all maps").Rect); Confirm();
         string gone = LastSent("t-x-d-d");
         Check("measure", "Delete from all maps takes a bullseye off this map and sends its delete", () => Get(beUid) == null && gone != null && gone.Contains(beUid));
         Call(Form, "ClosePanel"); Pump(100);
@@ -436,7 +436,7 @@ static partial class Program
             Map.CloseContextMenu();
             return !pointing && menu && !(bool)Field(Form, "_dpOn");
         });
-        Call(Form, "ShowPage", "settings"); Pump(200);
+        Call(Form, "ShowPage", "set-map"); Pump(200);
         Check("hold point", "Settings has Hold to point; tapping it turns it on and saves it", () =>
         {
             var b = PanelButton("Hold to point: off"); if (b == null) return false;
@@ -504,7 +504,7 @@ static partial class Program
             Docs.Open = f => opened.Add(f);
             string exeDir = Path.GetDirectoryName(Application.ExecutablePath);
             foreach (var f in Directory.GetFiles(exeDir, "TABTAK-*-Guide.pdf")) File.Delete(f);
-            Call(Form, "ShowPage", "settings"); Pump(200);
+            Call(Form, "ShowPage", "set-about"); Pump(200);
             Check("help docs", "Settings has User manual and Button guide buttons", () => PanelButton("User manual") != null && PanelButton("Button guide") != null);
             Shot("help-docs");
             Tap(PanelButton("User manual").Rect); Pump(200);
@@ -534,7 +534,7 @@ static partial class Program
 
         // Leave the map as the later checks expect it.
         foreach (var uid in new[] { "RB-IN-1", "RING-IN-1", "BULL-IN-1", "LW-THIN", "LW-THICK", "TELE-1", "OUTLINE-1", "NAV-F1" }) Store.Remove(uid);
-        foreach (var t in Store.Snapshot().Where(t => t.Event.IsMeasure).ToList()) { Map.Select(t.Event.Uid); Pump(200); Tap(PanelButton("Delete from all maps").Rect); Pump(200); }
+        foreach (var t in Store.Snapshot().Where(t => t.Event.IsMeasure).ToList()) { Map.Select(t.Event.Uid); Pump(200); Tap(PanelButton("Delete from all maps").Rect); Confirm(); }
         Call(Form, "ClosePanel"); Pump(100);
         if (!bar.Contains("pointer")) { Cfg.Toolbar = string.Join(",", bar); Call(Form, "ApplyToolbar"); Pump(200); }
         Send(Cfg.SelfPort, Ev("SELF-1", "a-f-G-U-C", 39.8533, 25.21, "Me")); WaitFor(() => Math.Abs(Store.Self.Event.Lat - 39.8533) < 1e-5);

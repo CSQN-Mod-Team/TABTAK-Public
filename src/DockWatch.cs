@@ -73,7 +73,10 @@ namespace ArmaTakMap
             var host = DockWatch.HostOf(Handle);
             if (_dock.Update(host, ClientSize, DateTime.UtcNow, TabletHost.Docked))
                 AppLog.Info($"Window {ClientSize.Width}x{ClientSize.Height}, " + (host == IntPtr.Zero ? "on the desktop" : "in the tablet" + (_dock.Docked ? " (docked)" : "")));
+            _map.SmallButtons = _dock.Docked;
             _map.Docked = _dock.Docked && _settings.DockedFollow;
+            // Where the tablet doesn't say which it is: the R25 leaves about 2.5 wide per high, the Field Tablet 2.2.
+            _map.CleanDocked = _dock.Docked && _settings.DockedClean && (TabletHost.Phone(host) ?? ClientSize.Width > ClientSize.Height * 2.35);
         }
     }
 }

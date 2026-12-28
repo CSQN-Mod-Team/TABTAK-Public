@@ -80,7 +80,6 @@ namespace ArmaTakMap
                 string tag = string.Equals(w, world, StringComparison.OrdinalIgnoreCase) ? "  (in Arma now)" : n > 0 ? "  (" + n + " on this PC)" : "";
                 Side.Button(kv.Value + tag, () => OpenTerrainMaps(w));
             }
-            Side.Button("< Back to Maps", () => ShowPage("basemap"));
         }
 
         /// <summary>Shows a terrain's maps, downloading its map sources from the map list first when this PC has none.</summary>
@@ -138,8 +137,6 @@ namespace ArmaTakMap
                 if (HasMapList) Side.Button("Try again", () => { FetchTerrain(world); ShowPageNow("mapsterrain:" + world); });
             }
             if (maps.Any(IsCurrent)) Side.Button("Zoom to imagery", () => { _map.ZoomToImagery(); _dirty = true; });
-            Side.Button("< Other terrains", () => ShowPage("mapsterrains"));
-            Side.Button("< Back to Maps", () => ShowPage("basemap"));
         }
     }
 }

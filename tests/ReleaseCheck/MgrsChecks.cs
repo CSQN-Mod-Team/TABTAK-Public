@@ -96,12 +96,12 @@ static partial class Program
 
         // Colour, on the Maps page.
         OpenTile("Maps");
-        Tap(PanelButton("○ Yellow").Rect); Pump(200);
+        Tap(PanelButton("Yellow").Rect); Pump(200);
         Check("mgrs grid", "Maps > MGRS grid > Yellow colours the grid and is saved", () => Map.GridColor.R == 255 && Map.GridColor.B < 100 && Settings.LoadFrom(Cfg.Path).GridColour == "yellow");
         Call(Form, "ClosePanel"); Pump(100); Repaint();
         Capture("mgrs-grid-yellow");
         OpenTile("Maps");
-        Tap(PanelButton("○ White").Rect); Pump(200);
+        Tap(PanelButton("White").Rect); Pump(200);
         Check("mgrs grid", "and back to White", () => Map.GridColor.ToArgb() == Color.White.ToArgb() && Cfg.GridColour == "white");
         Tap(PanelButton("● MGRS grid lines").Rect); Pump(200);
         Check("mgrs grid", "Maps > MGRS grid lines turns it off", () => !Map.ShowMgrsGrid && !Cfg.MgrsGrid);

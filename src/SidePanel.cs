@@ -57,6 +57,9 @@ namespace ArmaTakMap
         public TextItem Text(string text, Color? color = null, float size = 13) => Add(new TextItem { Text = text, Color = color ?? Color.Silver, Size = size });
         public ButtonItem Button(string text, Action onClick, bool accent = false, bool half = false)
             => Add(new ButtonItem { Text = text, OnClick = onClick, Accent = accent, Half = half });
+        /// <summary>A button that picks a colour. Color.Empty for a choice with no colour of its own.</summary>
+        public ButtonItem Colour(string text, Color swatch, bool chosen, Action onClick)
+            => Add(new ButtonItem { Text = text, OnClick = onClick, Accent = chosen, Half = true, Swatch = swatch });
 
         public float MaxScroll => Math.Max(0, _contentHeight - _scrollArea.Height + S(12));
 
@@ -132,8 +135,16 @@ namespace ArmaTakMap
                     float bs = S(34);
                     _upBtn = new RectangleF(_scrollArea.Right - bs - S(10), _scrollArea.Y + S(6), bs, bs);
                     _downBtn = new RectangleF(_upBtn.X, _scrollArea.Bottom - bs - S(6), bs, bs);
-                    DrawRound(g, _upBtn, true, Scroll > 0);
-                    DrawRound(g, _downBtn, false, !AtBottom);
+                    if (_downBtn.Y < _upBtn.Bottom + S(4))
+                    {
+                        // No room for both at the ends: only the one that can still scroll, side by side if both can.
+                        _upBtn.Y = _downBtn.Y = _scrollArea.Y + (_scrollArea.Height - bs) / 2;
+                        if (Scroll <= 0) _upBtn = RectangleF.Empty;
+                        else if (Scroll >= MaxScroll - 0.5f) _downBtn = RectangleF.Empty;
+                        else _upBtn.X -= bs + S(6);
+                    }
+                    if (!_upBtn.IsEmpty) DrawRound(g, _upBtn, true, Scroll > 0);
+                    if (!_downBtn.IsEmpty) DrawRound(g, _downBtn, false, !AtBottom);
                     if (!AtBottom)
                     {
                         using (var f = new Font("Segoe UI", S(13), FontStyle.Bold, GraphicsUnit.Pixel))
@@ -169,10 +180,21 @@ namespace ArmaTakMap
                 var it = Items[i];
                 if (it is ButtonItem b && b.Half && i + 1 < to && Items[i + 1] is ButtonItem b2 && b2.Half)
                 {
+                    // A pair whose words don't fit on half the width takes two full rows instead.
                     float hw = (w - S(6)) / 2, h = b.Measure(g, this, hw);
-                    b.Rect = new RectangleF(x, y, hw, h);
-                    b2.Rect = new RectangleF(x + hw + S(6), y, hw, h);
-                    y += h + S(6); i++;
+                    if (b.Fits(g, this, hw) && b2.Fits(g, this, hw))
+                    {
+                        b.Rect = new RectangleF(x, y, hw, h);
+                        b2.Rect = new RectangleF(x + hw + S(6), y, hw, h);
+                        y += h + S(6);
+                    }
+                    else
+                    {
+                        b.Rect = new RectangleF(x, y, w, h);
+                        b2.Rect = new RectangleF(x, y + h + S(6), w, h);
+                        y += 2 * (h + S(6));
+                    }
+                    i++;
                     continue;
                 }
                 float ih = it.Measure(g, this, w);
@@ -281,28 +303,57 @@ namespace ArmaTakMap
     public class TextItem : PanelItem
     {
         public string Text; public Color Color; public float Size = 13;
+        public static readonly Color HintColor = Color.FromArgb(160, 162, 168);
         public override float BottomGap(SidePanel p) => p.S(10);
         public override float Measure(Graphics g, SidePanel p, float width)
         { using (var f = F(p, Size)) return string.IsNullOrEmpty(Text) ? 0 : g.MeasureString(Text, f, (int)width).Height; }
         public override void Draw(Graphics g, SidePanel p)
-        { using (var f = F(p, Size)) using (var b = new SolidBrush(Color)) g.DrawString(Text, f, b, Rect); }
+        {
+            // Color.Gray is the hint colour on every page; drawn lighter so it reads on the panel.
+            var c = Color.ToArgb() == Color.Gray.ToArgb() ? HintColor : Color;
+            using (var f = F(p, Size)) using (var b = new SolidBrush(c)) g.DrawString(Text, f, b, Rect);
+        }
     }
 
     public class ButtonItem : PanelItem
     {
         public string Text; public Action OnClick; public bool Accent, Half;
-        /// <summary>Red (emergency send/confirm, v0.9.32).</summary>
+        /// <summary>Red (emergency send/confirm, v0.9.32; delete for everyone).</summary>
         public bool Danger;
+        /// <summary>Extra space above, in unscaled pixels.</summary>
+        public float Above;
+        /// <summary>A colour choice: its colour is shown left of the word (Color.Empty: none), and Accent means chosen,
+        /// shown by a white border and a tick so the fill doesn't read as a colour.</summary>
+        public Color? Swatch;
+        float TextLeft(SidePanel p) => p.S(Swatch.HasValue && !Swatch.Value.IsEmpty ? 32 : 10);
+        float TextRight(SidePanel p) => p.S(Swatch.HasValue && Accent ? 24 : 4);
+        /// <summary>Whether the words fit on a button of this width.</summary>
+        public bool Fits(Graphics g, SidePanel p, float width)
+        { using (var f = F(p, 13.5f)) return g.MeasureString(Text, f).Width <= width - TextLeft(p) - TextRight(p); }
+        public override float TopGap(SidePanel p) => p.S(Above);
         public override float Measure(Graphics g, SidePanel p, float width) => p.S(40);
         public override void Draw(Graphics g, SidePanel p)
         {
+            bool colour = Swatch.HasValue, green = Accent && !colour;
             using (var path = SidePanel.RoundRect(Rect, p.S(4)))
-            using (var b = new SolidBrush(Danger ? Color.FromArgb(150, 25, 25) : Accent ? SidePanel.AccentBg : SidePanel.TileBg))
-            using (var pen = new Pen(Danger ? Color.FromArgb(255, 90, 90) : Accent ? SidePanel.Accent : SidePanel.Border, p.S(Danger ? 2 : 1)))
+            using (var b = new SolidBrush(Danger ? Color.FromArgb(150, 25, 25) : green ? SidePanel.AccentBg : SidePanel.TileBg))
+            using (var pen = new Pen(Danger ? Color.FromArgb(255, 90, 90) : colour && Accent ? Color.White : green ? SidePanel.Accent : SidePanel.Border, p.S(Danger || colour && Accent ? 2 : 1)))
             { g.FillPath(b, path); g.DrawPath(pen, path); }
+            if (colour && !Swatch.Value.IsEmpty)
+            {
+                var box = new RectangleF(Rect.X + p.S(8), Rect.Y + (Rect.Height - p.S(18)) / 2, p.S(18), p.S(18));
+                using (var b = new SolidBrush(Swatch.Value)) g.FillRectangle(b, box);
+                using (var pen = new Pen(Color.FromArgb(200, 204, 210), p.S(1))) g.DrawRectangle(pen, box.X, box.Y, box.Width, box.Height);
+            }
+            if (colour && Accent)
+            {
+                float x = Rect.Right - p.S(20), y = Rect.Y + Rect.Height / 2;
+                using (var pen = new Pen(Color.White, p.S(2.4f)) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+                    g.DrawLines(pen, new[] { new PointF(x, y), new PointF(x + p.S(4), y + p.S(4)), new PointF(x + p.S(11), y - p.S(5)) });
+            }
             using (var f = F(p, 13.5f))
             using (var fmt = new StringFormat { LineAlignment = StringAlignment.Center, Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap })
-                g.DrawString(Text, f, Brushes.White, new RectangleF(Rect.X + p.S(10), Rect.Y, Rect.Width - p.S(14), Rect.Height), fmt);
+                g.DrawString(Text, f, Brushes.White, new RectangleF(Rect.X + TextLeft(p), Rect.Y, Rect.Width - TextLeft(p) - TextRight(p), Rect.Height), fmt);
         }
         public override Action Click(Point pt, SidePanel p) => OnClick;
     }

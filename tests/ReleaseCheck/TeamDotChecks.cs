@@ -36,14 +36,14 @@ static partial class Program
         Check(area, $"a player with a team colour is drawn as a dot of it (was {symbol.R},{symbol.G},{symbol.B}, now {dot.R},{dot.G},{dot.B})", () => darkGreen(dot) && !darkGreen(symbol));
 
         Call(Form, "ShowPage", "symbols"); Pump(200);
-        Tap(PanelButton("○ Magenta").Rect); Pump(200);
+        Tap(PanelButton("Magenta").Rect); Pump(200);
         Tap(PanelButton("○ Medic (+)").Rect); Pump(200);
         Check(area, "your colour and role are picked and saved", () => Settings.LoadFrom(Cfg.Path) is Settings s && s.MyTeam == "Magenta" && s.MyRole == "Medic");
-        Tap(PanelButton("○ Show my own 2525C symbol").Rect); Pump(200);
+        Tap(PanelButton("Show my own 2525C symbol: off").Rect); Pump(200);
         Check(area, "Show my own 2525C symbol is saved", () => Map.ShowOwnSymbol && Settings.LoadFrom(Cfg.Path).OwnSymbol);
         Capture("team-dot-page").Dispose();
 
-        Tap(PanelButton("● Show my own 2525C symbol").Rect); Pump(200);
+        Tap(PanelButton("Show my own 2525C symbol: on").Rect); Pump(200);
         // Our own position: our dot with the red ring, then our 2525C symbol with the red box. Both on one picture.
         int n = 0;
         foreach (var (colour, role) in new[] { ("Cyan", "Team Lead"), ("Yellow", "Medic"), ("Orange", "HQ"), ("Blue", "Forward Observer"), ("Red", "RTO") })
@@ -73,13 +73,13 @@ static partial class Program
         Check(area, $"our own dot has our colour and a red ring ({mine.R},{mine.G},{mine.B} inside, {ring.R},{ring.G},{ring.B} ring)",
             () => mine.R > 200 && mine.B > 200 && mine.G < 60 && ring.R > 180 && ring.G < 90);
         Call(Form, "ShowPage", "symbols"); Pump(200);
-        Tap(PanelButton("○ Show my own 2525C symbol").Rect); Pump(200);
+        Tap(PanelButton("Show my own 2525C symbol: off").Rect); Pump(200);
         Call(Form, "ClosePanel"); Pump(100);
         var box = Me(-21, 8);
         Check(area, $"our own 2525C symbol has the red box ({box.R},{box.G},{box.B})", () => box.R > 180 && box.G < 90 && box.B < 90);
         Capture("team-dot-own-symbol").Dispose();
         Call(Form, "ShowPage", "symbols"); Pump(200);
-        Tap(PanelButton("● Show my own 2525C symbol").Rect); Pump(200);
+        Tap(PanelButton("Show my own 2525C symbol: on").Rect); Pump(200);
 
         // Back to how the rest of the check expects it.
         Call(Form, "SetMyIcon", "", ""); Pump(100);

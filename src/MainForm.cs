@@ -87,7 +87,8 @@ namespace ArmaTakMap
 
             // v0.9.15: right-click (or long press) on a hostile offers the 9-line.
             _map.ContextItems = ev => WithLosItem(ev, WithNavItem(ev, VideoContextItems(ev).Concat(NineLineContextItems(ev) ?? new List<(string Label, Action Run)>()).Concat(PluginContactItems(ev)).ToList()));
-            Side.Back = () => { if (_page == "menu") { if (_editToolbar) { _editToolbar = _hideTools = false; ShowPage("menu"); } else ClosePanel(); } else ShowPage("menu"); };
+            Side.Back = GoUp;
+            InitPageBack();
             Side.Close = ClosePanel;
             Controls.Add(_map);
 
@@ -233,8 +234,8 @@ namespace ArmaTakMap
             T("radios", "Radios", "radios", () => TogglePage("radios"), () => _page == "radios" || _page == "harris" || _page == "harris-ch" || _page == "waverelay" || _page == "waverelay-mesh" || OnHarrisStandIn);
             T("emergency", "Emergency", "emergency", () => TogglePage("emergency"), () => _sos != null);
             T("tablet", "Field Tablet", "tablet", RegisterTablet);
-            T("clear", "Clear contacts", "clear", () => { _store.Clear(); _map.Select(null); });
-            T("pan", "Pan buttons", "pan", () => { _map.ShowPanPad = !_map.ShowPanPad; _dirty = true; }, () => _map.ShowPanPad);
+            T("clear", "Clear contacts", "clear", AskClearContacts);
+            T("pan", "Pan buttons", "pan", () => { _settings.PanPad = _map.ShowPanPad = !_map.ShowPanPad; _settings.Save(); _dirty = true; }, () => _map.ShowPanPad);
         }
 
         List<string> Pinned => _settings.Toolbar.Split(new[] { ',', ' ' }, StringSplitOptions.RemoveEmptyEntries)
@@ -243,6 +244,7 @@ namespace ArmaTakMap
         void ApplyToolbar()
         {
             _map.TopTools = Pinned.Select(id => _tools.First(t => t.Id == id)).ToList();
+            _map.AllTools = _tools;
             _map.Invalidate();
         }
 
@@ -288,6 +290,9 @@ namespace ArmaTakMap
             _page = null;
             _refreshPage = null;
             _editToolbar = _hideTools = false;
+            _below.Clear();
+            _scrollKept.Clear(); _backTo = null; _nameDraft = null;
+            DropAsk();
             _builtPage = null;    // a page opened again starts at the top (the menu has 19 tiles and scrolls since v0.9.15)
             Side.Open = false;
             Side.Clear();
@@ -301,7 +306,9 @@ namespace ArmaTakMap
         /// </summary>
         void ShowPage(string page)
         {
+            NoteFrom(page);
             _page = page;
+            _refreshPage = null;   // the old page's: run before the new page is built, it would bring the old one back
             if (IsHandleCreated) BeginInvoke((Action)(() => { if (_page == page) ShowPageNow(page); }));
             else ShowPageNow(page);
         }
@@ -316,7 +323,7 @@ namespace ArmaTakMap
             // A conversation stays at the newest message unless the user has scrolled up to read.
             _stickToLatest = _builtPage != page || Side.AtBottom || _forceLatest;
             _forceLatest = false;
-            if (_builtPage != page) Side.Scroll = 0;
+            if (_builtPage != page) Side.Scroll = ScrollFor(page);
             string feature = Usage.PageFeature(page);
             if (feature != Usage.PageFeature(_builtPage)) CountUse(feature);
             _builtPage = page;
@@ -330,6 +337,10 @@ namespace ArmaTakMap
                 case "network": BuildNetworkPage(); break;
                 case "takserver": BuildTakServerPage(); break;
                 case "settings": BuildSettingsPage(); break;
+                case "set-ports": BuildPortsPage(); break;
+                case "set-map": BuildMapScreenPage(); break;
+                case "set-tablet": BuildTabletPage(); break;
+                case "set-about": BuildAboutPage(); break;
                 case "modupdate": BuildModUpdatePage(); break;
                 case "whatsnew": BuildWhatsNewPage(); break;
                 case "usage": BuildUsagePage(); break;
@@ -372,6 +383,8 @@ namespace ArmaTakMap
             }
             if (page != "details" && _map.SelectedUid != null) { _map.SelectedUid = null; }
             Side.Open = true;
+            if (page == "details") _detailsUid = _map.SelectedUid;
+            AskCheck();
             _map.Invalidate();
         }
 
@@ -505,16 +518,7 @@ namespace ArmaTakMap
             });
             if (!nineLine && t.Package != MinePackage && uid != _store.SelfUid && (t.Event.Type.StartsWith("a-h", StringComparison.Ordinal) || t.Event.IsSpi || t.Event.Type.StartsWith("b-m-p-s-m", StringComparison.Ordinal)) && !t.Event.IsDrawing)
                 Side.Button("9-line on this…", () => { var tt = _store.Snapshot().FirstOrDefault(x => x.Event.Uid == uid)?.Event ?? t.Event; NewNineLine(tt); ShowPage("nineline"); });
-            if (nineLine && t.Package == MinePackage)
-            {
-                var ev9 = t.Event;
-                Side.Button("Delete 9-line from all maps", () => DeleteNineLine(ev9));
-            }
-            else if (medevac && t.Package == MinePackage)
-            {
-                var evm = t.Event;
-                Side.Button("Delete request from all maps", () => DeleteMarker(evm));
-            }
+            if ((nineLine || medevac) && t.Package == MinePackage) { }
             else if (t.Package == MinePackage) { if (!t.Event.IsRoute) Side.Button("9-line on this…", () => { NewNineLine(t.Event); ShowPage("nineline"); }); else AddRouteDetails(t); AddMarkerEditor(t.Event); }
             else if (_settings.Chat && t.Package == null && uid != _store.SelfUid && t.Event.Type.StartsWith("a-f", StringComparison.Ordinal) && !t.Event.IsDrawing)
             {
@@ -529,6 +533,7 @@ namespace ArmaTakMap
                 Side.Text("Marks stay until their owner deletes them. This removes it here only; it comes back if its owner sends it again.", Color.Gray, 12);
             }
             AddPluginDetailButtons(t.Event);   // v0.9.28: plugins' buttons
+            AddDeleteButton(t);
             _refreshPage = () =>
             {
                 var tt = _store.Snapshot().FirstOrDefault(x => x.Event.Uid == uid);
@@ -852,10 +857,10 @@ namespace ArmaTakMap
             foreach (var col in Settings.GridColours)
             {
                 string c = col;
-                Side.Button((_settings.GridColour == c ? "● " : "○ ") + char.ToUpperInvariant(c[0]) + c.Substring(1), () =>
+                Side.Colour(char.ToUpperInvariant(c[0]) + c.Substring(1), GridColourOf(c), _settings.GridColour == c, () =>
                 {
                     _settings.GridColour = c; _map.GridColor = GridColourOf(c); _settings.Save(); _dirty = true; ShowPage("basemap");
-                }, _settings.GridColour == c, half: true);
+                });
             }
             Side.Text("One grid shows at a time. MGRS: lines every 100 km, 10 km, 1 km or 100 m, the finest that fits as you zoom. Eastings are labelled along the top, northings down the right edge, and each 100 km square's letters sit in its middle when zoomed out. GARS: 30 minute cells (411LV), then 15 minute quadrants (411LV1) and 5 minute keypad squares (411LV16) as you zoom in.", Color.Gray, 12);
             Side.Button("Go to a grid…", () => ShowPage("goto"));
@@ -905,7 +910,6 @@ namespace ArmaTakMap
                 Directory.CreateDirectory(d);
                 System.Diagnostics.Process.Start("explorer.exe", "\"" + d + "\"");
             });
-            Side.Button("< Back to Maps", () => ShowPage("basemap"));
         }
 
         /// <summary>
@@ -935,7 +939,6 @@ namespace ArmaTakMap
             Side.Heading(_store.Self != null ? "At your position" : "At the map centre");
             Side.Text("Declination " + Bearings.DeclinationText(lat, lon) + "  (" + Magnetic.ModelName() + ", " + Magnetic.Now.ToString("yyyy-MM-dd") + ")", Color.White, 13);
             Side.Text("Magnetic = true − declination (east is +). The 9-line is always magnetic, TAK's format, and uses this same date.", Color.Gray, 12);
-            Side.Button("< Back to Settings", () => ShowPage("settings"));
         }
 
         void SetBearings(bool magnetic)
@@ -950,7 +953,7 @@ namespace ArmaTakMap
             Side.Title = "Network";
             var text = Side.Text("", Color.Gainsboro, 13.5f);
             Side.Text("ArmaTAK sends here by itself once the mission starts. If it doesn't: ACE self-interaction > ArmaTAK > Connect to tablet map, or Connect to EUD with address 127.0.0.1 and the ports above.");
-            Side.Button("Change ports…", () => ShowPage("settings"));
+            Side.Button("Change ports…", () => ShowPage("set-ports"));
             // Security review S3: only this PC may send, unless another computer is allowed.
             string refused = UdpFeed.LastRefusedSource;
             var allowed = _settings.AllowedSourceList();
@@ -977,125 +980,6 @@ namespace ArmaTakMap
                 text.Text = string.Join("\n\n", lines);
             };
             _refreshPage();
-        }
-
-        void BuildSettingsPage()
-        {
-            Side.Title = "Settings";
-            Side.Heading("Own position port (Network GNSS Port)");
-            var self = Side.Add(new FieldItem { Value = _settings.SelfPort.ToString(), Numeric = true, WidthFraction = 0.45f });
-            Side.Heading("Team and markers port (CoT Port)");
-            var team = Side.Add(new FieldItem { Value = _settings.TeamPort.ToString(), Numeric = true, WidthFraction = 0.45f });
-            Side.Heading("Extra ports, comma separated");
-            var extra = Side.Add(new FieldItem { Value = _settings.ExtraPorts ?? "" });
-            var sa = Side.Add(new CheckItem { Text = "Also listen to TAK SA multicast 239.2.3.1:6969", Value = _settings.ListenSaMulticast });
-            Side.Heading(_settings.Chat ? "Chat and markers go to (ArmaTAK's TAK chat input port)" : "Markers go to (ArmaTAK's TAK chat input port)");
-            var chatPort = Side.Add(new FieldItem { Value = _settings.ChatPort.ToString(), Numeric = true, WidthFraction = 0.45f });
-            Side.Heading(_settings.Chat ? "Your name on chat and markers (empty = your callsign)" : "Your name on markers (empty = your callsign)");
-            var chatName = Side.Add(new FieldItem { Value = _settings.ChatName ?? "", FreeText = true });
-            Side.Button("Apply ports", () =>
-            {
-                if (int.TryParse(chatPort.Value, out int cp) && cp > 0 && cp < 65536) _settings.ChatPort = cp;
-                _settings.ChatName = chatName.Value.Trim();
-                if (int.TryParse(self.Value, out int sp) && sp > 0 && sp < 65536) _settings.SelfPort = sp;
-                if (int.TryParse(team.Value, out int tp) && tp > 0 && tp < 65536) _settings.TeamPort = tp;
-                _settings.ExtraPorts = extra.Value.Trim(); _settings.ListenSaMulticast = sa.Value;
-                _settings.Save();
-                StartFeeds();
-                ShowPage("network");
-            }, true);
-            Side.Text(TypingHint, Color.Gray, 12);
-            Side.Heading("Display");
-            Side.Button("Choose top-bar tools…", () => { _editToolbar = true; _hideTools = false; ShowPage("menu"); });
-            Side.Button((_map.ShowPanPad ? "Hide" : "Show") + " pan buttons", () => { _map.ShowPanPad = !_map.ShowPanPad; ShowPage("settings"); });
-            Side.Button("Range & bearing readout: " + (_map.RbLabelPlace == "cursor" ? "by the cursor" : "bottom left"), () =>
-            {
-                _map.RbLabelPlace = _map.RbLabelPlace == "cursor" ? "corner" : "cursor";
-                _settings.RangeBearingLabel = _map.RbLabelPlace; _settings.Save();
-                _dirty = true; ShowPage("settings");
-            });
-            Side.Button("Bearings: " + (Bearings.UseMagnetic ? "magnetic (°M, DCS model)" : "true (°T)") + "  ›", () => ShowPage("bearings"));
-            Side.Button("Map imagery scaling: " + ImageryScaling.Current + "x  ›", () => ShowPage("imageryscaling"));
-            Side.Button("Player symbols: " + (_settings.TeamDots ? "team dots" : "2525C") + "  ›", () => ShowPage("symbols"));
-            Side.Button("Icon packs: " + IconPacksSummary() + "  ›", () => ShowPage("iconpacks"));
-            Side.Button("Plugins: " + PluginsSummary() + "  ›", () => ShowPage("plugins"));
-            Side.Button("Tablet pointer: " + PointerLabel(_map.PointerMode), () =>
-            {
-                _map.PointerMode = _map.PointerMode == "auto" ? "on" : _map.PointerMode == "on" ? "off" : "auto";
-                if (_map.PointerMode == "off") _map.HidePointer();
-                _dirty = true; ShowPage("settings");
-            });
-            Side.Text("TABTAK draws the pointer itself, because the tablet's own pointer is hidden behind Windows apps. Auto shows it only where you can't see the Windows pointer.", Color.Gray, 12);
-            if (_settings.Chat) AddMessageSoundSetting();
-            Side.Heading("Docked tablet");
-            Side.Button("Stay on me when docked: " + (_settings.DockedFollow ? "on" : "off"), () =>
-            {
-                _settings.DockedFollow = !_settings.DockedFollow; _settings.Save();
-                AppLog.Info("DockedFollow " + (_settings.DockedFollow ? "on" : "off"));
-                ShowPage("settings");
-            }, _settings.DockedFollow);
-            Side.Text("While the tablet is small over the game, the map stays on you. At full size it goes back to where you were looking.", Color.Gray, 12);
-            Side.Heading("Inside Arma");
-            Side.Button("Screens inside Arma: " + (_settings.GameScreen ? "on" : "off"), () =>
-            {
-                _settings.GameScreen = !_settings.GameScreen; _settings.Save();
-                ApplyGameScreen();
-                AppLog.Info("GameScreen " + (_settings.GameScreen ? "on" : "off"));
-                ShowPage("settings");
-            }, _settings.GameScreen);
-            Side.Text("Shows your map on tablet screens inside the game. Needs an ArmaTAK version that shows them.", Color.Gray, 12);
-            Side.Heading("Digital pointer");
-            Side.Button("Hold to point: " + (_settings.HoldToPoint ? "on" : "off"), () =>
-            {
-                _settings.HoldToPoint = !_settings.HoldToPoint; _settings.Save();
-                _map.HoldToPoint = _settings.HoldToPoint;
-                AppLog.Info("HoldToPoint " + (_settings.HoldToPoint ? "on" : "off"));
-                ShowPage("settings");
-            }, _settings.HoldToPoint);
-            Side.Text(_settings.HoldToPoint
-                ? "Press and hold on an empty spot of the map: a digital pointer shows there on everyone's map, follows your finger, and goes when you let go. The long-press menu for an empty spot is off meanwhile (right-click still opens it); holding on a contact or marker still opens its menu."
-                : "Off: holding on the map opens the long-press menu. On: holding on an empty spot points there for everyone (digital pointer) until you let go.", Color.Gray, 12);
-            Side.Heading("TAK Server mission");
-            Side.Button("Auto-publish markers: " + (_settings.AutoPublish ? "on" : "off"), () =>
-            {
-                _settings.AutoPublish = !_settings.AutoPublish; _settings.Save();
-                AppLog.Info("AutoPublish " + (_settings.AutoPublish ? "on" : "off"));
-                ShowPage("settings");
-            }, _settings.AutoPublish);
-            Side.Text(_settings.AutoPublish
-                ? "On: every marker and shape you place also goes into your side's Data Sync mission on the TAK Server, so people who join later get it."
-                : "Off: markers and shapes you place go out live only. Press Publish on one to put it into your side's Data Sync mission.", Color.Gray, 12);
-            AddUsageSwitch();
-            Side.Heading("Rabbit Field Tablet");
-            Side.Button("Add to Field Tablet", () => RegisterTablet());
-            Side.Text("Puts TABTAK on the home screens of the tablet and the R25 phone, as the app " + FieldTablet.HomeName + ".", Color.Gray, 12);
-            if (FieldTablet.EntryIsOld(Settings.ExePath))
-                Side.Text("TABTAK's entry in the tablet is an old one. Press the button to update it: the tablet can then take in a TABTAK that already runs on the desktop.", Color.Orange, 12);
-            Side.Heading("About");
-            Side.Text(Settings.AppTitle + " (TABTAK.exe version " + Settings.AppVersion + ")", Color.White, 13);
-            Side.Text("Program: " + Application.ExecutablePath, Color.Gray, 12);
-            Side.Text("Settings file: " + _settings.Path, Color.Gray, 12);
-            Side.Text("Log: " + (AppLog.FilePath ?? "(not started)"), Color.Gray, 12);
-            if (Bundle.From(Settings.ExeDir) != null) BundleAbout();
-            else
-            {
-#if NO_UPDATER
-                Side.Text("This edition has no updater: it never looks for a newer TABTAK and can't install one.", Color.Gray, 12);
-#else
-                Side.Text(UpdateStatus(), UpdateCheck.IsNewer(_update, Settings.AppVersion) ? Color.Orange : Color.Gray, 12);
-                Side.Button("Check for updates…", () => ShowPage("update"));
-#endif
-            }
-            Side.Heading("Help");
-            Side.Button("User manual", () => OpenDoc(true), half: true);
-            Side.Button("Button guide", () => OpenDoc(false), half: true);
-            Side.Text(_docNote ?? "Both are PDFs and open in your PDF reader, in a window of its own. In the tablet over the game they are put on the tablet's desktop, and the tablet shows them itself.", _docNoteBad ? Color.Orange : Color.Gray, 12);
-            Side.Button("Open the log folder", () =>
-            {
-                try { System.Diagnostics.Process.Start("explorer.exe", "\"" + AppLog.Dir + "\""); }
-                catch (Exception ex) { Toast("Could not open the folder: " + ex.Message); }
-            }, half: true);
-            Side.Button("Report a bug…", OpenBugReport, half: true);
         }
 
         // ---------- User manual and button guide (v0.9.46) ----------
@@ -1131,7 +1015,7 @@ namespace ArmaTakMap
                 _docNote = "Could not open the " + what + (path != null ? " (" + path + ")" : "") + ": " + ex.Message + (path != null ? " Open that file yourself in a PDF reader or a web browser." : "");
             }
             AppLog.Info("Help: " + _docNote);
-            ShowPage("settings");
+            ShowPage("set-about");
         }
 
         // ---------- Report a bug (v0.9.24) ----------
@@ -1314,7 +1198,8 @@ namespace ArmaTakMap
         /// <summary>ATAK-style team dots, our own colour and role, and our own 2525C symbol.</summary>
         void BuildSymbolsPage()
         {
-            Side.Title = "Player symbols";
+            Side.Title = "Name and symbols";
+            AddNameSetting();
             void Changed() { _settings.Save(); _dirty = true; ShowPageNow("symbols"); }
             Side.Heading("Players on the map");
             foreach (bool dots in new[] { false, true })
@@ -1331,7 +1216,8 @@ namespace ArmaTakMap
             foreach (var name in new[] { "" }.Concat(TeamDots.Colours.Select(c => c.Name)))
             {
                 string n = name;
-                Side.Button((_settings.MyTeam == n ? "● " : "○ ") + (n == "" ? "Automatic" : n), () => SetMyIcon(n, _settings.MyRole), _settings.MyTeam == n, half: true);
+                var swatch = TeamDots.TryRgb(n, out int rgb) ? Color.FromArgb(unchecked((int)0xFF000000) | rgb) : Color.Empty;
+                Side.Colour(n == "" ? "Automatic" : n, swatch, _settings.MyTeam == n, () => SetMyIcon(n, _settings.MyRole));
             }
             Side.Heading("Your dot symbol (role)");
             foreach (var role in new[] { ("", "") }.Concat(TeamDots.Roles))
@@ -1351,12 +1237,8 @@ namespace ArmaTakMap
             Side.Text("Automatic keeps what the mission gives you. Your choice goes out with your position, so ATAK, WinTAK and other TABTAK users see it. In an Arma mission ArmaTAK has to pass it on: it needs an ArmaTAK newer than 1.6.0.", Color.Gray, 12);
 
             Side.Heading("Your own position");
-            Side.Button((_settings.OwnSymbol ? "● " : "○ ") + "Show my own 2525C symbol", () =>
-            {
-                _settings.OwnSymbol = _map.ShowOwnSymbol = !_settings.OwnSymbol; Changed();
-            }, _settings.OwnSymbol);
+            SwitchRow("Show my own 2525C symbol", _settings.OwnSymbol, v => _settings.OwnSymbol = _map.ShowOwnSymbol = v);
             Side.Text("Draws you as your 2525C symbol, with a red box, instead of your dot.", Color.Gray, 12);
-            Side.Button("< Back to Settings", () => ShowPage("settings"));
         }
 
         void SetMyIcon(string team, string role)
@@ -1398,12 +1280,10 @@ namespace ArmaTakMap
             }
             if (packs.Count == 0)
                 Side.Text("Put an icon pack (.zip, or a folder with an iconset.xml) in " + folder + " and press Reload. Icons sent with a marker (ATAK iconsets) and 2525C symbols are then drawn from it.", Color.Gray, 12);
-            Side.Button((_settings.IconPackSymbols ? "● " : "○ ") + "Draw 2525C symbols from the icon pack", () =>
+            SwitchRow("Draw 2525C symbols from the icon pack", _settings.IconPackSymbols, v =>
             {
-                _settings.IconPackSymbols = !_settings.IconPackSymbols; _settings.Save();
-                Iconsets.UseSymbols = _settings.IconPackSymbols; Symbols.ClearCache();
-                _dirty = true; ShowPageNow("iconpacks");
-            }, _settings.IconPackSymbols);
+                _settings.IconPackSymbols = Iconsets.UseSymbols = v; Symbols.ClearCache();
+            });
             Side.Text(Iconsets.SymbolCount == 0 ? "No installed pack has 2525C symbols: TABTAK's built-in symbols (milsymbol) are used."
                      : _settings.IconPackSymbols ? Iconsets.SymbolCount + " symbols from the pack; anything it lacks is drawn by TABTAK's built-in symbols."
                      : "Off: TABTAK's built-in symbols (milsymbol) are used.", Color.Gray, 12);
@@ -1413,7 +1293,6 @@ namespace ArmaTakMap
                 try { Directory.CreateDirectory(folder); System.Diagnostics.Process.Start("explorer.exe", "\"" + folder + "\""); } catch { }
             });
             Side.Text("Icon packs are separate downloads with their own licences. The TABTAK icon pack from ATAK-CIV is GPL-3: its licence, notice and source come in the pack's zip. None of the pack is in TABTAK itself.", Color.Gray, 12);
-            Side.Button("< Back to Settings", () => ShowPage("settings"));
         }
 
         static string PointerLabel(string m) => m == "on" ? "always" : m == "off" ? "off" : "auto";
@@ -1518,6 +1397,7 @@ namespace ArmaTakMap
                 _settings.TakHost = _settings.TakUser = _settings.TakPassword = ""; _settings.Save(); UseTakServer(); ShowPage("takserver");
             }, half: true);
             Side.Text("TABTAK enrolls for a client certificate with the username and password (like ATAK's 'Enroll for client certificate'), then keeps it for next time.", Color.Gray, 12);
+            AddMissionSetting();
         }
         DateTime _takSelfSent = DateTime.MinValue;
 
@@ -1583,10 +1463,9 @@ namespace ArmaTakMap
             }
             Side.Button("New group…", NewGroup);
             Side.Heading("Message a player");
-            var friends = _store.Snapshot().Where(t => t.Package == null && t.Event.Uid != _store.SelfUid
-                    && t.Event.Type.StartsWith("a-f", StringComparison.Ordinal) && !t.Event.IsDrawing)
+            var friends = _store.Snapshot().Where(t => t.Package == null && IsContact(t.Event))
                 .OrderBy(t => t.Event.DisplayName).ToList();
-            if (friends.Count == 0) Side.Text("Your team appears here once ArmaTAK sends it.");
+            if (friends.Count == 0) Side.Text("Players show up here when their ArmaTAK has player chat on, and so do ATAK and WinTAK devices.");
             foreach (var t in friends)
             {
                 string uid = t.Event.Uid, name = t.Event.DisplayName;
@@ -1892,11 +1771,11 @@ namespace ArmaTakMap
             foreach (var (cname, argb) in MarkerColours)
             {
                 int a = argb;
-                Side.Button(cname, () =>
+                Side.Colour(cname, Color.FromArgb(a), ColourForShape(_shapes.Kind) == a, () =>
                 {
                     if (_shapes.Kind == ShapeTool.SupportByFire) _taskColour = a; else _shapeColour = a;
                     _shapes.Argb = a; ShowPageNow("shapes"); _map.Invalidate();
-                }, ColourForShape(_shapes.Kind) == a, half: true);
+                });
             }
             Side.Button("Stop drawing", EndShapes);
             Side.Text("Every shape is drawn with taps, so it works in the tablet. When it is finished it goes to ArmaTAK, which draws it on the Arma map, and its page opens to name it, change its colour or delete it.", Color.Gray, 12);
@@ -2018,7 +1897,7 @@ namespace ArmaTakMap
             foreach (var (cname, argb) in MarkerColours)
             {
                 int a = argb;
-                Side.Button(cname, () =>
+                Side.Colour(cname, Color.FromArgb(a), ev.StrokeArgb == a, () =>
                 {
                     ev.StrokeArgb = a; if (ev.IsDrawing) ev.FillArgb = a & 0x00FFFFFF; else _markerColour = a;
                     if (ev.IsMeasure) _measure.Argb = a; else if (ev.IsDrawing)
@@ -2027,7 +1906,7 @@ namespace ArmaTakMap
                         _shapes.Argb = ColourForShape(_shapes.Kind);
                     }
                     PublishMarker(ev); ShowPageNow("details");
-                }, ev.StrokeArgb == a, half: true);
+                });
             }
             if (!ev.IsDrawing)
             {
@@ -2071,7 +1950,6 @@ namespace ArmaTakMap
                 }
             }
             Side.Heading(ev.IsDrawing ? "Shape" : "Marker");
-            Side.Button(ev.IsDrawing ? "Delete from all maps" : "Delete from both maps", () => DeleteMarker(ev));
             Side.Text(ev.IsDrawing
                 ? "Deleting removes it here and from the Arma map, for everyone ArmaTAK showed it to."
                 : "ArmaTAK draws it on the Arma map for you, your group or your side (Addon Options > ArmaTAK > TAK markers on the Arma map).", Color.Gray, 12);

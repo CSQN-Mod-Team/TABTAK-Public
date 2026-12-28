@@ -59,7 +59,7 @@ namespace ArmaTakMap
 
     public partial class MainForm
     {
-        /// <summary>Settings > Map imagery scaling.</summary>
+        /// <summary>Settings > Map screen > Map imagery scaling.</summary>
         void BuildImageryScalingPage()
         {
             Side.Title = "Map imagery scaling";
@@ -78,7 +78,6 @@ namespace ArmaTakMap
             }
             Side.Text("2x and 4x show the imagery from one or two zoom levels further out: names on it are larger, the picture is less sharp and fewer tiles are loaded. 1/2x and 1/4x show it from further in: sharper, with smaller names.", Color.Gray, 12);
             Side.Text("1/2x and 1/4x load 4 and 16 times as many tiles, so they are slower and use more memory; on a screen larger than full HD, 1/4x may look like 1/2x. Works on maps made of tiles (online maps, MBTiles and tile folders), as far as the map has zoom levels.", Color.Gray, 12);
-            Side.Button("< Back to Settings", () => ShowPage("settings"));
         }
     }
 }

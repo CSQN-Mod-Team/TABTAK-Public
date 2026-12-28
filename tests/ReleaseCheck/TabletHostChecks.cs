@@ -159,7 +159,7 @@ static partial class Program
             title = "Field Tablet Overlay";
 
             // ---- the tablet recognises every text box
-            var pages = new[] { "goto", "network", "bearings", "takserver", "bugreport", "manualpos", "medevac", "nineline", "group-edit", "conv:" + CotWriter.AllChatRooms };
+            var pages = new[] { "goto", "network", "bearings", "takserver", "bugreport", "settings", "set-ports", "set-map", "set-tablet", "symbols", "manualpos", "medevac", "nineline", "group-edit", "conv:" + CotWriter.AllChatRooms };
             int boxes = 0, seenPages = 0; var missed = new List<string>(); var wrong = new List<string>();
             void Look(string page)
             {

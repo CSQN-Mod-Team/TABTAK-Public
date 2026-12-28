@@ -67,7 +67,7 @@ static partial class Program
             Tap(PopupButtonRect("No")); Pump(600);
             Check(A, "No: it goes away, is remembered, and nothing is counted", () => !asked() && Live.UsageData == "off" && Settings.LoadFrom(Live.Path).UsageData == "off" && !usage.On && !Directory.Exists(dir));
 
-            OpenTile("Settings");
+            OpenSettings("usage");
             Tap(PanelButton("Share anonymous usage data: off").Rect); Pump(400);
             Check(A, "the switch in Settings turns it on", () => Live.UsageData == "on" && usage.On && PanelButton("Share anonymous usage data: on") != null);
             Call(Form, "ClosePanel"); SetField(Form, "_used", null); usage.Today.Used.Clear();
@@ -107,7 +107,7 @@ static partial class Program
             Check(A, "then yesterday is sent, today is not, and the sent file is gone", () => WaitFor(() => got.Count == 1 && !File.Exists(Path.Combine(dir, day + "_0.9.52.txt")), 8000)
                 && got[0] == "/v1/day {\"v\":1,\"day\":\"" + day + "\",\"version\":\"0.9.52\",\"minutes\":20,\"starts\":1,\"crashes\":0,\"terrains\":{},\"features\":{\"chat\":3},\"takserver\":{\"minutes\":{},\"connects\":0,\"drops\":{},\"failed\":{},\"silent\":0},\"draw_ms\":{\"typical\":0,\"slow\":0}}");
             usage.Save();
-            OpenTile("Settings"); Tap(PanelButton("Share anonymous usage data: on").Rect); Pump(400);
+            OpenSettings("usage"); Tap(PanelButton("Share anonymous usage data: on").Rect); Pump(400);
             Check(A, "turned off, what was counted and not sent is deleted", () => Live.UsageData == "off" && !usage.On && !Directory.Exists(dir));
         }
         finally

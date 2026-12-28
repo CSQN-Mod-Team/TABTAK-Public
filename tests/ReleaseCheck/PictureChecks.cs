@@ -23,10 +23,11 @@ static partial class Program
     static void DrawName(Graphics g, string text, float x, float y, int alpha, float dpi)
     {
         using (var path = new GraphicsPath()) using (var m = new Matrix())
-        using (var halo = new Pen(Color.FromArgb(alpha * 200 / 255, 0, 0, 0), 3 * dpi) { LineJoin = LineJoin.Round })
+        using (var halo = new Pen(Color.FromArgb(alpha * 204 / 255, 0, 0, 0), 2.4f * dpi) { LineJoin = LineJoin.Round })
         using (var white = new SolidBrush(Color.FromArgb(alpha, 255, 255, 255)))
         {
-            path.AddString(text, FontFamily.GenericSansSerif, (int)FontStyle.Bold, 11 * dpi, new PointF(0, 0), StringFormat.GenericDefault);
+            var semi = FontFamily.Families.FirstOrDefault(f => f.Name == "Segoe UI Semibold");
+            path.AddString(text, semi ?? FontFamily.GenericSansSerif, (int)(semi != null ? FontStyle.Regular : FontStyle.Bold), 13 * dpi, new PointF(0, 0), StringFormat.GenericDefault);
             m.Translate(x, y); path.Transform(m);
             g.DrawPath(halo, path); g.FillPath(white, path);
         }

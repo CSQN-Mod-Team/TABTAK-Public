@@ -4,7 +4,7 @@ using System.Linq;
 namespace ArmaTakMap
 {
     /// <summary>
-    /// The symbol a person on foot can be given instead of infantry: picked here (Settings > Player symbols) or by
+    /// The symbol a person on foot can be given instead of infantry: picked here (Settings > Name and symbols) or by
     /// ArmaTAK from the callsign. A value is a CoT type, with "|WORDS" after it for what 2525C has no code for. The
     /// words travel as &lt;__tabtak_symbol text="..."/&gt; and only TABTAK draws them. ArmaTAK has the same list in
     /// fnc_onTakIcon.sqf.

@@ -81,7 +81,6 @@ namespace ArmaTakMap
                     : "You carry no MPU-5. Take one from the arsenal (" + (WrSrs ? "MPU-5 (SRS-A3)" : "ACRE MPU-5") + "), then it shows here.", Color.Gainsboro, 13);
                 Side.Button("Ask ArmaTAK again", () => SendWr("wrGetState"));
                 if (_radioNote != null) Side.Text(_radioNote, Color.Orange, 12);
-                Side.Button("< Radios", () => ShowPage("radios"));
                 return;
             }
 
@@ -168,7 +167,6 @@ namespace ArmaTakMap
             Side.Text("Talk with your MPU-5 TX1-TX4 keys in Arma (Options > Controls > Configure Addons > ArmaTAK, or Iceman ATAK when Cole's Wave Relay is loaded). " +
                       "Each key talks on its slot's talkgroup; you hear the talkgroups you monitor, and TG16 always.", Color.Gray, 11.5f);
             Side.Text("Wave Relay by Cole (Iceman ATAK Enhancements), used with his permission.", Color.DimGray, 10.5f);
-            Side.Button("< Radios", () => ShowPage("radios"));
         }
 
         /// <summary>SRS-A3's own MPU-5 (mode "srs-a3"): two talk keys, and what is on them is what you hear.</summary>
@@ -227,7 +225,6 @@ namespace ArmaTakMap
             SignalLinesButton();
             Side.Text("You hear and talk on the talkgroups on TX1 and TX2. Talk with your SRS-A3 radio keys in Arma. " +
                       "The radio passes others' calls on while either is on.", Color.Gray, 11.5f);
-            Side.Button("< Radios", () => ShowPage("radios"));
         }
 
         void SignalLinesButton() => Side.Button("Signal lines on the map: " + (_wrLines ? "on" : "off"), () =>
@@ -259,7 +256,6 @@ namespace ArmaTakMap
             {
                 Side.Text("Asking ArmaTAK for the mesh…", Color.Gainsboro, 13);
                 if (_radioNote != null) Side.Text(_radioNote, Color.Orange, 12);
-                Side.Button("< WaveRelay", () => ShowPage("waverelay"));
                 return;
             }
             int reach = nodes.Count(n => n.Reachable && n.Hops > 0);
@@ -298,7 +294,6 @@ namespace ArmaTakMap
                     ? "No signal figures: the server has radio range off, or its SRS-A3 or your ArmaTAK is older."
                     : "A line joins the radios in direct reach of each other, with the signal in dB. Orange: under 7 dB, near the end of its range.", Color.Gray, 11.5f);
             }
-            Side.Button("< WaveRelay", () => ShowPage("waverelay"));
         }
     }
 }

@@ -10,6 +10,7 @@ namespace ArmaTakMap
         /// <summary>On the 250 ms timer: puts the TAK Server warning up when the link stops working, and takes it down.</summary>
         void TakHealthTick()
         {
+            AskCheck();
             var p = _tak.Profile;
             bool on = _settings.TakServer && p != null && !p.IsEmpty;
             bool over = _takHealth.Update(DateTime.UtcNow, on ? p.Key : null, _tak.Connected, _tak.ConnectedAt, _tak.HeardAt, _tak.DataSyncTimeouts);
@@ -33,7 +34,7 @@ namespace ArmaTakMap
                         new PopupButton { Text = "Close", Run = CloseTakWarning },
                     },
                 };
-            want = _notice ?? want ?? UsageQuestion();   // a message waiting for OK comes first
+            want = _notice ?? _ask ?? want ?? UsageQuestion();   // a message waiting for OK comes first, then a question just asked
             if (want?.Title == _map.Popup?.Title && want?.Text == _map.Popup?.Text) return;
             _map.Popup = want;
             _dirty = true;

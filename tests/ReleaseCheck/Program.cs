@@ -617,7 +617,7 @@ static partial class Program
                   && Attr(spiMark, "contact", "callsign").StartsWith("Marker "));
         Check("spi", "the new marker is kept as yours and its page opens (Move, Publish, colours, delete)",
             () => Get(smUid)?.Package != null && Map.SelectedUid == smUid && Page == "details" && PanelButton("Publish") != null);
-        Tap(PanelButton("Delete from both maps").Rect); Pump(300);
+        Tap(PanelButton("Delete from both maps").Rect); Confirm();
         Call(Form, "ClosePanel"); Pump(100);
         Send(TeamPort, Ev("SPI-UAV-1.SPI1", "b-m-p-s-p-i", sLat, sLon, "Reaper 1 SPI",
             "<link uid=\"SPI-UAV-1\" type=\"a-f-A-M-F-Q\" relation=\"p-p\" /><hideLabel />", 7));
@@ -736,7 +736,7 @@ static partial class Program
                   && Settings.LoadFrom(Cfg.Path).HiddenLayers == "");
         Call(Form, "ClosePanel"); Pump(100);
         foreach (var u in uids) Store.Remove(u);
-        Map.Select(mine.Event.Uid); Pump(200); Tap(PanelButton("Delete from both maps").Rect); Pump(300);
+        Map.Select(mine.Event.Uid); Pump(200); Tap(PanelButton("Delete from both maps").Rect); Confirm();
         Call(Form, "ClosePanel"); Pump(100);
     }
 
@@ -1003,7 +1003,7 @@ static partial class Program
         var row = Map.Side.Items.OfType<TableItem>().First().Rows[3];
         Tap(new Point((int)(row.Rect.X + row.Rect.Width / 2), (int)(row.Rect.Y + row.Rect.Height / 2))); Pump(200);
         Check("waverelay", "tapping a node shows it on the map", () => !Map.FollowSelf && Math.Abs(Map.View.CenterLat - (mLat + 0.05)) < 1e-4 && Math.Abs(Map.View.CenterLon - (mLon + 0.03)) < 1e-4);
-        Tap(PanelButton("< WaveRelay").Rect); Pump(300);
+        BackArrow();
 
         // SRS-A3's own MPU-5: two talk keys, no monitor list, bank or gateway.
         Send(TeamPort, WrState(radio: false, mode: "srs-a3"));
@@ -1046,9 +1046,9 @@ static partial class Program
         Check("waverelay", "SRS-A3: the switch draws a line for each link", () => PanelButton("Signal lines on the map: on") != null && Map.SignalLinks != null && Map.SignalLinks.Count == 3 && Map.SignalLinks.Count(l => l.Weak) == 1);
         Map.Side.Scroll = 0; Repaint();
         Shot("waverelay-srs-a3-mesh");
-        Tap(PanelButton("< WaveRelay").Rect); Pump(300);
+        BackArrow();
 
-        Tap(PanelButton("< Radios").Rect); Pump(300);
+        BackArrow();
         Check("waverelay", "back to Radios", () => Page == "radios");
         lock (Sent) Sent.Clear();
         SetField(Form, "_wrMeshAsked", DateTime.UtcNow.AddSeconds(-11)); Pump(600);
@@ -1304,7 +1304,7 @@ static partial class Program
         var cs = Scr(Get(cUid).Event.Lat, Get(cUid).Event.Lon);
         Map.Select(cUid); Pump(200);
         lock (Sent) Sent.Clear();
-        Tap(PanelButton("Delete from all maps").Rect); Pump(300);
+        Tap(PanelButton("Delete from all maps").Rect); Confirm();
         string cDel = LastSent("t-x-d-d"); Keep("marker-shape-delete", cDel);
         Check("shapes", "Delete from all maps sends a delete for the shape and removes it here", () => cDel != null && Attr(cDel, "link", "uid") == cUid && Get(cUid) == null);
         MapView.RealCursor = realWas; MapView.GameHasFocus = gameWas;
@@ -1505,7 +1505,7 @@ static partial class Program
         Call(Form, "ClosePanel"); Pump(100);
         Map.Select(tUid); Pump(300);
         lock (Sent) Sent.Clear();
-        Tap(PanelButton("Delete 9-line from all maps").Rect); Pump(400);
+        Tap(PanelButton("Delete 9-line from all maps").Rect); Confirm(); Pump(100);
         bool delT, delC; lock (Sent) { delT = Sent.Any(x => x.Contains("type=\"t-x-d-d") && x.Contains("uid=\"" + tUid + "\"")); delC = Sent.Any(x => x.Contains("type=\"t-x-d-d") && x.Contains("uid=\"" + cpUid + "\"")); }
         Check("9-line", "Delete 9-line deletes the target and its egress point from every map", () => delT && delC && Get(tUid) == null && Get(cpUid) == null);
         Call(Form, "ClosePanel"); Pump(100);
@@ -1638,7 +1638,7 @@ static partial class Program
         Check("medevac", "Add casualty opens a ZMIST card", () => Page == "medevac-zmist:0");
         TypeInto(FieldAfter("Z  Zap"), "AB1234"); TypeInto(FieldAfter("M  Mech"), "GSW"); TypeInto(FieldAfter("I  Inj"), "left leg"); TypeInto(FieldAfter("T  Treat"), "TQ 1120"); Pump(50);
         Shot("medevac-zmist");
-        Tap(PanelButton("Back to the request").Rect); Pump(300);
+        BackArrow();
         Check("medevac", "the card is listed on the request", () => Page == "medevac" && PanelButton("ZMIST1: AB1234 · GSW · left leg") != null);
         Map.Side.Scroll = 0; Repaint();
         Shot("medevac");
@@ -1683,7 +1683,7 @@ static partial class Program
         lock (Sent) Sent.Clear();
         Call(Form, "ClosePanel"); Pump(100);
         Map.Select(uid); Pump(300);
-        Tap(PanelButton("Delete request from all maps").Rect); Pump(400);
+        Tap(PanelButton("Delete request from all maps").Rect); Confirm(); Pump(100);
         string del = LastSent("t-x-d-d");
         Check("medevac", "Delete request from all maps sends a delete for it and takes it off this map", () => del != null && Attr(del, "link", "uid") == uid && Get(uid) == null);
         Call(Form, "ClosePanel"); Pump(100);
@@ -2271,6 +2271,7 @@ static partial class Program
         return o;
     }
 
+    static void OpenSettings(string page) { OpenTile("Settings"); ShowPageNow(page); }
     static void ShowPageNow(string page) { Call(Form, "ShowPageNow", page); Pump(100); }
     static double ParseFt(string line) { var m = System.Text.RegularExpressions.Regex.Match(line.Replace(",", ""), "(-?[0-9]+) ft"); return m.Success ? double.Parse(m.Groups[1].Value) : double.NaN; }
     static string UpgradeElevation(string ini) { string f = Path.Combine(Out, "dted-upgrade.ini"); File.WriteAllText(f, ini); return Settings.LoadFrom(f).Elevation; }
@@ -2477,7 +2478,7 @@ static partial class Program
         var lr = Map.RbLabelRect;
         Check("range/bearing", $"by default the readout sits bottom left, just above the grid readout (at {lr.X:0},{lr.Y:0} {lr.Width:0}x{lr.Height:0})",
             () => Map.RbLabelPlace == "corner" && lr.X < 20 && lr.Bottom <= Map.Height - 62 && lr.Bottom > Map.Height - 62 - 20);
-        OpenTile("Settings");
+        OpenSettings("set-map");
         ButtonItem RbBtn() => Map.Side.Items.OfType<ButtonItem>().FirstOrDefault(i => i.Text.StartsWith("Range & bearing readout:"));
         Check("range/bearing", "Settings has \"Range & bearing readout: bottom left\"", () => RbBtn() != null && RbBtn().Text.EndsWith("bottom left"));
         RbBtn().OnClick(); Pump(200);
@@ -2489,7 +2490,7 @@ static partial class Program
         var f3 = new MainForm(Settings.LoadFrom(Cfg.Path));
         string place = ((MapView)Field(f3, "_map")).RbLabelPlace; f3.Dispose();
         Check("range/bearing", "the readout position is kept after a restart", () => place == "cursor");
-        OpenTile("Settings"); RbBtn().OnClick(); Pump(200); Call(Form, "ClosePanel"); Pump(200);
+        OpenSettings("set-map"); RbBtn().OnClick(); Pump(200); Call(Form, "ClosePanel"); Pump(200);
         Check("range/bearing", "tapping again puts it back bottom left", () => Map.RbLabelPlace == "corner" && Settings.LoadFrom(Cfg.Path).RangeBearingLabel == "corner");
         string rbIni = Path.Combine(Out, "rb-place.ini");
         File.WriteAllText(rbIni, "RangeBearingLabel=Cursor\n"); bool c1 = Settings.LoadFrom(rbIni).RangeBearingLabel == "cursor";
@@ -2504,7 +2505,7 @@ static partial class Program
         // v0.9.22: magnetic bearings with the DCS model (NOAA WMM picked by date, DCS World\Data\MagVar\COF).
         {
             Hover(p);
-            OpenTile("Settings");
+            OpenSettings("set-map");
             ButtonItem BrBtn() => Map.Side.Items.OfType<ButtonItem>().FirstOrDefault(i => i.Text.StartsWith("Bearings:"));
             Check("bearings", "Settings has \"Bearings: true (°T)\" (true is the default)", () => BrBtn() != null && BrBtn().Text.Contains("true (°T)") && !Bearings.UseMagnetic);
             BrBtn().OnClick(); Pump(200);
@@ -2522,7 +2523,7 @@ static partial class Program
             Check("bearings", "the R&B readout turns magnetic: 1 km east reads " + Map.RbNow + " (" + want + ")", () => Map.RbNow.StartsWith(want));
             Capture("range-bearing-magnetic").Dispose();
             // Mission date: DCS uses the model of the mission's year. 2016-06-21 (the DCS default date) -> WMM-2015.
-            OpenTile("Settings"); BrBtn().OnClick(); Pump(200);
+            OpenSettings("set-map"); BrBtn().OnClick(); Pump(200);
             var dateField = Map.Side.Items.OfType<FieldItem>().First();
             dateField.Value = "2016-06-21";
             Map.Side.Items.OfType<ButtonItem>().First(i => i.Text == "Apply date").OnClick(); Pump(200);
@@ -2610,7 +2611,7 @@ static partial class Program
             Shot("bugreport-done");
             Tap(PanelButton("Start a new report").Rect); Pump(300);
             Check("bug report", "Start a new report opens an empty form", () => Page == "bugreport" && Map.Side.Items.OfType<FieldItem>().Take(4).All(f => f.Value == ""));
-            OpenTile("Settings");
+            OpenSettings("set-about");
             Check("bug report", "Settings > About has Report a bug… and Open the log folder, and names the log file",
                 () => PanelButton("Report a bug") != null && PanelButton("Open the log folder") != null && Map.Side.Items.OfType<TextItem>().Any(t => t.Text == "Log: " + AppLog.FilePath) && File.Exists(AppLog.FilePath));
             Call(Form, "ClosePanel"); Pump(200);
@@ -2630,7 +2631,7 @@ static partial class Program
 
         // v0.9.24: Settings > Auto-publish markers (TAK Data Sync mission) on/off.
         {
-            OpenTile("Settings");
+            OpenSettings("takserver");
             Check("auto-publish", "Settings has \"Auto-publish markers: on\" (on by default, as before) under TAK Server mission",
                 () => Cfg.AutoPublish && PanelButton("Auto-publish markers: on") != null && Map.Side.Items.OfType<HeadingItem>().Any(h => h.Text == "TAK Server mission"));
             Tap(PanelButton("Auto-publish markers").Rect); Pump(300);
@@ -2666,7 +2667,7 @@ static partial class Program
             }) { IsBackground = true }.Start();
             string savedUrl = Cfg.UpdateUrl;
             Cfg.UpdateUrl = "http://127.0.0.1:" + port + "/latest.json";
-            OpenTile("Settings");
+            OpenSettings("set-about");
             Check("updates", "Settings > About shows the update state and \"Check for updates…\"", () => PanelButton("Check for updates") != null && Map.Side.Items.OfType<TextItem>().Any(t => t.Text == "Not checked yet." || t.Text == "Automatic update checks are off."));
             Tap(PanelButton("Check for updates").Rect); Pump(300);
             Check("updates", "Check for updates… opens the Updates page with this version, Check now and the automatic toggle", () => Page == "update" && Map.Side.Title == "Updates"
@@ -2728,7 +2729,7 @@ static partial class Program
         OpenMenu();
         Check("version", "the tool menu shows TABTAK " + Ver, () => Map.Side.Items.OfType<TextItem>().Any(t => t.Text == "TABTAK " + Ver));
         Capture("version-menu");
-        OpenTile("Settings");
+        OpenSettings("set-about");
         Check("version", "Settings > About shows the version and the program's path",
             () => Map.Side.Items.OfType<TextItem>().Any(t => t.Text.StartsWith("TABTAK " + Ver + " (TABTAK.exe version " + Ver + ")"))
                && Map.Side.Items.OfType<TextItem>().Any(t => t.Text.StartsWith("Program: ")));
@@ -2850,7 +2851,7 @@ static partial class Program
             Check("pointer", "Pointer= in settings.ini is read (on/off/auto, anything else is auto) and saved", () => on && bad && saved);
 
             Map.PointerMode = "auto";
-            OpenTile("Settings");
+            OpenSettings("set-tablet");
             ButtonItem Btn() => Map.Side.Items.OfType<ButtonItem>().FirstOrDefault(i => i.Text.StartsWith("Tablet pointer:"));
             Check("pointer", "Settings has a Tablet pointer button showing auto", () => Btn() != null && Btn().Text == "Tablet pointer: auto");
             var seen = new List<string>();
@@ -3019,12 +3020,12 @@ static partial class Program
             add("misc/huge.txt", new byte[10]);
         }
         Cfg.IconsetFolder = dir; Cfg.Save();
-        OpenTile("Settings");
+        OpenSettings("set-map");
         var packsBtn = PanelButton("Icon packs:");
         Check("icon packs", "Settings shows \"Icon packs: none installed\"", () => packsBtn != null && packsBtn.Text.Contains("none installed"));
         packsBtn.OnClick(); Pump(200);
         Check("icon packs", "it opens the Icon packs page with its folder, Reload and the 2525C switch",
-            () => Map.Side.Title == "Icon packs" && PanelButton("Reload icon packs") != null && PanelButton("● Draw 2525C symbols") != null && Map.Side.Items.OfType<TextItem>().Any(t => t.Text.Contains(dir)));
+            () => Map.Side.Title == "Icon packs" && PanelButton("Reload icon packs") != null && PanelButton("Draw 2525C symbols from the icon pack: on") != null && Map.Side.Items.OfType<TextItem>().Any(t => t.Text.Contains(dir)));
         PanelButton("Reload icon packs").OnClick(); Pump(300);
         Check("icon packs", "Reload finds the pack in IconsetFolder= (name, uid, 2 icons, 1 symbol, licence line)",
             () => Iconsets.All.Count == 1 && Iconsets.All[0].Name == "Test pack" && Iconsets.All[0].Uid == "tabtak-test-pack" && Iconsets.All[0].Files.Count == 2
@@ -3064,9 +3065,9 @@ static partial class Program
             Check("icon packs", "the unit is drawn with the pack's symbol on the map (" + orange + " px)", () => orange > 100);
             Check("icon packs", "the marker is drawn with the pack's icon from its iconset path (" + green + " px)", () => green > 60);
 
-            OpenTile("Settings"); PanelButton("Icon packs:").OnClick(); Pump(200);
+            OpenSettings("set-map"); PanelButton("Icon packs:").OnClick(); Pump(200);
             Check("icon packs", "Settings names the installed pack", () => Map.Side.Title == "Icon packs");
-            PanelButton("● Draw 2525C symbols").OnClick(); Pump(200);
+            PanelButton("Draw 2525C symbols from the icon pack: on").OnClick(); Pump(200);
             Check("icon packs", "switching the pack's symbols off is saved (IconPackSymbols=false) and brings back the built-in symbol",
                 () => !Settings.LoadFrom(Cfg.Path).IconPackSymbols && !Symbols.For("a-f-G-U-C-I").FromPack && Settings.LoadFrom(Cfg.Path).IconsetFolder == dir);
             Call(Form, "ClosePanel"); Pump(200); Repaint();
@@ -3076,8 +3077,8 @@ static partial class Program
             for (int y = uc.Y - 20; y <= uc.Y + 20; y++) for (int x = uc.X - 20; x <= uc.X + 20; x++) { var c = off.GetPixel(x, y); if (c.R > 230 && c.G > 100 && c.G < 160 && c.B < 40) orangeOff++; }
             off.Dispose();
             Check("icon packs", "with it off the unit is drawn with the built-in symbol (" + orangeOff + " orange px)", () => orangeOff < 10);
-            OpenTile("Settings"); PanelButton("Icon packs:").OnClick(); Pump(200);
-            PanelButton("○ Draw 2525C symbols").OnClick(); Pump(200);
+            OpenSettings("set-map"); PanelButton("Icon packs:").OnClick(); Pump(200);
+            PanelButton("Draw 2525C symbols from the icon pack: off").OnClick(); Pump(200);
             Check("icon packs", "and back on", () => Settings.LoadFrom(Cfg.Path).IconPackSymbols && Symbols.For("a-f-G-U-C-I").FromPack);
             var f5 = new MainForm(Settings.LoadFrom(Cfg.Path)); f5.Dispose();
             Check("icon packs", "the pack is loaded again at start-up", () => Iconsets.All.Count == 1 && Symbols.For("a-f-G-U-C-I").FromPack);
@@ -3410,6 +3411,9 @@ static partial class Program
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "lineofsight") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); LineOfSightChecks(); return; }
         // TABTAK_GATE_ONLY=routes runs just the route checks.
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "routes") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); RouteChecks(); return; }
+        // TABTAK_GATE_ONLY=uimap, uipanel: the small UI fixes of the map screen, and of the side panel.
+        if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "uimap") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); UiMapChecks(); return; }
+        if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "uipanel") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); UiPanelChecks(); return; }
         // TABTAK_GATE_ONLY=navmeasure runs just the Navigate and measure checks.
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "navmeasure") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); NavMeasureChecks(); return; }
 
@@ -3666,11 +3670,11 @@ static partial class Program
         Check("markers", "the tablet draws its own marker with the Arma icon", () => ArmaIcons.For(Get(mkUid).Event) != null);
         Capture("marker-arma-icon");
         Check("markers", "the marker is kept on this map and saved for next time", () => Get(mkUid) != null && File.ReadAllText(Path.Combine(Settings.UserDir, "mymarkers.cot")).Contains(mkUid));
-        OpenMenu(); Tap(TileNamed("Clear contacts").Rect); Pump(200);
+        OpenMenu(); Tap(TileNamed("Clear contacts").Rect); Confirm("Clear");
         Check("markers", "Clear contacts keeps your own markers", () => Get(mkUid) != null);
         Call(Form, "ClosePanel"); Pump(100); Repaint();
         var ms = Map.View.ToScreen(Get(mkUid).Event.Lat, Get(mkUid).Event.Lon); Tap(new Point((int)ms.X, (int)ms.Y)); Pump(300);
-        Tap(PanelButton("Delete from both maps").Rect); Pump(300);
+        Tap(PanelButton("Delete from both maps").Rect); Confirm();
         string del = LastSent("t-x-d-d"); Keep("marker-delete", del);
         Check("markers", "Delete sends a delete (t-x-d-d) for that uid and removes it here", () => del != null && Attr(del, "link", "uid") == mkUid && Get(mkUid) == null);
         ShapeChecks();
@@ -3837,13 +3841,13 @@ static partial class Program
         Check("packages", "Data packages page opens after import", () => Page == "packages");
         CheckPageRender("packages-loaded");
         Call(Form, "ClosePanel"); Pump(100);
-        OpenMenu(); Tap(TileNamed("Clear contacts").Rect); Pump(200);
+        OpenMenu(); Tap(TileNamed("Clear contacts").Rect); Confirm("Clear");
         Check("menu", "Clear contacts keeps package items, drops live ones", () => Store.Snapshot().All(t => t.Package != null) && Store.Snapshot().Any(t => t.Package != null && t.Package != "__mine"));
         OpenTile("Data packages"); Tap(PanelButton("Remove").Rect); Pump(300);
         Check("packages", "Remove takes the package off the map", () => Store.Snapshot().All(t => t.Package == null || t.Package == "__mine"));
 
         // --- Settings: type new ports, apply, receive on the new port.
-        OpenTile("Settings");
+        OpenSettings("set-ports");
         var fields = Map.Side.Items.OfType<FieldItem>().ToList();
         Tap(fields[1].Rect);
         for (int i = 0; i < 6; i++) Type("\b");
@@ -3875,6 +3879,7 @@ static partial class Program
         NavMeasureChecks();
         LineOfSightChecks();
         RouteChecks();   // routes: drawing, sending, following
+        UiMapChecks(); UiPanelChecks(); SettingsPagesChecks();
         PlacedByChecks();
         RepaintChecks();
         ManualPositionChecks();

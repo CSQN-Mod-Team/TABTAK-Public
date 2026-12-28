@@ -124,7 +124,7 @@ static partial class Program
             Tap(PanelButton("Save").Rect);
             Check(area, "a note is saved", () => Shows(() => server.Running("run0").Tasks.First(t => t.Uid == "a").Notes == "net 2 weak"));
             Capture("excheck-task").Dispose();
-            Tap(PanelButton("◀ Checklist").Rect);
+            BackArrow();
             Check(area, "back on the checklist, the note is under the task", () => Shows(() => Row("Radios").Sub.Contains("net 2 weak")));
 
             SetField(Form, "_exStandInRole", "zeus");
@@ -140,9 +140,9 @@ static partial class Program
             Call(Form, "ExOpen", "excheck-cl:run0");
             Shows(() => HasButton("End this checklist"));
             Tap(PanelButton("End this checklist").Rect);
-            Check(area, "ending a checklist asks a second tap", () => server.Running("run0") != null && HasButton("Tap again to end it"));
-            Tap(PanelButton("Tap again to end it").Rect);
-            Check(area, "the second tap ends it", () => Shows(() => Page == "excheck" && Says("No checklist is running.")) && server.Running("run0") == null);
+            Check(area, "ending a checklist asks first", () => server.Running("run0") != null && Map.Popup != null && Map.Popup.Title.StartsWith("End "));
+            Confirm("End");
+            Check(area, "End on the card ends it", () => Shows(() => Page == "excheck" && Says("No checklist is running.")) && server.Running("run0") == null);
 
             string file = Path.Combine(Out, "Vehicle halt.txt");
             File.WriteAllText(file, "All round defence:\nSentries out\nDrivers check vehicles, all of them\n");
@@ -154,8 +154,8 @@ static partial class Program
             Tap(PanelButton("Vehicle halt").Rect);
             Shows(() => HasButton("Delete template"));   // the template is read from the server first
             Tap(PanelButton("Delete template").Rect);
-            Tap(PanelButton("Tap again to delete it").Rect);
-            Check(area, "and can be deleted again, after two taps", () => Shows(() => Page == "excheck-templates" && HasButton("Before moving") && !HasButton("Vehicle halt")));
+            Confirm();
+            Check(area, "and can be deleted again, after asking", () => Shows(() => Page == "excheck-templates" && HasButton("Before moving") && !HasButton("Vehicle halt")));
 
             // A spreadsheet with the columns of an execution table is shown as that table, in a wider panel.
             int usual = Map.SideWidth;

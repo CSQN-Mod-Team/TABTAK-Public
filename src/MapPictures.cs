@@ -40,10 +40,19 @@ namespace ArmaTakMap
             return label;
         }
 
+        static readonly FontFamily SemiBold = FindSemiBold();
+
+        static FontFamily FindSemiBold()
+        {
+            try { var f = new FontFamily("Segoe UI Semibold"); return f.Name == "Segoe UI Semibold" ? f : null; }
+            catch (ArgumentException) { return null; }
+        }
+
         GraphicsPath LabelPath(string text)
         {
             var path = new GraphicsPath();
-            path.AddString(text, ScreenMode ? ScreenNameFont : FontFamily.GenericSansSerif, (int)FontStyle.Bold, S(ScreenMode ? 14 : 11), new PointF(0, 0), StringFormat.GenericDefault);
+            if (ScreenMode) path.AddString(text, ScreenNameFont, (int)FontStyle.Bold, S(14), new PointF(0, 0), StringFormat.GenericDefault);
+            else path.AddString(text, SemiBold ?? FontFamily.GenericSansSerif, (int)(SemiBold != null ? FontStyle.Regular : FontStyle.Bold), S(13), new PointF(0, 0), StringFormat.GenericDefault);
             return path;
         }
 
@@ -53,7 +62,7 @@ namespace ArmaTakMap
         void InkLabel(Graphics g, GraphicsPath path, float x, float y, int alpha)
         {
             using (var m = new Matrix()) { m.Translate(x, y); path.Transform(m); }
-            using (var halo = new Pen(Color.FromArgb(alpha * 200 / 255, 0, 0, 0), S(3)) { LineJoin = LineJoin.Round })
+            using (var halo = new Pen(Color.FromArgb(alpha * 200 / 255, 0, 0, 0), S(ScreenMode ? 3 : 2.4f)) { LineJoin = LineJoin.Round })
                 g.DrawPath(halo, path);
             using (var br = new SolidBrush(Color.FromArgb(alpha, 255, 255, 255)))
                 g.FillPath(br, path);
