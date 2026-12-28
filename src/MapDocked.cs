@@ -20,6 +20,7 @@ namespace ArmaTakMap
         public RectangleF CleanLineRect { get; private set; }
 
         static readonly Color LostRed = Color.FromArgb(255, 110, 110);
+        static readonly Color HiddenAmber = Color.FromArgb(255, 176, 32);
 
         static string Age(double seconds) => seconds < 100 ? seconds.ToString("0") + " s" : (seconds / 60).ToString("0") + " min";
 
@@ -50,11 +51,16 @@ namespace ArmaTakMap
             {
                 float Wide(string s) => s == null ? 0 : g.MeasureString(s, f, 2000, fmt).Width;
                 string Rest() => string.Join("   ", new[] { grid, course, speed }.Where(x => x != null));
-                float Total() => Wide(flag) + Wide(Rest()) + (flag != null && grid != null ? S(10) : 0) + S(16);
+                // A forgotten filter must not go unseen: what it hides is counted at the end of the line.
+                string hidden = FilterHiddenCount > 0 ? FilterHiddenCount + " hidden" : null;
+                float Plain() => Wide(flag) + Wide(Rest()) + (flag != null && grid != null ? S(10) : 0) + S(16);
+                float Total() => Plain() + (hidden == null ? 0 : Wide(hidden) + S(14));
                 // On the narrow map beside a panel: the speed goes first, then the course.
                 if (Total() > VW - S(16)) speed = null;
                 if (Total() > VW - S(16)) course = null;
-                var r = new RectangleF(S(8), Height - S(30), Total(), S(24));
+                // Still too long: the count gets its own small pill above the line.
+                bool above = hidden != null && Total() > VW - S(16);
+                var r = new RectangleF(S(8), Height - S(30), above ? Plain() : Total(), S(24));
                 CleanLineRect = r;
                 using (var path = RoundRect(r, S(6))) using (var b = new SolidBrush(PillBg)) g.FillPath(b, path);
                 float x = r.X + S(8), y = r.Y + (r.Height - f.GetHeight(g)) / 2;
@@ -64,22 +70,32 @@ namespace ArmaTakMap
                     x += Wide(flag) + S(10);
                 }
                 g.DrawString(Rest(), f, Brushes.White, x, y, fmt);
+                if (hidden != null)
+                {
+                    var h = above ? new RectangleF(r.X, r.Y - S(28), Wide(hidden) + S(16), S(24))
+                        : new RectangleF(r.Right - Wide(hidden) - S(14), r.Y, Wide(hidden) + S(14), r.Height);
+                    if (above) using (var path = RoundRect(h, S(6))) using (var b = new SolidBrush(PillBg)) g.FillPath(b, path);
+                    using (var b = new SolidBrush(HiddenAmber)) g.DrawString(hidden, f, b, h.X + (above ? S(8) : S(6)), h.Y + (h.Height - f.GetHeight(g)) / 2, fmt);
+                    FilterPillRect = h;
+                    _buttons.Add((TapArea(h, 30), "filter"));   // before "goto": the first hit wins
+                }
                 Readout = string.Join("   ", new[] { flag, Rest() }.Where(s => !string.IsNullOrEmpty(s)));
                 if (GotoClicked != null) _buttons.Add((Rectangle.Round(RectangleF.Inflate(r, S(2), S(5))), "goto"));
             }
 
+            float top = FilterPillRect.IsEmpty ? CleanLineRect.Y : Math.Min(CleanLineRect.Y, FilterPillRect.Y);
             if (RbLabelPlace != "cursor" && !double.IsNaN(RbRange))
                 using (var f = new Font("Segoe UI", S(14), FontStyle.Bold, GraphicsUnit.Pixel))
                 {
                     string rb = "R&B " + RbNow;
                     var sz = g.MeasureString(rb, f);
-                    DrawRbPill(g, f, rb, S(8), CleanLineRect.Y - sz.Height - S(10), sz);
+                    DrawRbPill(g, f, rb, S(8), top - sz.Height - S(10), sz);
                 }
 
             // The scale bar at the bottom right; above the line where both don't fit side by side.
             float len = (float)(ScaleLength(View.MetersPerPixel) / View.MetersPerPixel);
             float sx = VW - len - S(16), sy = Height - S(14);
-            if (sx < CleanLineRect.Right + S(14)) { sx = S(10); sy = CleanLineRect.Y - S(10); }
+            if (sx < CleanLineRect.Right + S(14)) { sx = S(10); sy = top - S(10); }
             DrawScaleBar(g, sx, sy);
 
             // Without GPS the only way to set a position is this button.
@@ -111,7 +127,12 @@ namespace ArmaTakMap
                     if (id == "menu" || id.StartsWith("tool:", StringComparison.Ordinal)) x1 = Math.Min(x1, rect.Left - S(4));
             }
             else { x0 = B(Low ? 126 : 66); y = B(58); }
-            if (x1 - x0 < S(200)) { x0 = S(8); x1 = VW - S(8); y = Height - h - (_cleanDocked ? S(34) : S(4)); }
+            if (x1 - x0 < S(200))
+            {
+                x0 = S(8); x1 = VW - S(8); y = Height - h - (_cleanDocked ? S(34) : S(4));
+                // Above the "N hidden" pill where that has its own place.
+                if (_cleanDocked && !FilterPillRect.IsEmpty && FilterPillRect.Y < CleanLineRect.Y) y = FilterPillRect.Y - h - S(4);
+            }
             return new RectangleF(x0, y, x1 - x0, h);
         }
 

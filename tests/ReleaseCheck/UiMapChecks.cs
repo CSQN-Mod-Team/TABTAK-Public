@@ -89,6 +89,27 @@ static partial class Program
             Check(area, "tapping the line opens Go to", () => Page == "goto");
             Call(Form, "ClosePanel"); Pump(200);
 
+            // A filter somebody forgot: the clear view says how much it hides.
+            Send(TeamPort, Ev("HIDDEN-1", "a-h-G-U-C", lat + 300 * mLat, lon + 300 * mLon, "Hidden"));
+            WaitFor(() => Get("HIDDEN-1") != null);
+            LayerFilter.Set("spi", false); Repaint();
+            Check(area, "clear: a filter that hides nothing says nothing", () => Map.FilterHiddenCount == 0 && Map.FilterPillRect.IsEmpty);
+            LayerFilter.Set("hostile", false); Repaint();
+            Check(area, "clear: what the filter hides is counted at the end of the line (" + Map.FilterHiddenCount + ")",
+                () => Map.FilterHiddenCount > 0 && !Map.FilterPillRect.IsEmpty && Map.CleanLineRect.Contains(Map.FilterPillRect) && Map.FilterPillRect.Right >= Map.CleanLineRect.Right - 1);
+            bool Amber(Color c) => c.R > 220 && c.G > 140 && c.G < 205 && c.B < 80;
+            using (var b = Capture("uimap-clean-470-hidden"))
+                Check(area, "clear: in amber", () => Fraction(b, Rectangle.Round(Map.FilterPillRect), Amber) > 0.03);
+            Shot("uimap-clean-470-hidden");
+            Tap(Map.FilterPillRect); Pump(300);
+            Check(area, "tapping the count opens the layer filter", () => Page == "layers");
+            Repaint();
+            Check(area, "beside a panel the count stays, inside the map (" + Map.Readout + ")",
+                () => !Map.FilterPillRect.IsEmpty && Map.FilterPillRect.Right <= Map.Width - Map.SideWidth && !Map.FilterPillRect.IntersectsWith(Drawn()["out"]));
+            Shot("uimap-clean-470-hidden-panel");
+            Call(Form, "ClosePanel"); Pump(200);
+            LayerFilter.Set("hostile", true); LayerFilter.Set("spi", true); Store.Remove("HIDDEN-1"); Repaint();
+
             Chat("u1", "Radio check"); WaitFor(() => Store.Chat.Unread > 0); Pump(300); Repaint();
             Check(area, "clear: an unread message is counted on the menu button", () => Map.MenuBadge == Store.Chat.Unread && Map.MenuBadge > 0);
             Check(area, "the message is one line beside the zoom pill, clear of the middle of the map",
@@ -276,6 +297,7 @@ static partial class Program
             Cfg.Toolbar = barWas; Call(Form, "ApplyToolbar");
             Cfg.DockedClean = true; Cfg.DockedFollow = true; Cfg.Save();
             Map.ShowOwnSymbol = Cfg.OwnSymbol; Map.Toast = null; Map.PlaceAt = null;
+            LayerFilter.Load(Cfg.HiddenLayers); Store.Remove("HIDDEN-1");
             Call(Form, "ClosePanel");
             foreach (var uid in new[] { "EDGE-1", "EDGE-2", "EDGE-3" }) Store.Remove(uid);
             Store.Emergencies.Dismiss(alertUid);
