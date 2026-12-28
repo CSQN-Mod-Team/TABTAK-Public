@@ -436,7 +436,7 @@ static partial class Program
             Map.CloseContextMenu();
             return !pointing && menu && !(bool)Field(Form, "_dpOn");
         });
-        Call(Form, "ShowPage", "settings"); Pump(200);
+        Call(Form, "ShowPage", "set-map"); Pump(200);
         Check("hold point", "Settings has Hold to point; tapping it turns it on and saves it", () =>
         {
             var b = PanelButton("Hold to point: off"); if (b == null) return false;
@@ -504,7 +504,7 @@ static partial class Program
             Docs.Open = f => opened.Add(f);
             string exeDir = Path.GetDirectoryName(Application.ExecutablePath);
             foreach (var f in Directory.GetFiles(exeDir, "TABTAK-*-Guide.pdf")) File.Delete(f);
-            Call(Form, "ShowPage", "settings"); Pump(200);
+            Call(Form, "ShowPage", "set-about"); Pump(200);
             Check("help docs", "Settings has User manual and Button guide buttons", () => PanelButton("User manual") != null && PanelButton("Button guide") != null);
             Shot("help-docs");
             Tap(PanelButton("User manual").Rect); Pump(200);

@@ -42,14 +42,14 @@ static partial class Program
         try
         {
             Call(Form, "ClosePanel"); Map.Toast = null; Map.Popup = null; Pump(100);
-            Open("settings");
+            Open("set-about");
             Check(area, "without bundle-from.txt Settings > About says nothing of a mod", () => !Says("This TABTAK came with a mod and is updated with it."));
 
             string exe = string.IsNullOrEmpty(GateNext) ? Settings.ExePath : GateNext, version = Bundle.VersionOf(exe);
             bool newer = version != Settings.AppVersion;
             Ship(exe); HalfDownload();
             File.WriteAllText(Path.Combine(app, Bundle.FromName), mod);
-            Look(); Open("settings");
+            Look(); Open("set-about");
             Check(area, "a half downloaded bundle is not offered", () => Map.Toast == null && Says("This TABTAK came with a mod and is updated with it.") && !Has("Updates…") && Has("What's new"));
 
             string ready = newer ? "TABTAK " + version + " is ready. Tap here to restart." : "New plugins are ready. Tap here to restart.";
@@ -63,7 +63,7 @@ static partial class Program
             Capture("bundle-updates").Dispose();
             Look();
             Check(area, "the same bundle is not announced twice", () => Map.Toast == null);
-            Open("settings");
+            Open("set-about");
             Check(area, "Settings > About says it is ready", () => Has("Updates…") && Says(newer ? "TABTAK " + version + " from the mod is ready." : "New plugins from the mod are ready."));
             HalfDownload(); Look();
             Check(area, "while the mod's files are rewritten the offer is withdrawn", () => !Has("Updates…"));
@@ -83,7 +83,7 @@ static partial class Program
             Check(area, "a bundle that did not start twice is not announced, and the page says why with Try it again",
                 () => Map.Toast == null && Says(gave + ", so this version stays until the mod brings another one.") && Has("Try it again"));
             Capture("bundle-given-up").Dispose();
-            Open("settings");
+            Open("set-about");
             Check(area, "Settings > About says so too", () => Says(gave + ".") && Has("Updates…"));
             Open("modupdate");
             Tap(PanelButton("Try it again").Rect); Pump(300);

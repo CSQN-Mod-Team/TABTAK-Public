@@ -22,7 +22,7 @@ namespace ArmaTakMap
     /// Two generic uses:
     ///  - CoT &lt;usericon iconsetpath="uid/group/file.png"&gt;: drawn from any installed pack with that uid.
     ///  - 2525C symbols: a pack file named by its 15-letter SIDC (ATAK's naming, e.g. sfgpuci--------.png) replaces
-    ///    TABTAK's built-in milsymbol drawing for that symbol while IconPackSymbols=true (Settings > Icon packs).
+    ///    TABTAK's built-in milsymbol drawing for that symbol while IconPackSymbols=true (Settings > Map screen > Icon packs).
     /// </summary>
     public static class Iconsets
     {

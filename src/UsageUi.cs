@@ -87,15 +87,6 @@ namespace ArmaTakMap
             }) { IsBackground = true, Name = "usage" }.Start();
         }
 
-        void AddUsageSwitch()
-        {
-            if (Usage.Url.Length == 0) return;
-            Side.Heading("Privacy");
-            bool on = _settings.UsageData == "on";
-            Side.Button("Share anonymous usage data: " + (on ? "on" : "off"), () => AnswerUsage(!on), on);
-            Side.Button("What is sent  ›", () => ShowPage("usage"));
-        }
-
         void BuildUsagePage()
         {
             bool on = _settings.UsageData == "on";
@@ -106,7 +97,7 @@ namespace ArmaTakMap
                 Side.Button("Yes, share it", () => AnswerUsage(true), half: true);
                 Side.Button("No", () => AnswerUsage(false), half: true);
             }
-            else Side.Button("Share anonymous usage data: " + (on ? "on" : "off"), () => AnswerUsage(!on), on);
+            else Row("Share anonymous usage data", null, on, false, () => AnswerUsage(!on));
             Side.Heading("Sent once a day");
             Side.Text("•  The date and the TABTAK version\n•  How long TABTAK was open and how often it was started\n•  Which tools were used, and how often\n•  The names of the terrains you were on\n•  TAK Server: how long you were connected, whether the account came from the mission, a plugin or was typed in, how often the connection was made, failed or dropped, and the kind of error\n•  How long the map takes to draw\n•  How often TABTAK crashed", Color.Silver, 13);
             Side.Heading("Never sent");
