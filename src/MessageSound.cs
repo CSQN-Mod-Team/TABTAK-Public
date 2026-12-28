@@ -1,27 +1,10 @@
 using System;
-using System.Drawing;
 using System.IO;
 using System.Media;
 using System.Runtime.InteropServices;
 
 namespace ArmaTakMap
 {
-    public partial class MainForm
-    {
-        /// <summary>Settings: the message sound. A tap moves to the next choice and plays it.</summary>
-        void AddMessageSoundSetting()
-        {
-            Side.Heading("Messages");
-            Side.Button("Message sound: " + MessageSound.Label(_settings.MessageSound), () =>
-            {
-                _settings.MessageSound = MessageSound.Next(_settings.MessageSound); _settings.Save();
-                MessageSound.Play(_settings.MessageSound);
-                ShowPage("settings");
-            }, MessageSound.Clean(_settings.MessageSound) != MessageSound.Off);
-            Side.Text("Played when a chat message arrives. Tap to change and hear it.", Color.Gray, 12);
-        }
-    }
-
     /// <summary>The sound a received chat message makes: none, the Windows notification sound, or a phone buzzing.</summary>
     public static class MessageSound
     {

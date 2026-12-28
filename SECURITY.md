@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Only the newest release is supported. TABTAK tells you when a newer one is out (Settings > Check for updates…).
+Only the newest release is supported. TABTAK tells you when a newer one is out (Settings > Help and about > Check for updates…).
 
 ## Reporting a problem
 

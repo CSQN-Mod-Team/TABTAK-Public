@@ -11,6 +11,9 @@ namespace ArmaTakMap
         readonly Dictionary<string, string> _below = new Dictionary<string, string>();
         bool _mapTap;               // the tap being handled is on the map or the top bar, not on the panel
         string _detailsUid;         // the item the details page showed last
+        string _backTo;             // the page being gone back to, until it is built
+        /// <summary>Where the two long lists of settings were scrolled to when they were left, until the panel closes.</summary>
+        readonly Dictionary<string, float> _scrollKept = new Dictionary<string, float>();
 
         void InitPageBack()
         {
@@ -24,8 +27,10 @@ namespace ArmaTakMap
             string After(string prefix) => page.StartsWith(prefix, StringComparison.Ordinal) ? page.Substring(prefix.Length) : null;
             switch (page)
             {
-                case "bearings": case "imageryscaling": case "symbols": case "iconpacks": case "plugins":
-                case "update": case "modupdate": case "whatsnew": case "usage": return "settings";
+                case "bearings": case "imageryscaling": case "iconpacks": return "set-map";
+                case "update": case "modupdate": case "whatsnew": return "set-about";
+                case "set-map": case "set-tablet": case "set-about": case "symbols": case "plugins":
+                case "usage": return "settings";
                 case "mapsadvanced": case "mapsterrains": return "basemap";
                 case "harris": case "waverelay": return "radios";
                 case "harris-ch": return "harris";
@@ -55,13 +60,27 @@ namespace ArmaTakMap
         /// <summary>Called as a page is about to replace the one showing.</summary>
         void NoteFrom(string page)
         {
-            if (page == "menu" || page == _page) return;
+            if (page == _page) return;
+            _backTo = null;
+            if (page == "menu") return;
             // The menu leaves out the tools on the top bar, so a tap there with the menu open counts as from the menu.
             if (_page == null || _mapTap && _page != "menu") { _below.Clear(); return; }
             string up = _page;
             for (int i = 0; i < 8 && up != null; i++)
-                if ((up = Above(up)) == page) return;   // going back up
+                if ((up = Above(up)) == page) { _backTo = page; return; }   // going back up
             _below[page] = _page;
+        }
+
+        /// <summary>
+        /// Called as a page is built in place of another. Going back to Settings or Map screen returns to the row
+        /// that was left; a page opened afresh starts at the top.
+        /// </summary>
+        float ScrollFor(string page)
+        {
+            if (_builtPage == "settings" || _builtPage == "set-map") _scrollKept[_builtPage] = Side.Scroll;
+            bool back = _backTo == page;
+            _backTo = null;
+            return back && _scrollKept.TryGetValue(page, out float kept) ? kept : 0;
         }
 
         void GoUp()

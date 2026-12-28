@@ -59,7 +59,7 @@ namespace ArmaTakMap
 
     public partial class MainForm
     {
-        /// <summary>Settings > Map imagery scaling.</summary>
+        /// <summary>Settings > Map screen > Map imagery scaling.</summary>
         void BuildImageryScalingPage()
         {
             Side.Title = "Map imagery scaling";
