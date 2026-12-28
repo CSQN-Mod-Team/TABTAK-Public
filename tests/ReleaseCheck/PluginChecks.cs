@@ -322,7 +322,7 @@ static partial class Program
         Check("plugins", "the button opens the plugin's page", () => WaitFor(() => Page == "pp:" + p.Id + ":main", 4000));
         var radios = ((System.Collections.IEnumerable)Field(Form, "_tools")).Cast<object>().First(t => (string)Field(t, "Id") == "radios");
         Check("plugins", "Radios counts as open on the plugin's page", () => ((Func<bool>)Field(radios, "IsActive"))());
-        Tap(PanelButton("< Radios").Rect); Pump(200);
+        BackArrow();
         Check("plugins", "the plugin's page leads back to Radios", () => Page == "radios");
         Call(Form, "HandlePlugin", p, "tile.remove", new Dictionary<string, object> { ["id"] = "rings" }); Pump(200); Repaint();
         Check("plugins", "Harris comes back when the plugin's tile goes", () => Page == "radios" && Has("Harris") && !Has("Range rings"));

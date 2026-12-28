@@ -142,7 +142,6 @@ namespace ArmaTakMap
                 Side.Text("Your settings, markers, maps and plugins are kept.", Color.Gray, 12);
             }
             else Side.Text("Nothing newer from the mod is ready.", Color.Gray, 12.5f);
-            Side.Button("< Back to Settings", () => ShowPage("settings"));
         }
 
         void BuildWhatsNewPage()
@@ -155,7 +154,6 @@ namespace ArmaTakMap
                 foreach (var b in s.Bullets) Side.Text(b, Color.Gainsboro, 12);
             }
             if (sections.Count == 0) Side.Text("There are no notes for TABTAK " + Settings.AppVersion + ".", Color.Gray, 12);
-            Side.Button("< Back to Settings", () => ShowPage("settings"));
         }
     }
 }

@@ -617,7 +617,7 @@ static partial class Program
                   && Attr(spiMark, "contact", "callsign").StartsWith("Marker "));
         Check("spi", "the new marker is kept as yours and its page opens (Move, Publish, colours, delete)",
             () => Get(smUid)?.Package != null && Map.SelectedUid == smUid && Page == "details" && PanelButton("Publish") != null);
-        Tap(PanelButton("Delete from both maps").Rect); Pump(300);
+        Tap(PanelButton("Delete from both maps").Rect); Confirm();
         Call(Form, "ClosePanel"); Pump(100);
         Send(TeamPort, Ev("SPI-UAV-1.SPI1", "b-m-p-s-p-i", sLat, sLon, "Reaper 1 SPI",
             "<link uid=\"SPI-UAV-1\" type=\"a-f-A-M-F-Q\" relation=\"p-p\" /><hideLabel />", 7));
@@ -736,7 +736,7 @@ static partial class Program
                   && Settings.LoadFrom(Cfg.Path).HiddenLayers == "");
         Call(Form, "ClosePanel"); Pump(100);
         foreach (var u in uids) Store.Remove(u);
-        Map.Select(mine.Event.Uid); Pump(200); Tap(PanelButton("Delete from both maps").Rect); Pump(300);
+        Map.Select(mine.Event.Uid); Pump(200); Tap(PanelButton("Delete from both maps").Rect); Confirm();
         Call(Form, "ClosePanel"); Pump(100);
     }
 
@@ -1003,7 +1003,7 @@ static partial class Program
         var row = Map.Side.Items.OfType<TableItem>().First().Rows[3];
         Tap(new Point((int)(row.Rect.X + row.Rect.Width / 2), (int)(row.Rect.Y + row.Rect.Height / 2))); Pump(200);
         Check("waverelay", "tapping a node shows it on the map", () => !Map.FollowSelf && Math.Abs(Map.View.CenterLat - (mLat + 0.05)) < 1e-4 && Math.Abs(Map.View.CenterLon - (mLon + 0.03)) < 1e-4);
-        Tap(PanelButton("< WaveRelay").Rect); Pump(300);
+        BackArrow();
 
         // SRS-A3's own MPU-5: two talk keys, no monitor list, bank or gateway.
         Send(TeamPort, WrState(radio: false, mode: "srs-a3"));
@@ -1046,9 +1046,9 @@ static partial class Program
         Check("waverelay", "SRS-A3: the switch draws a line for each link", () => PanelButton("Signal lines on the map: on") != null && Map.SignalLinks != null && Map.SignalLinks.Count == 3 && Map.SignalLinks.Count(l => l.Weak) == 1);
         Map.Side.Scroll = 0; Repaint();
         Shot("waverelay-srs-a3-mesh");
-        Tap(PanelButton("< WaveRelay").Rect); Pump(300);
+        BackArrow();
 
-        Tap(PanelButton("< Radios").Rect); Pump(300);
+        BackArrow();
         Check("waverelay", "back to Radios", () => Page == "radios");
         lock (Sent) Sent.Clear();
         SetField(Form, "_wrMeshAsked", DateTime.UtcNow.AddSeconds(-11)); Pump(600);
@@ -1304,7 +1304,7 @@ static partial class Program
         var cs = Scr(Get(cUid).Event.Lat, Get(cUid).Event.Lon);
         Map.Select(cUid); Pump(200);
         lock (Sent) Sent.Clear();
-        Tap(PanelButton("Delete from all maps").Rect); Pump(300);
+        Tap(PanelButton("Delete from all maps").Rect); Confirm();
         string cDel = LastSent("t-x-d-d"); Keep("marker-shape-delete", cDel);
         Check("shapes", "Delete from all maps sends a delete for the shape and removes it here", () => cDel != null && Attr(cDel, "link", "uid") == cUid && Get(cUid) == null);
         MapView.RealCursor = realWas; MapView.GameHasFocus = gameWas;
@@ -1505,7 +1505,7 @@ static partial class Program
         Call(Form, "ClosePanel"); Pump(100);
         Map.Select(tUid); Pump(300);
         lock (Sent) Sent.Clear();
-        Tap(PanelButton("Delete 9-line from all maps").Rect); Pump(400);
+        Tap(PanelButton("Delete 9-line from all maps").Rect); Confirm(); Pump(100);
         bool delT, delC; lock (Sent) { delT = Sent.Any(x => x.Contains("type=\"t-x-d-d") && x.Contains("uid=\"" + tUid + "\"")); delC = Sent.Any(x => x.Contains("type=\"t-x-d-d") && x.Contains("uid=\"" + cpUid + "\"")); }
         Check("9-line", "Delete 9-line deletes the target and its egress point from every map", () => delT && delC && Get(tUid) == null && Get(cpUid) == null);
         Call(Form, "ClosePanel"); Pump(100);
@@ -1638,7 +1638,7 @@ static partial class Program
         Check("medevac", "Add casualty opens a ZMIST card", () => Page == "medevac-zmist:0");
         TypeInto(FieldAfter("Z  Zap"), "AB1234"); TypeInto(FieldAfter("M  Mech"), "GSW"); TypeInto(FieldAfter("I  Inj"), "left leg"); TypeInto(FieldAfter("T  Treat"), "TQ 1120"); Pump(50);
         Shot("medevac-zmist");
-        Tap(PanelButton("Back to the request").Rect); Pump(300);
+        BackArrow();
         Check("medevac", "the card is listed on the request", () => Page == "medevac" && PanelButton("ZMIST1: AB1234 · GSW · left leg") != null);
         Map.Side.Scroll = 0; Repaint();
         Shot("medevac");
@@ -1683,7 +1683,7 @@ static partial class Program
         lock (Sent) Sent.Clear();
         Call(Form, "ClosePanel"); Pump(100);
         Map.Select(uid); Pump(300);
-        Tap(PanelButton("Delete request from all maps").Rect); Pump(400);
+        Tap(PanelButton("Delete request from all maps").Rect); Confirm(); Pump(100);
         string del = LastSent("t-x-d-d");
         Check("medevac", "Delete request from all maps sends a delete for it and takes it off this map", () => del != null && Attr(del, "link", "uid") == uid && Get(uid) == null);
         Call(Form, "ClosePanel"); Pump(100);
@@ -3667,11 +3667,11 @@ static partial class Program
         Check("markers", "the tablet draws its own marker with the Arma icon", () => ArmaIcons.For(Get(mkUid).Event) != null);
         Capture("marker-arma-icon");
         Check("markers", "the marker is kept on this map and saved for next time", () => Get(mkUid) != null && File.ReadAllText(Path.Combine(Settings.UserDir, "mymarkers.cot")).Contains(mkUid));
-        OpenMenu(); Tap(TileNamed("Clear contacts").Rect); Pump(200);
+        OpenMenu(); Tap(TileNamed("Clear contacts").Rect); Confirm("Clear");
         Check("markers", "Clear contacts keeps your own markers", () => Get(mkUid) != null);
         Call(Form, "ClosePanel"); Pump(100); Repaint();
         var ms = Map.View.ToScreen(Get(mkUid).Event.Lat, Get(mkUid).Event.Lon); Tap(new Point((int)ms.X, (int)ms.Y)); Pump(300);
-        Tap(PanelButton("Delete from both maps").Rect); Pump(300);
+        Tap(PanelButton("Delete from both maps").Rect); Confirm();
         string del = LastSent("t-x-d-d"); Keep("marker-delete", del);
         Check("markers", "Delete sends a delete (t-x-d-d) for that uid and removes it here", () => del != null && Attr(del, "link", "uid") == mkUid && Get(mkUid) == null);
         ShapeChecks();
@@ -3838,7 +3838,7 @@ static partial class Program
         Check("packages", "Data packages page opens after import", () => Page == "packages");
         CheckPageRender("packages-loaded");
         Call(Form, "ClosePanel"); Pump(100);
-        OpenMenu(); Tap(TileNamed("Clear contacts").Rect); Pump(200);
+        OpenMenu(); Tap(TileNamed("Clear contacts").Rect); Confirm("Clear");
         Check("menu", "Clear contacts keeps package items, drops live ones", () => Store.Snapshot().All(t => t.Package != null) && Store.Snapshot().Any(t => t.Package != null && t.Package != "__mine"));
         OpenTile("Data packages"); Tap(PanelButton("Remove").Rect); Pump(300);
         Check("packages", "Remove takes the package off the map", () => Store.Snapshot().All(t => t.Package == null || t.Package == "__mine"));

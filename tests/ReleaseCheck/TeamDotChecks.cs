@@ -36,7 +36,7 @@ static partial class Program
         Check(area, $"a player with a team colour is drawn as a dot of it (was {symbol.R},{symbol.G},{symbol.B}, now {dot.R},{dot.G},{dot.B})", () => darkGreen(dot) && !darkGreen(symbol));
 
         Call(Form, "ShowPage", "symbols"); Pump(200);
-        Tap(PanelButton("○ Magenta").Rect); Pump(200);
+        Tap(PanelButton("Magenta").Rect); Pump(200);
         Tap(PanelButton("○ Medic (+)").Rect); Pump(200);
         Check(area, "your colour and role are picked and saved", () => Settings.LoadFrom(Cfg.Path) is Settings s && s.MyTeam == "Magenta" && s.MyRole == "Medic");
         Tap(PanelButton("○ Show my own 2525C symbol").Rect); Pump(200);
