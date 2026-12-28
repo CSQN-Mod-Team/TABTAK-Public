@@ -24,8 +24,10 @@ namespace ArmaTakMap
             string After(string prefix) => page.StartsWith(prefix, StringComparison.Ordinal) ? page.Substring(prefix.Length) : null;
             switch (page)
             {
-                case "bearings": case "imageryscaling": case "symbols": case "iconpacks": case "plugins":
-                case "update": case "modupdate": case "whatsnew": case "usage": return "settings";
+                case "bearings": case "imageryscaling": case "iconpacks": return "set-map";
+                case "update": case "modupdate": case "whatsnew": return "set-about";
+                case "set-map": case "set-tablet": case "set-about": case "symbols": case "plugins":
+                case "usage": return "settings";
                 case "mapsadvanced": case "mapsterrains": return "basemap";
                 case "harris": case "waverelay": return "radios";
                 case "harris-ch": return "harris";

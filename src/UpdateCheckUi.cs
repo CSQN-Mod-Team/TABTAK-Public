@@ -72,7 +72,7 @@ namespace ArmaTakMap
                 _map.Invalidate();
             }
             else if (manual && err == null) Toast("TABTAK " + Settings.AppVersion + " is the latest version.");
-            if (_page == "update" || _page == "settings") ShowPageNow(_page);
+            if (_page == "update" || _page == "settings" || _page == "set-about") ShowPageNow(_page);
         }
 
         /// <summary>Update now: download, check and unpack on a worker thread, then swap the files here in one go.</summary>
@@ -115,7 +115,7 @@ namespace ArmaTakMap
             _map.ToastUntil = DateTime.UtcNow.AddSeconds(30);
             _map.ToastClicked = () => ShowPage("update");
             _map.Invalidate();
-            if (_page == "update" || _page == "settings") ShowPageNow(_page);
+            if (_page == "update" || _page == "settings" || _page == "set-about") ShowPageNow(_page);
         }
 
         void GoBackAVersion(string version)
@@ -127,7 +127,7 @@ namespace ArmaTakMap
             ShowPageNow("update");
         }
 
-        /// <summary>One line for Settings > About and the update page.</summary>
+        /// <summary>One line for Settings > Help and about and the update page.</summary>
         string UpdateStatus()
         {
             if (_installed != null) return "TABTAK " + _installed + " is installed and runs from the next start.";
