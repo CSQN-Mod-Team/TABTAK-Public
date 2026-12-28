@@ -337,7 +337,7 @@ static partial class Program
             Check(area, "the screens are off by default", () => !new Settings().GameScreen);
             var made = new List<ArrayScreenMemory>();
             MainForm.ScreenMemory = () => { var m = new ArrayScreenMemory(); made.Add(m); return m; };
-            OpenTile("Settings");
+            OpenSettings("set-tablet");
             Tap(PanelButton("Screens inside Arma: off").Rect);
             Check(area, "Settings turns it on: the memory is made and marked", () => Cfg.GameScreen && made.Count == 1 && made[0].Read(0) == 0x43535454
                 && File.ReadAllText(Cfg.Path).Contains("GameScreen=true") && Settings.LoadFrom(Cfg.Path).GameScreen);

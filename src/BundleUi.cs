@@ -90,7 +90,7 @@ namespace ArmaTakMap
             if (_modOffer != null && _map.Toast == _modOffer) { _map.Toast = null; _map.Invalidate(); }
             _modId = id; _modVersion = version; _modOffer = null;
             if (id != null) AppLog.Info("Mod: " + ModName + " is in the mod's folder and is ready.");
-            if (_page == "modupdate" || _page == "settings") ShowPageNow(_page);
+            if (_page == "modupdate" || _page == "settings" || _page == "set-about") ShowPageNow(_page);
         }
 
         /// <summary>True when the mod's bundle crashed here twice and is not tried again. version is that bundle's.</summary>
@@ -105,7 +105,7 @@ namespace ArmaTakMap
 
         void RestartForMod() { RestartFromMod = true; Close(); }
 
-        /// <summary>Settings > About, in the copy that came with a mod.</summary>
+        /// <summary>Settings > Help and about, in the copy that came with a mod.</summary>
         void BundleAbout()
         {
             Side.Text("This TABTAK came with a mod and is updated with it.", Color.Gray, 12);

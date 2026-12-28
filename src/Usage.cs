@@ -48,6 +48,7 @@ namespace ArmaTakMap
             if (head.StartsWith("maps", StringComparison.Ordinal)) return "basemap";
             if (head == "packages" || head == "import-choice") return "import";
             if (head == "menu" || head == "usage") return null;
+            if (head.StartsWith("set-", StringComparison.Ordinal)) return "settings";
             foreach (var f in new[] { "nineline", "medevac", "bugreport", "harris", "waverelay", "emergency" })
                 if (head.StartsWith(f, StringComparison.Ordinal)) return f;
             if (head.StartsWith("excheck", StringComparison.Ordinal)) return "checklists";

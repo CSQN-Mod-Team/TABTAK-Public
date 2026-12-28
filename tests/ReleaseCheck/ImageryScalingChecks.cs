@@ -51,7 +51,7 @@ static partial class Program
             int a = drawn(13), b = drawn(13.5), c13 = drawn(13.9);
             Check(area, $"at 1x a tile is never drawn smaller than it was made: zoom 13, 13.5 and 13.9 draw level {a}, {b} and {c13}", () => a == 13 && b == 13 && c13 == 13);
 
-            ShowPageNow("settings");
+            ShowPageNow("set-map");
             Check(area, "Settings shows it", () => PanelButton("Map imagery scaling: 1x") != null);
             Tap(PanelButton("Map imagery scaling: 1x").Rect); Pump(200);
             Check(area, "and opens its page with the five sizes", () => Page == "imageryscaling" && ImageryScaling.Choices.All(c => Map.Side.Items.OfType<ButtonItem>().Any(i => i.Text.Contains(" " + c + "x"))));

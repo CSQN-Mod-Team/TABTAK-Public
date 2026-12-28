@@ -242,7 +242,7 @@ namespace ArmaTakMap
             return CotWriter.Pointer(SosSelfUid, self?.Type, MyName, _dpLat, _dpLon, hae);
         }
 
-        /// <summary>True while the pointer is up only because a finger is held on the map (Settings > Hold to point).</summary>
+        /// <summary>True while the pointer is up only because a finger is held on the map (Settings > Map screen > Hold to point).</summary>
         bool _dpHeld;
         /// <summary>How often a held pointer that is being moved is sent, at most.</summary>
         public static double HeldPointerSendSeconds = 0.25;

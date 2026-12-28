@@ -160,8 +160,8 @@ static partial class Program
             Open("nineline"); Open("medevac"); Tap(PanelButton("Add casualty").Rect); Pump(200);
             Check(area, "the casualty page is open", () => Page == "medevac-zmist:0");
             Up("conv:UI-ARMA", "chat");
-            Up("bearings", "settings"); Up("imageryscaling", "settings"); Up("symbols", "settings"); Up("iconpacks", "settings");
-            Up("plugins", "settings"); Up("whatsnew", "settings"); Up("usage", "settings");
+            Up("bearings", "set-map"); Up("imageryscaling", "set-map"); Up("symbols", "settings"); Up("iconpacks", "set-map"); Up("set-map", "settings"); Up("set-tablet", "settings"); Up("set-about", "settings");
+            Up("plugins", "settings"); Up("whatsnew", "set-about"); Up("usage", "settings");
             Up("mapsadvanced", "basemap"); Up("mapsterrains", "basemap"); Up("mapsterrain:altis", "mapsterrains");
             Up("harris", "radios"); Up("harris-ch", "harris"); Up("waverelay", "radios"); Up("waverelay-mesh", "waverelay");
             Up("nineline-mark", "nineline"); Up("nineline-dest", "nineline"); Up("nineline-munition", "nineline");
@@ -171,10 +171,11 @@ static partial class Program
             Up("settings", null); Up("contacts", null);
 
             Call(Form, "ClosePanel"); Pump(100); TapButton("menu"); Pump(200);
-            Tap(TileNamed("Settings").Rect); Pump(200);
+            Tap(TileNamed("Settings").Rect); Pump(200); Tap(PanelButton("Map screen").Rect); Pump(200);
             Tap(PanelButton("Bearings:").Rect); Pump(200);
             Check(area, "no extra Back button on a sub-page", () => Page == "bearings" && !Buttons_().Any(b => b.Text.Contains("Back")));
-            BackArrow(); Check(area, "menu, Settings, Bearings: the arrow goes back to Settings", () => Page == "settings");
+            BackArrow(); Check(area, "menu, Settings, Map screen, Bearings: the arrow goes back to Map screen", () => Page == "set-map");
+            BackArrow(); Check(area, "and then to Settings", () => Page == "settings");
             BackArrow(); Check(area, "and then to the menu", () => Page == "menu");
             BackArrow(); Check(area, "and then closes", () => Page == null);
 
@@ -228,7 +229,7 @@ static partial class Program
             {
                 if (size.Width < 800) Docked(size.Width, size.Height); else Undocked(size.Width, size.Height);
                 var cut = new List<string>();
-                foreach (var page in new[] { "nineline", "medevac", "measure", "shapes", "symbols", "basemap", "chat", "settings", "emergency", "conv:UI-ARMA", "details" })
+                foreach (var page in new[] { "nineline", "medevac", "measure", "shapes", "symbols", "basemap", "chat", "settings", "set-map", "set-tablet", "set-ports", "set-about", "takserver", "usage", "emergency", "conv:UI-ARMA", "details" })
                 {
                     if (page == "details") Select(cm.Uid); else Open(page);
                     using (var bmp = new Bitmap(10, 10)) using (var g = Graphics.FromImage(bmp))
@@ -257,7 +258,7 @@ static partial class Program
             Check(area, "a page that refreshes as you leave it doesn't come back", () => Page == "settings");
 
             // ---- hints ----
-            Open("settings");
+            Open("set-tablet");
             var hint = Map.Side.Items.OfType<TextItem>().First(t => t.Color == Color.Gray);
             Repaint(); Map.Side.Scroll += hint.Rect.Top - 100; Repaint();
             using (var bmp = Capture("ui-hint"))
