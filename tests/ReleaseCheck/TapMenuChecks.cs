@@ -66,8 +66,8 @@ static partial class Program
             // ---------- the ring ----------
             Tap(At("TAP-H"));
             Check(area, "a tap on an item opens the ring, not its details", () => Map.TapUid == "TAP-H" && !Map.TapRow && Page == null && !Map.Side.Open);
-            Check(area, "a hostile has Details, Navigate to, 9-line, Range & bearing and Centre (" + Said() + ")",
-                () => Names().SequenceEqual(new[] { "Details", "Navigate to", "9-line", "Range & bearing from here", "Centre on map" }));
+            Check(area, "a hostile has Details, Navigate to, 9-line, Measure and Centre (" + Said() + ")",
+                () => Names().SequenceEqual(new[] { "Details", "Navigate to", "9-line", "Measure from here", "Centre on map" }));
             Check(area, "round the item: Details on top, evenly spread, 44 px slots on a 62 px radius", () =>
             {
                 var c = At("TAP-H"); float k = Map.DpiScale;
@@ -97,8 +97,8 @@ static partial class Program
             Check(area, "the target's slot stops it (" + Said() + ")", () => Names().Contains("Stop navigating") && !Names().Contains("Navigate to"));
             Choose("Stop navigating");
             Check(area, "and does", () => !Map.IsNavTarget("TAP-H"));
-            Open("TAP-H"); Choose("Range & bearing from here");
-            Check(area, "Range & bearing starts a line at the item", () => Map.Drawing != null && Map.Drawing.Kind == "rbline" && Map.Drawing.Pts.Count == 1
+            Open("TAP-H"); Choose("Measure from here");
+            Check(area, "Measure from here starts a range and bearing line at the item", () => Map.Drawing != null && Map.Drawing.Kind == "rbline" && Map.Drawing.Pts.Count == 1
                 && Math.Abs(Map.Drawing.Pts[0].Lat - Get("TAP-H").Event.Lat) < 1e-6 && !Map.TapMenuOpen);
             Call(Form, "EndMeasure"); Call(Form, "ClosePanel"); Pump(200);
             Open("TAP-H"); Choose("9-line");
@@ -175,7 +175,7 @@ static partial class Program
             string mark = Store.Snapshot().Select(t => t.Event.Uid).Except(before).First(); made.Add(mark);
             Open(mark);
             Check(area, "your own mark has 9-line and a red Delete (" + Said() + ")",
-                () => Names().SequenceEqual(new[] { "Details", "Navigate to", "9-line", "Range & bearing from here", "Centre on map", "Delete" })
+                () => Names().SequenceEqual(new[] { "Details", "Navigate to", "9-line", "Measure from here", "Centre on map", "Delete" })
                       && Map.TapSlots.Last().Slot.Danger && Map.TapSlots.Count(s => s.Slot.Danger) == 1);
             Shot("tapmenu-1282-own");
             Choose("Delete");
@@ -321,7 +321,7 @@ static partial class Program
             Check(area, "and your own position stays free there (" + Map.TapPillText + ")", OwnFree);
             Shot("tapmenu-170-hostile");
             Choose("More");
-            Check(area, "what did not fit is under More", () => Map.ContextMenu.Any(x => x.Label == "Range & bearing from here"));
+            Check(area, "what did not fit is under More", () => Map.ContextMenu.Any(x => x.Label == "Measure from here"));
             Shot("tapmenu-170-more");
             Map.CloseContextMenu();
             Tap(At(mark));
