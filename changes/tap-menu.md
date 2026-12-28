@@ -1,0 +1,3 @@
+<!-- kind: feature -->
+<!-- files: src/TapMenu.cs, src/TapMenuUi.cs, src/MapView.cs, src/MainForm.cs, src/Settings.cs, src/Icons.cs, src/SettingsPages.cs, docs/ARCHITECTURE.md, tests/ReleaseCheck/TapMenuChecks.cs, tests/ReleaseCheck/Program.cs -->
+- **Tap menu.** Tap something on the map and a ring of buttons opens around it, as on a phone with ATAK: Details, Navigate to, Message or 9-line, Range & bearing, Centre and More. Your own marks have Delete there. Where several things lie on each other, you pick from a short list first. On the docked R25 the buttons are one row. Settings can bring back the old way, where a tap opens the details.
