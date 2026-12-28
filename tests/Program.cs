@@ -199,6 +199,33 @@ static class T
                   && VideoProbe.FromStatusLine("RTSP/1.0 401 Unauthorized") == StreamState.NeedsLogin && VideoProbe.FromStatusLine("garbage") == StreamState.NoAnswer
                   && VideoProbe.FromStatusLine("RTSP/1.0 301 Moved") == StreamState.CannotCheck, "video list: what a server's answer means");
             Check(VideoProbe.Check(raw.Video) == StreamState.CannotCheck, "video list: a UDP stream can't be asked about");
+
+            // A read login: the DCS gateway has it only in the url attribute. It plays, and is never in anything read.
+            const string secret = "Zq9-secret";
+            var pl = CotParser.Parse(arma.Replace("<__video>", "<__video url=\"rtsp://viewer:" + secret + "%21@video.example.org:8554/8d8e30cb-202b-4772-b50e-687651b317e3\">")).Single().Video;
+            Check(pl != null && pl.Login == "viewer:" + secret + "%21" && pl.Alias == "Hawg 1 (A-10C)" && pl.PlayUrl == "rtsp://viewer:" + secret + "%21@video.example.org:8554/8d8e30cb-202b-4772-b50e-687651b317e3",
+                  "video login: the url with a login comes before ConnectionEntry, which keeps the name");
+            Check(VideoFeed.DecoderArgs(pl).Contains("-i \"" + pl.PlayUrl + "\""), "video login: TABTAK's decoder gets it");
+            var seen = new[] { pl.Url, pl.ToDetailXml("u", "a"), VideoFeed.PlayerArgs("vlc.exe", pl, "t"), VideoFeed.PlayerArgs("ffplay.exe", pl, "t"), VideoFeed.PlayerArgs("other.exe", pl, "t"),
+                               VideoFeed.Explain("rtsp://viewer:" + secret + "@video.example.org: 401 Unauthorized", pl, false), VideoFeed.Explain("viewer:" + secret + " timed out", pl, false) };
+            Check(seen.All(t => !t.Contains(secret)), "video login: not in the shown address, our own PLI, another player's command line or the reasons shown");
+            var breaking = VideoFeed.Parse("rtsp://a\" -y out:pw@10.0.0.5:8554/x");
+            Check(breaking != null && breaking.Login == "" && breaking.PlayUrl == breaking.Url, "video login: one that could break out of the command line is dropped");
+            var stub = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0); stub.Start();
+            string asked = "";
+            var answering = new System.Threading.Thread(() =>
+            {
+                using (var c = stub.AcceptTcpClient())
+                {
+                    var s = c.GetStream(); var buf = new byte[2048]; int n = s.Read(buf, 0, buf.Length); asked = System.Text.Encoding.ASCII.GetString(buf, 0, n);
+                    var ok = System.Text.Encoding.ASCII.GetBytes("RTSP/1.0 200 OK\r\n\r\n"); s.Write(ok, 0, ok.Length);
+                }
+            });
+            answering.Start();
+            var state = VideoProbe.Check(VideoFeed.Parse("rtsp://viewer:" + secret + "%21@127.0.0.1:" + ((System.Net.IPEndPoint)stub.LocalEndpoint).Port + "/pod"));
+            answering.Join(5000); stub.Stop();
+            Check(state == StreamState.Live && !asked.Contains(secret) && asked.Contains("\r\nAuthorization: Basic " + Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes("viewer:" + secret + "!")) + "\r\n"),
+                  "video login: the question to the server carries it in the header, not in the address");
         }
 
         // --- MEDEVAC / CASEVAC requests (v0.9.34): ATAK's b-r-f-h-c + <_medevac_> out and back in ---
