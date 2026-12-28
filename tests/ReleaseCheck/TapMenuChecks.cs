@@ -13,7 +13,8 @@ static partial class Program
     static void TapMenuChecks()
     {
         const string area = "tap menu";
-        const double lat = 39.8500, lon = 25.2050;
+        // Away from where the other checks leave their drawings: on top of one, a tap brings the list.
+        const double lat = 39.9300, lon = 25.3200;
 
         Check(area, "a new settings file has the tap menu", () =>
         {
@@ -439,6 +440,7 @@ static partial class Program
             {
                 if (t.Package == "__mine") Call(Form, "DeleteMarker", t.Event); else Store.Remove(t.Event.Uid);
             }
+            Send(Cfg.SelfPort, Ev("SELF-1", "a-f-G-U-C", 39.8500, 25.2050, "Viper 1-1", "<track course=\"72\" speed=\"3\"/>")); Pump(300);
             DockWatch.HostOf = hostWas; Cfg.DockedClean = cleanWas; Cfg.DockedFollow = dockFollowWas; Cfg.Save();
             Form.MinimumSize = minWas; Form.ClientSize = sizeWas; Pump(1200);
             Map.View.Zoom = zoomWas; Map.FollowSelf = followWas; Map.CenterOn(latWas, lonWas); Repaint();
