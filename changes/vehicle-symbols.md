@@ -3,5 +3,5 @@
 - **Vehicle symbols.** With the next ArmaTAK, helicopters and ground vehicles get the symbol of their role (attack, cargo,
   medevac, tank, armoured car, anti-aircraft and so on) with a short type label under it, such as MH47 or HMMWV.
   Self-propelled mortars and rocket launchers carry the self-propelled mark, the 2S6 shows both its AA gun and its
-  missiles, and the MH-6, MH-60 and MH-47 are marked light,
-  medium and heavy. Your own goes on to the TAK Server, so other TABTAK users see it. Update TABTAK together with ArmaTAK.
+  missiles, and the MH-6, MH-60 and MH-47 are marked light, medium and heavy. Your own goes on to the TAK Server, so other
+  TABTAK users see it. Older versions of TABTAK show the symbol of the role without the label.
