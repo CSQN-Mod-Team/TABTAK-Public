@@ -1532,6 +1532,8 @@ namespace ArmaTakMap
         string MyUid => _store.SelfUid ?? ("TABTAK-" + Environment.MachineName);
         string MyName => !string.IsNullOrWhiteSpace(_settings.ChatName) ? _settings.ChatName.Trim()
             : !string.IsNullOrEmpty(_store.Self?.Event.Callsign) ? _store.Self.Event.Callsign : "Tablet";
+        /// <summary>The remarks on something made here: who made it.</summary>
+        string PlacedByRemark => "From " + MyName;
         (double lat, double lon) MyPos => _store.Self != null ? (_store.Self.Event.Lat, _store.Self.Event.Lon) : (_map.View.CenterLat, _map.View.CenterLon);
 
         void OnChatReceived(ChatMessage m)
@@ -1810,7 +1812,7 @@ namespace ArmaTakMap
             var ev = new CotEvent
             {
                 Uid = "TABTAK-mk-" + Guid.NewGuid().ToString("N").Substring(0, 12), Type = "b-m-p-s-m",
-                Lat = lat, Lon = lon, Hae = hae, Callsign = "Marker " + n, StrokeArgb = _markerColour, Remarks = "From TABTAK",
+                Lat = lat, Lon = lon, Hae = hae, Callsign = "Marker " + n, StrokeArgb = _markerColour, Remarks = PlacedByRemark,
                 Time = DateTime.UtcNow, Stale = DateTime.UtcNow + CotWriter.MarkLife,
             };
             PublishMarker(ev);
@@ -1852,6 +1854,7 @@ namespace ArmaTakMap
             while (MyMarkers.Any(m => m.Callsign == baseName + " " + n)) n++;
             ev.Uid = "TABTAK-sh-" + Guid.NewGuid().ToString("N").Substring(0, 12);
             ev.Callsign = baseName + " " + n;
+            ev.Remarks = PlacedByRemark;
             PublishMarker(ev);
             // Like ATAK: the finished shape opens on its own page to name it, colour it or delete it.
             _map.Drawing = null;

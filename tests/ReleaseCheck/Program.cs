@@ -3872,6 +3872,7 @@ static partial class Program
         VehicleSymbolChecks();
         NavMeasureChecks();
         LineOfSightChecks();
+        PlacedByChecks();
         RepaintChecks();
         ManualPositionChecks();
         DockedChecks();
