@@ -3347,6 +3347,7 @@ static partial class Program
         Cfg.MapSync = false;       // the same for the map server sync (MapSyncChecks)
         Usage.Url = "http://127.0.0.1:9/v1/day";   // never the real server from a check
         Cfg.UsageData = "off";     // no question over the map (UsageChecks asks it)
+        Cfg.TapOpens = "details";  // the checks tap items for their details; TapMenuChecks uses the menu
         Check("chat", "chat is on by default", () => new Settings().Chat);
         Cfg.ChatHost = "127.0.0.1"; Cfg.ChatPort = ArmaTakChatPort; Cfg.Chat = true;
         StartArmaTakStub();
@@ -3408,6 +3409,8 @@ static partial class Program
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "takwarning") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); TakWarningChecks(); return; }
         // TABTAK_GATE_ONLY=routes runs just the route checks.
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "routes") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); RouteChecks(); return; }
+        // TABTAK_GATE_ONLY=tapmenu runs just the checks of the tap menu.
+        if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "tapmenu") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); TapMenuChecks(); return; }
         // TABTAK_GATE_ONLY=uimap, uipanel: the small UI fixes of the map screen, and of the side panel.
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "uimap") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); UiMapChecks(); return; }
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "uipanel") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); UiPanelChecks(); return; }
@@ -3876,6 +3879,7 @@ static partial class Program
         NavMeasureChecks();
         RouteChecks();   // routes: drawing, sending, following
         UiMapChecks(); UiPanelChecks();
+        TapMenuChecks();
         PlacedByChecks();
         RepaintChecks();
         ManualPositionChecks();

@@ -159,6 +159,8 @@ namespace ArmaTakMap
         public bool DockedFollow = true;
         /// <summary>While the R25 phone is docked the map is cleared of everything but what it takes to read it.</summary>
         public bool DockedClean = true;
+        /// <summary>A tap on an item on the map opens the tap menu ("menu") or its details ("details").</summary>
+        public string TapOpens = "menu";
         /// <summary>The map on tablet screens inside Arma (GameScreen.cs); needs an ArmaTAK version that shows them.</summary>
         public bool GameScreen = false;
         /// <summary>v0.9.51: the banner about TABTAK's old tablet entry has been shown. It shows once.</summary>
@@ -357,6 +359,7 @@ namespace ArmaTakMap
             s.HoldToPoint = B("HoldToPoint", s.HoldToPoint);
             s.DockedFollow = B("DockedFollow", s.DockedFollow);
             s.DockedClean = B("DockedClean", s.DockedClean);
+            s.TapOpens = Str("TapOpens", s.TapOpens).Trim().ToLowerInvariant() == "details" ? "details" : "menu";
             s.GameScreen = B("GameScreen", s.GameScreen);
             s.TabletEntryNote = B("TabletEntryNote", s.TabletEntryNote);
             s.UpdateCheck = B("UpdateCheck", s.UpdateCheck);
@@ -545,6 +548,8 @@ namespace ArmaTakMap
                     "HoldToPoint=" + (HoldToPoint ? "true" : "false"),
                     "DockedFollow=" + (DockedFollow ? "true" : "false"),
                     "DockedClean=" + (DockedClean ? "true" : "false"),
+                    "# A tap on an item on the map opens: menu (buttons round the item) or details (its page)",
+                    "TapOpens=" + TapOpens,
                     "# Show the map on tablet screens inside Arma (needs an ArmaTAK version that shows them)",
                     "GameScreen=" + (GameScreen ? "true" : "false"),
                     "TabletEntryNote=" + (TabletEntryNote ? "true" : "false"),

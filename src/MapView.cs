@@ -223,7 +223,7 @@ namespace ArmaTakMap
             if ((DateTime.UtcNow - _downUtc).TotalSeconds < LongPressSeconds) return;
             HoldWatch(false);
             bool armed = PlaceAt != null && PlaceAt == PointerTool;
-            if (_holdButton != MouseButtons.Left || _sideDrag || _videoDown || Drawing != null || (PlaceAt != null && !armed) || _ctxItems != null || !OverMap(_down) || (!armed && NearestAt(_down) != null)) return;
+            if (_holdButton != MouseButtons.Left || _sideDrag || _videoDown || Drawing != null || (PlaceAt != null && !armed) || _ctxItems != null || OnTapMenu(_down) || !OverMap(_down) || (!armed && NearestAt(_down) != null)) return;
             if (armed) PlaceAt = null;
             HoldPointing = true;
             View.FromScreen(_last.X, _last.Y, out double lat, out double lon);
@@ -400,7 +400,8 @@ namespace ArmaTakMap
                 case Keys.Subtract: case Keys.OemMinus: case Keys.PageDown: ZoomBy(-1); break;
                 case Keys.F7: CenterOnSelf(); break;
                 case Keys.Escape:
-                    if (_ctxItems != null) CloseContextMenu();
+                    if (_tap != null) CloseTapMenu();
+                    else if (_ctxItems != null) CloseContextMenu();
                     else if (PlaceAt != null) { PlaceAt = null; Invalidate(); }
                     else if (Drawing != null) { if (Drawing.Pts.Count > 0) Drawing.Reset(); else DrawingEnded?.Invoke(); Invalidate(); }
                     else Select(null);
@@ -421,6 +422,7 @@ namespace ArmaTakMap
             _videoDown = !_sideDrag && OnVideo(e.Location); _videoDrag = false;
             _down = _last = e.Location; _dragging = false; _mouseDown = true; _downUtc = DateTime.UtcNow;
             _holdButton = e.Button; if (HoldToPoint && !OnPopup(e.Location)) HoldWatch(true);
+            TapHover();
             base.OnMouseDown(e);
         }
 
@@ -592,6 +594,7 @@ namespace ArmaTakMap
                 base.OnMouseMove(e); return;
             }
             _cursorAt = e.Location;
+            TapHover();
             View.FromScreen(e.X, e.Y, out double lat, out double lon);
             if (HoldPointing)
             {
@@ -643,6 +646,7 @@ namespace ArmaTakMap
                 var items = _ctxItems; CloseContextMenu();
                 if (i >= 0 && i < items.Count) items[i].Run();
             }
+            else if (click && !_sideDrag && !OnPopup(e.Location) && TapMenuClick(e.Location, e.Button == MouseButtons.Left && (!longPress || OnTapMenu(e.Location)))) { }
             else if (click && !_sideDrag && !OnPopup(e.Location) && (e.Button == MouseButtons.Right || longPress) && OpenContextMenu(e.Location)) { }
             else if (click && e.Button == MouseButtons.Left)
             {
@@ -685,7 +689,7 @@ namespace ArmaTakMap
             if (OnPopup(e.Location)) return;
             if (Side.Contains(e.Location)) { Side.Click(e.Location); Invalidate(); return; }
             if (OnVideo(e.Location)) return;
-            if (_buttons.Any(b => b.rect.Contains(e.Location))) return;
+            if (_buttons.Any(b => b.rect.Contains(e.Location)) || OnTapMenu(e.Location)) return;
             FollowSelf = false;
             ZoomBy(1, e.Location);
         }
@@ -754,6 +758,7 @@ namespace ArmaTakMap
             }
             var near = NearestAt(p);
             if (near == null && PluginTap != null && PluginTap(p, View, _dpi)) return;
+            if (OpenTapMenu(p)) return;
             string pick = (near ?? MeasureAt(p) ?? RouteAt(p))?.Uid;
             if (_pressedWhileTyping && pick != null)
             {   // while typing, a tap only marks the item: the page stays
@@ -823,6 +828,7 @@ namespace ArmaTakMap
 
         public void Select(string uid)
         {
+            if (uid != null) CloseTapMenu();
             SelectedUid = uid;
             _bringIn = uid != null;
             Invalidate();
@@ -1030,6 +1036,7 @@ namespace ArmaTakMap
                 }
             if (!NoNames)
             {
+                DrawTapMenu(g, me, tracks);
                 if (!PopupOverPanel) DrawPopup(g, popupTop);
                 DrawContextMenu(g);
             }
@@ -2402,6 +2409,8 @@ namespace ArmaTakMap
             using (var f = new Font("Segoe UI", S(12), FontStyle.Regular, GraphicsUnit.Pixel)) return lines.Max(l => g.MeasureString(l.text, f).Width) + S(14);
         }
 
+        RectangleF _selfBoxRect;
+
         RectangleF DrawSelfBoxLines(Graphics g, List<(string text, Color color)> lines)
         {
             using (var f = new Font("Segoe UI", S(12), FontStyle.Regular, GraphicsUnit.Pixel))
@@ -2410,6 +2419,7 @@ namespace ArmaTakMap
                 float w = SelfBoxWidth(g, lines);
                 float h = lh * lines.Count + S(8);
                 var r = new RectangleF(VW - w - S(10), Height - h - S(10), w, h);
+                _selfBoxRect = r;
                 using (var b = new SolidBrush(Color.FromArgb(185, 10, 10, 10))) g.FillRectangle(b, r);
                 float y = r.Y + S(4);
                 foreach (var (text, color) in lines)
