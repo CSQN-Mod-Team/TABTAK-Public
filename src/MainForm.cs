@@ -289,6 +289,7 @@ namespace ArmaTakMap
             _refreshPage = null;
             _editToolbar = _hideTools = false;
             _below.Clear();
+            _scrollKept.Clear(); _backTo = null; _nameDraft = null;
             DropAsk();
             _builtPage = null;    // a page opened again starts at the top (the menu has 19 tiles and scrolls since v0.9.15)
             Side.Open = false;
@@ -320,7 +321,7 @@ namespace ArmaTakMap
             // A conversation stays at the newest message unless the user has scrolled up to read.
             _stickToLatest = _builtPage != page || Side.AtBottom || _forceLatest;
             _forceLatest = false;
-            if (_builtPage != page) Side.Scroll = 0;
+            if (_builtPage != page) Side.Scroll = ScrollFor(page);
             string feature = Usage.PageFeature(page);
             if (feature != Usage.PageFeature(_builtPage)) CountUse(feature);
             _builtPage = page;
