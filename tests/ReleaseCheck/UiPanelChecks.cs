@@ -34,7 +34,7 @@ static partial class Program
 
         Call(Form, "ClosePanel"); Map.Toast = null; Pump(100);
         Map.FollowSelf = false; Map.CenterOn(lat0, lon0); Map.View.Zoom = 15; Repaint();
-        Send(SelfPort, Ev("SELF-1", "a-f-G-U-C", lat0 - 0.002, lon0, "Me")); WaitFor(() => Store.Self != null);
+        Send(Cfg.SelfPort, Ev("SELF-1", "a-f-G-U-C", lat0 - 0.002, lon0, "Me")); WaitFor(() => Store.Self != null);
         string Player(string uid, string name, double d, string endpoint) => Ev(uid, "a-f-G-U-C-I", lat0 + d, lon0 + 0.002, name)
             .Replace("<contact callsign=\"" + name + "\"/>", "<contact callsign=\"" + name + "\"" + (endpoint == null ? "" : " endpoint=\"" + endpoint + "\"") + "/>");
         Send(Cfg.TeamPort, Player("UI-ARMA", "Ui Arma", 0.000, "127.0.0.1:17013:tcp"));
@@ -156,6 +156,7 @@ static partial class Program
                 Check(area, $"the arrow on {from} goes to {to ?? "the map"}", () => Page == to);
             }
             // The sub-pages of a 9-line and a request need one to be in the making.
+            SetField(Form, "_med", null);   // the request of an earlier check has casualties already
             Open("nineline"); Open("medevac"); Tap(PanelButton("Add casualty").Rect); Pump(200);
             Check(area, "the casualty page is open", () => Page == "medevac-zmist:0");
             Up("conv:UI-ARMA", "chat");
