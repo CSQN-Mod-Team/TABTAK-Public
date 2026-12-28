@@ -152,7 +152,6 @@ namespace ArmaTakMap
             if (g.Mine)
             {
                 Side.Button("Change name or people…", () => { _groupMsg = null; _groupDraft = CurrentGroup(id); ShowPage("group-edit"); });
-                Side.Button("Delete group…", () => ShowPage("group-end:" + id));
             }
             else
             {
@@ -160,6 +159,7 @@ namespace ArmaTakMap
                 Side.Text("Only the person who made a group can change its name or its people.", Color.Gray, 12);
             }
             Side.Text("Without a TAK Server, a group message reaches the people whose ArmaTAK has chat groups too. Messages aren't kept for people who are offline.", Color.Gray, 12);
+            if (g.Mine) DangerButton("Delete group…", () => ShowPage("group-end:" + id));
             int version = _store.Chat.Version;
             _refreshPage = () => { if (_store.Chat.Version != version) ShowPageNow("group:" + id); };
         }
@@ -171,7 +171,7 @@ namespace ArmaTakMap
             Side.Title = g.Mine ? "Delete group" : "Leave group";
             Side.Text(g.Mine ? $"Delete {g.Name} for everyone in it? Its messages go from this TABTAK too."
                              : $"Leave {g.Name}? Its messages go from this TABTAK. The others see that you left; to come back, ask the person who made the group.", Color.Gainsboro, 14);
-            Side.Button(g.Mine ? "Delete group" : "Leave group", () =>
+            var end = Side.Button(g.Mine ? "Delete group" : "Leave group", () =>
             {
                 var now = CurrentGroup(id);
                 if (now != null && now.Active)
@@ -188,6 +188,7 @@ namespace ArmaTakMap
                 _store.Chat.LeaveGroup(id);
                 ShowPage("chat");
             }, true, half: true);
+            end.Danger = g.Mine;
             Side.Button("Cancel", () => ShowPage("group:" + id), half: true);
         }
     }

@@ -192,8 +192,7 @@ namespace ArmaTakMap
             MedField("I  Injuries sustained", z.I, v => z.I = v.Trim());
             MedField("S  Signs and symptoms", z.S, v => z.S = v.Trim());
             MedField("T  Treatment given", z.T, v => z.T = v.Trim());
-            Side.Button("Back to the request", () => { Side.Focused = null; ShowPage("medevac"); }, true, half: true);
-            Side.Button("Remove casualty", () => { _med.ZMists.RemoveAt(index); ShowPage("medevac"); }, half: true);
+            Side.Button("Remove casualty", () => { _med.ZMists.RemoveAt(index); ShowPage("medevac"); });
         }
 
         /// <summary>What still has to be set before the request can go, or null.</summary>

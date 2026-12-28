@@ -69,7 +69,6 @@ namespace ArmaTakMap
                     : !Radio.Acre ? "ACRE2 is starting, or isn't loaded." : "You carry no ACRE radios.", Color.Gainsboro, 13);
                 Side.Button("Ask ArmaTAK again", () => SendRadio("getState"));
                 if (_radioNote != null) Side.Text(_radioNote, Color.Orange, 12);
-                Side.Button("< Radios", () => ShowPage("radios"));
                 return;
             }
 
@@ -142,7 +141,6 @@ namespace ArmaTakMap
             if (_radioNote != null) Side.Text(_radioNote, Color.Orange, 12);
             else if (Radio.Error.Length > 0) Side.Text(Radio.Error, Color.Orange, 12);
             Side.Text("Talk with your ACRE keys: PTT 1-3 are ACRE's alternate PTT keys, and the main PTT key talks on the ACTIVE radio. ACRE can't key a radio or switch it on or off from outside, so those stay in Arma.", Color.Gray, 11.5f);
-            Side.Button("< Radios", () => ShowPage("radios"));
         }
 
         void BuildHarrisChannelsPage()
@@ -155,7 +153,6 @@ namespace ArmaTakMap
             if (r == null || list == null || list.Count == 0)
             {
                 Side.Text(r == null ? "That radio is gone." : "Asking ArmaTAK for the channel list…", Color.Gainsboro, 13);
-                Side.Button("< Back", () => ShowPage("harris"));
                 return;
             }
             string id = r.Id;
@@ -170,7 +167,6 @@ namespace ArmaTakMap
                     OnClick = () => { SendRadio("setChannel", id, n.ToString()); ShowPage("harris"); },
                 });
             }
-            Side.Button("< Back", () => ShowPage("harris"));
         }
     }
 }

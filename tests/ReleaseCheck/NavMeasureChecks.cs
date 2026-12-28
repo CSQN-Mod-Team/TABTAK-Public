@@ -274,7 +274,7 @@ static partial class Program
 
         Map.Select(beUid); Pump(300);
         lock (Sent) Sent.Clear();
-        Tap(PanelButton("Delete from all maps").Rect); Pump(300);
+        Tap(PanelButton("Delete from all maps").Rect); Confirm();
         string gone = LastSent("t-x-d-d");
         Check("measure", "Delete from all maps takes a bullseye off this map and sends its delete", () => Get(beUid) == null && gone != null && gone.Contains(beUid));
         Call(Form, "ClosePanel"); Pump(100);
@@ -534,7 +534,7 @@ static partial class Program
 
         // Leave the map as the later checks expect it.
         foreach (var uid in new[] { "RB-IN-1", "RING-IN-1", "BULL-IN-1", "LW-THIN", "LW-THICK", "TELE-1", "OUTLINE-1", "NAV-F1" }) Store.Remove(uid);
-        foreach (var t in Store.Snapshot().Where(t => t.Event.IsMeasure).ToList()) { Map.Select(t.Event.Uid); Pump(200); Tap(PanelButton("Delete from all maps").Rect); Pump(200); }
+        foreach (var t in Store.Snapshot().Where(t => t.Event.IsMeasure).ToList()) { Map.Select(t.Event.Uid); Pump(200); Tap(PanelButton("Delete from all maps").Rect); Confirm(); }
         Call(Form, "ClosePanel"); Pump(100);
         if (!bar.Contains("pointer")) { Cfg.Toolbar = string.Join(",", bar); Call(Form, "ApplyToolbar"); Pump(200); }
         Send(Cfg.SelfPort, Ev("SELF-1", "a-f-G-U-C", 39.8533, 25.21, "Me")); WaitFor(() => Math.Abs(Store.Self.Event.Lat - 39.8533) < 1e-5);

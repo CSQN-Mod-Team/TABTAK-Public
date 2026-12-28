@@ -85,7 +85,7 @@ namespace ArmaTakMap
                 foreach (var (cname, argb) in MarkerColours)
                 {
                     int a = argb;
-                    Side.Button(cname, () => { _route.Argb = a; ShowPageNow("routes"); _map.Invalidate(); }, _route.Argb == a, half: true);
+                    Side.Colour(cname, Color.FromArgb(a), _route.Argb == a, () => { _route.Argb = a; ShowPageNow("routes"); _map.Invalidate(); });
                 }
                 return;
             }
