@@ -1089,6 +1089,8 @@ namespace ArmaTakMap
             if (self.Video != null && VideoFeed.IsSafe(self.Video)) sb.Append(self.Video.ToDetailXml(self.Uid, callsign));
             // In a vehicle only its type label goes on ("#MH47"), never VEHICLE, and no picked symbol's words with it.
             string words = self.ManualFix ? "" : !self.InVehicle ? self.SymbolWords : self.VehicleLabel != "" ? "#" + self.VehicleLabel : "";
+            // Sent without a team colour for its symbol's sake: the colour goes along for those who show dots.
+            if (!self.ManualFix && !self.InVehicle && self.GroupName.Length == 0 && self.DotColour.Length > 0) words = (words + " DOT:" + self.DotColour).Trim();
             if (words != "") sb.Append($"<__tabtak_symbol text=\"{X(words)}\"/>");
             sb.Append("<__tabtak/></detail></event>");
             return sb.ToString();
