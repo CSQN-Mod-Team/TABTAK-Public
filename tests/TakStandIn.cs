@@ -422,6 +422,19 @@ string subscribedUid = null;
         check(relay.Connections == before + 1 && a.Connected && a.RegisteredUid == "uid-a2", "TAK registration: a uid flipping back does not reconnect again at once");
         check(a.SendMark("move-2", Mark("move-2", 39.55), false, inMission, out into) && into == Mission && BHas("move-2", 39.55), "TAK registration: markers still arrive meanwhile");
         check(relay.Dropped.IsEmpty, "TAK registration: the server dropped nothing (" + string.Join(", ", relay.Dropped) + ")");
+
+        // A full unit: after the connection drops, the missions are loaded some time later. A mark published
+        // meanwhile arrives at once, and goes into the mission as soon as we have joined it.
+        for (int i = 0; i < 70; i++) b.Send(Report("uid-other-" + i));
+        check(Wait(() => storeA.Snapshot().Count(t => t.Event.Uid.StartsWith("uid-other-")) == 70), "TAK waiting: the others are heard");
+        before = relay.Connections;
+        relay.Kick("uid-a2");
+        check(Wait(() => relay.Connections == before + 1 && a.Connected && a.RegisteredUid == null, 20), "TAK waiting: connected again after a drop (" + a.Status + ")");
+        check(a.SendSelf("uid-a", Report("uid-a")) && a.WhyNotShared(Mission) != null, "TAK waiting: registered, the mission not joined yet");
+        check(a.SendMark("waiting-1", Mark("waiting-1", 39.7), true, inMission, out into) && into == Mission && inMission.Contains("waiting-1"), "TAK waiting: a published mark is told it goes into the mission (" + into + ")");
+        check(BHas("waiting-1", 39.7), "TAK waiting: and reaches the other player at once");
+        check(Wait(() => relay.Stored.Contains("waiting-1")), "TAK waiting: and is stored once the mission is joined");
+        check(relay.Dropped.IsEmpty, "TAK waiting: the server dropped nothing (" + string.Join(", ", relay.Dropped) + ")");
         a.Stop();
         check(a.RegisteredUid == null, "TAK registration: forgotten with the connection");
     }
@@ -429,7 +442,7 @@ string subscribedUid = null;
     /// <summary>The streaming side of TAK Server 5.9, as far as registration and addressing go.</summary>
     sealed class Relay : IDisposable
     {
-        class Client { public SslStream Ssl; public string Uid; }
+        class Client { public TcpClient Tcp; public SslStream Ssl; public string Uid; }
         readonly TcpListener _listener = new TcpListener(IPAddress.Loopback, 0);
         readonly List<Client> _clients = new List<Client>();
         readonly ConcurrentDictionary<string, bool> _subscriptions;
@@ -437,6 +450,9 @@ string subscribedUid = null;
         public int Connections;
         public int Port => ((IPEndPoint)_listener.LocalEndpoint).Port;
         public bool Knows(string uid) { lock (_clients) return _clients.Any(c => c.Uid == uid); }
+
+        /// <summary>Ends a player's connection, as a server does.</summary>
+        public void Kick(string uid) { lock (_clients) foreach (var c in _clients.Where(c => c.Uid == uid)) c.Tcp.Close(); }
 
         public Relay(X509Certificate2 cert, ConcurrentDictionary<string, bool> subscriptions)
         {
@@ -461,7 +477,7 @@ string subscribedUid = null;
             using var _tcp = tcp;
             using var ssl = new SslStream(tcp.GetStream(), false, (s, c, chain, errors) => c != null);
             ssl.AuthenticateAsServer(cert, true, SslProtocols.Tls12, false);
-            var me = new Client { Ssl = ssl };
+            var me = new Client { Tcp = tcp, Ssl = ssl };
             lock (_clients) { _clients.Add(me); Connections++; }
             try
             {
