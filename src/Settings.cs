@@ -157,6 +157,8 @@ namespace ArmaTakMap
         public bool HoldToPoint = false;
         /// <summary>While the tablet is docked (small over the game) the map stays on yourself; see DockWatch.</summary>
         public bool DockedFollow = true;
+        /// <summary>While the R25 phone is docked the map is cleared of everything but what it takes to read it.</summary>
+        public bool DockedClean = true;
         /// <summary>The map on tablet screens inside Arma (GameScreen.cs); needs an ArmaTAK version that shows them.</summary>
         public bool GameScreen = false;
         /// <summary>v0.9.51: the banner about TABTAK's old tablet entry has been shown. It shows once.</summary>
@@ -354,6 +356,7 @@ namespace ArmaTakMap
             if (s.UsageData != "on" && s.UsageData != "off") s.UsageData = "ask";
             s.HoldToPoint = B("HoldToPoint", s.HoldToPoint);
             s.DockedFollow = B("DockedFollow", s.DockedFollow);
+            s.DockedClean = B("DockedClean", s.DockedClean);
             s.GameScreen = B("GameScreen", s.GameScreen);
             s.TabletEntryNote = B("TabletEntryNote", s.TabletEntryNote);
             s.UpdateCheck = B("UpdateCheck", s.UpdateCheck);
@@ -541,6 +544,7 @@ namespace ArmaTakMap
                     "# Press and hold on an empty spot of the map to point there for everyone (digital pointer) until you let go",
                     "HoldToPoint=" + (HoldToPoint ? "true" : "false"),
                     "DockedFollow=" + (DockedFollow ? "true" : "false"),
+                    "DockedClean=" + (DockedClean ? "true" : "false"),
                     "# Show the map on tablet screens inside Arma (needs an ArmaTAK version that shows them)",
                     "GameScreen=" + (GameScreen ? "true" : "false"),
                     "TabletEntryNote=" + (TabletEntryNote ? "true" : "false"),

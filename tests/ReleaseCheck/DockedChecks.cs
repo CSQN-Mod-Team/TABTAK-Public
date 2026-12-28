@@ -74,13 +74,22 @@ static partial class Program
             foreach (var size in new[] { new Size(470, 183), new Size(620, 250) })
             {
                 Resize(size.Width, size.Height);
-                Check(area, $"on the docked phone ({size.Width}x{size.Height}) north, locate, zoom, the grid and the menu all fit, none over another",
-                    () => Map.Height == size.Height && Apart("north", "self", "in", "out", "goto", "menu"));
+                Check(area, $"on the docked phone ({size.Width}x{size.Height}) the map is clear: zoom, the grid and the menu, none over another, no north, locate or tools",
+                    () => Map.Height == size.Height && Map.CleanDocked && Apart("in", "out", "goto", "menu") && Button("north").IsEmpty && Button("self").IsEmpty && !Buttons().Keys.Any(k => k.StartsWith("tool:")));
                 Shot("r25-docked-" + size.Width);
                 ShowPageNow("menu"); Repaint();
-                Check(area, "with a panel open they still fit", () => Apart("north", "self", "in", "out", "menu"));
+                Check(area, "with a panel open they still fit", () => Apart("in", "out", "menu"));
                 Shot("r25-docked-" + size.Width + "-menu");
-                Call(Form, "ClosePanel"); Pump(200); Repaint();
+                Call(Form, "ClosePanel"); Pump(200);
+
+                // With "Clear map" off the phone keeps the buttons it had.
+                Cfg.DockedClean = false; Pump(600); Repaint();
+                Check(area, $"clear map off ({size.Width}x{size.Height}): north, locate, zoom, the grid and the menu all fit, none over another",
+                    () => !Map.CleanDocked && Apart("north", "self", "in", "out", "goto", "menu"));
+                ShowPageNow("menu"); Repaint();
+                Check(area, "and with a panel open they still fit", () => Apart("north", "self", "in", "out", "menu"));
+                Call(Form, "ClosePanel"); Pump(200);
+                Cfg.DockedClean = true; Pump(600); Repaint();
             }
             Resize(1306, 536);
             Check(area, "on the phone at full size the zoom buttons are under the others", () => Button("in").Top >= Button("self").Bottom);
@@ -109,7 +118,7 @@ static partial class Program
         Check(area, "turned off in Settings, the small tablet can be moved about", () => !Map.Docked && !Map.FollowSelf);
         Check(area, "its buttons are still the smaller ones", () => Map.SmallButtons);
         }
-        finally { DockWatch.HostOf = hostWas; Cfg.DockedFollow = true; Form.ClientSize = sizeWas; Pump(1200); Map.FollowSelf = false; }
+        finally { DockWatch.HostOf = hostWas; Cfg.DockedFollow = true; Cfg.DockedClean = true; Form.ClientSize = sizeWas; Pump(1200); Map.FollowSelf = false; }
         Check(area, "taken out to the desktop it is not docked", () => !Map.Docked && !Map.SmallButtons);
     }
 }
