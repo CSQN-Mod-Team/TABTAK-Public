@@ -3876,7 +3876,7 @@ static partial class Program
         VehicleSymbolChecks();
         NavMeasureChecks();
         RouteChecks();   // routes: drawing, sending, following
-        UiMapChecks(); UiPanelChecks();
+        UiMapChecks(); UiPanelChecks(); SettingsPagesChecks();
         PlacedByChecks();
         RepaintChecks();
         ManualPositionChecks();
