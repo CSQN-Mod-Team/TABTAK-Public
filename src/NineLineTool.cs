@@ -174,7 +174,7 @@ namespace ArmaTakMap
 
             Side.Heading("9  Egress");
             string egText = n.IsKeyholeEgress ? $"{n.EgressName} ({"north east south west".Split(' ')[NineLine.KeyholeIndex(n.EgressName)]} of the target)"
-                : _nlEgress is GeoPoint eg ? $"{n.EgressName}: {Mgrs.FromLatLon(eg.Lat, eg.Lon)}, {Deg(D(n.EgressHeading))}M {GeoMath.FormatDistance(D(n.EgressDistance))}" : "Not set: place it on the map or use a keyhole.";
+                : _nlEgress is GeoPoint eg ? $"{n.EgressName}: {Mgrs.FromLatLon(eg.Lat, eg.Lon)}, {Deg(D(n.EgressHeading))}M {n.EgressDistanceText()}" : "Not set: place it on the map or use a keyhole.";
             Side.Text(egText, Color.Gainsboro, 13);
             Side.Button(_nlEgress != null && !n.IsKeyholeEgress ? "Move egress on map" : "Place egress on map", () => PickForNineLine("egress"), _nlEgress == null && !n.IsKeyholeEgress);
             foreach (var k in NineLine.KeyholeLetters)
@@ -220,7 +220,7 @@ namespace ArmaTakMap
             Side.Button(_nlUid == null ? "Send 9-line" : "Send updated 9-line", SendNineLine, true);
             Side.Button("New 9-line", () => { NewNineLine(null); ShowPageNow("nineline"); }, half: true);
             Side.Button("Close", ClosePanel, half: true);
-            Side.Text("Headings are magnetic (WMM2025), distances from a point in metres, a keyhole's in km for rotary wing and NM for fixed wing, as TAK sends them. In Arma, BCE works lines 2, 3 and 8 out again from the points.", Color.Gray, 12);
+            Side.Text("Headings are magnetic (WMM2025), distances in km for rotary-wing munitions and NM for fixed wing, as TAK sends them. In Arma, BCE works lines 2, 3 and 8 out again from the points.", Color.Gray, 12);
         }
 
         static double D(string s) => double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out double v) ? v : double.NaN;

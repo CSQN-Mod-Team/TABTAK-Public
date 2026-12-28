@@ -223,7 +223,8 @@ static partial class Program
                 Color At(ButtonItem b, float x, float y) => bmp.GetPixel((int)(b.Rect.X + x * Map.DpiScale), (int)(b.Rect.Y + y * Map.DpiScale));
                 Check(area, "the swatches are painted, black as (0,0,0)", () => Same(At(red, 17, 20), Color.FromArgb(255, 0, 0)) && At(black, 17, 20).ToArgb() == Color.Black.ToArgb());
                 Check(area, "the chosen colour has a white border and the usual fill", () => At(red, red.Rect.Width / Map.DpiScale - 3, 20).R > 30 && Same(At(red, 70, 5), SidePanel.TileBg)
-                    && At(red, 60, 0).R > 180 && At(red, 60, 0).B > 180);
+                    // The button can start part-way through a pixel, so its border may be brightest a row off.
+                    && new[] { -1f, 0, 1 }.Select(y => At(red, 60, y)).Any(c => c.R > 180 && c.B > 180));
             }
             foreach (var size in new[] { new Size(470, 183), new Size(700, 316), new Size(1282, 575) })
             {
