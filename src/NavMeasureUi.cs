@@ -69,6 +69,7 @@ namespace ArmaTakMap
             while (MyMarkers.Any(m => m.Callsign == baseName + " " + n)) n++;
             ev.Uid = "TABTAK-rb-" + Guid.NewGuid().ToString("N").Substring(0, 12);
             ev.Callsign = baseName + " " + n;
+            ev.Remarks = PlacedByRemark;
             if (ev.Bullseye != null) ev.Bullseye.Title = ev.Callsign;
             PublishMarker(ev);
             // Like a shape: it opens on its own page, to name it, colour it, move it or delete it.

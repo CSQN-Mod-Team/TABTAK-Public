@@ -3872,6 +3872,7 @@ static partial class Program
         VehicleSymbolChecks();
         NavMeasureChecks();
         RouteChecks();   // routes: drawing, sending, following
+        PlacedByChecks();
         RepaintChecks();
         ManualPositionChecks();
         DockedChecks();

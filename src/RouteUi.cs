@@ -61,7 +61,7 @@ namespace ArmaTakMap
             while (MyMarkers.Any(m => m.Callsign == "Route " + n)) n++;
             ev.Uid = "TABTAK-rt-" + Guid.NewGuid().ToString("N").Substring(0, 12);
             ev.Callsign = "Route " + n;
-            ev.Remarks = "From " + MyName;
+            ev.Remarks = PlacedByRemark;
             PublishMarker(ev);
             _map.Select(ev.Uid);
         }
