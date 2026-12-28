@@ -753,7 +753,7 @@ namespace ArmaTakMap
             }
             var near = NearestAt(p);
             if (near == null && PluginTap != null && PluginTap(p, View, _dpi)) return;
-            Select((near ?? MeasureAt(p))?.Uid);
+            Select((near ?? MeasureAt(p) ?? RouteAt(p))?.Uid);
         }
 
         /// <summary>The nearest contact or marker within reach of a screen point, or null.</summary>
@@ -779,7 +779,7 @@ namespace ArmaTakMap
         bool OpenContextMenu(Point p)
         {
             if (Drawing != null || PlaceAt != null || ContextItems == null || !OverMap(p)) return false;
-            var ev = NearestAt(p);
+            var ev = NearestAt(p) ?? RouteAt(p);
             var items = ev != null ? ContextItems(ev) : null;
             if (ev == null && MapContextItems != null) { View.FromScreen(p.X, p.Y, out double clat, out double clon); items = MapContextItems(clat, clon); }
             if (items == null || items.Count == 0) return false;
@@ -1821,6 +1821,7 @@ namespace ArmaTakMap
         void DrawShape(Graphics g, CotEvent e)
         {
             if (DrawMeasure(g, e)) return;   // v0.9.46: range and bearing line, rings, bullseye
+            if (DrawRoute(g, e)) return;
             var stroke = e.StrokeArgb.HasValue ? Color.FromArgb(e.StrokeArgb.Value) : Color.White;
             if (stroke.A < 60) stroke = Color.FromArgb(255, stroke);
             Color? fill = e.FillArgb.HasValue && Color.FromArgb(e.FillArgb.Value).A > 0 ? Color.FromArgb(e.FillArgb.Value) : (Color?)null;
@@ -2498,6 +2499,7 @@ namespace ArmaTakMap
                 if (fn.EndsWith("-Q", StringComparison.Ordinal)) what = "UAV (" + what + ")";
                 return $"{aff} {what}  [{type}]";
             }
+            if (type == CotEvent.RouteType) return $"Route  [{type}]";
             if (type.StartsWith("b-m-p", StringComparison.Ordinal)) return $"Marker  [{type}]";
             if (type.StartsWith("b-r-f-h-c", StringComparison.Ordinal)) return $"MEDEVAC request  [{type}]";
             if (type == CotEvent.TelestrationType) return $"Telestration  [{type}]";

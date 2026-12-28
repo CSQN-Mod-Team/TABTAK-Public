@@ -138,6 +138,10 @@ namespace ArmaTakMap
         public bool IsChat => Type.StartsWith("b-t-f", StringComparison.Ordinal);
 
         public bool IsDelete => Type == "t-x-d-d" || DeleteTarget != null;
+        public const string RouteType = "b-m-r";
+        public bool IsRoute => Type == RouteType && Points.Count > 1;
+        /// <summary>A route's point names, one for each of Points ("" = none given). See Routes.Label.</summary>
+        public List<string> PointNames = new List<string>();
         public bool IsDrawing => Type.StartsWith("u-d-", StringComparison.Ordinal) || Type == "b-m-r" || HasEllipse || Points.Count > 1 || Bullseye != null;
         /// <summary>The event had a &lt;track&gt; (course/speed): sent by something that moves.</summary>
         public bool HasTrack;
@@ -346,7 +350,14 @@ namespace ArmaTakMap
                         if (ev.Points.Count >= MaxPoints) continue;   // security review S3: bounded drawings
                         var parts = p.Split(',');
                         if (parts.Length >= 2 && TryD(parts[0], out double la) && TryD(parts[1], out double lo) && OnEarth(la, lo))
+                        {
                             ev.Points.Add(new GeoPoint(la, lo));
+                            if (ev.Type == CotEvent.RouteType)
+                            {
+                                string name = ((string)link.Attribute("callsign") ?? "").Trim();
+                                ev.PointNames.Add(name.Length > Routes.MaxName ? name.Substring(0, Routes.MaxName) : name);
+                            }
+                        }
                     }
                     else if (ev.Type == "t-x-d-d" && link.Attribute("uid") != null)
                     {
@@ -384,6 +395,8 @@ namespace ArmaTakMap
                 if (ev.Type == CotEvent.RbLineType) ReadRbLine(ev, det);
                 if (ev.Type == CotEvent.BullseyeType) ev.Bullseye = Bullseye.FromDetail(det);
             }
+            // ATAK and ArmaTAK send a route's own point as 0,0: it sits at its first point.
+            if (ev.IsRoute) { ev.Lat = ev.Points[0].Lat; ev.Lon = ev.Points[0].Lon; }
             if (ev.Type == "u-d-r") ev.Closed = true;
             else if (ev.Points.Count > 2)
             {

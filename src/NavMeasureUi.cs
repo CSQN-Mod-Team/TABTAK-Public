@@ -149,6 +149,7 @@ namespace ArmaTakMap
         (string Label, Action Run)? NavItem(CotEvent ev)
         {
             if (ev == null || ev.Uid == _store.SelfUid || !MapView.Drawable(ev)) return null;
+            if (ev.IsRoute) return RouteNavItem(ev);
             string uid = ev.Uid;
             if (_map.IsNavTarget(uid)) return ("Stop navigating", () => _map.StopNav(uid));
             return ("Navigate to", () => NavigateTo(Find(uid) ?? ev));
