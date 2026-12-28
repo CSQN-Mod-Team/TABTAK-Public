@@ -259,12 +259,23 @@ namespace ArmaTakMap
 
         /// <summary>Size of the buttons on the map screen against their first design (v0.9.50: 10% smaller).</summary>
         const float ButtonScale = 0.9f;
-        float B(float v) => S(v * ButtonScale);
+        /// <summary>And 10% smaller again while the tablet or the R25 is docked.</summary>
+        const float DockedButtonScale = 0.9f;
+        bool _smallButtons;
+        /// <summary>The tablet is docked, whether or not the map is set to stay on yourself (Docked).</summary>
+        public bool SmallButtons
+        {
+            get => _smallButtons;
+            set { if (value == _smallButtons) return; _smallButtons = value; Invalidate(); }
+        }
+        float Shrink => _smallButtons ? ButtonScale * DockedButtonScale : ButtonScale;
+        float B(float v) => S(v * Shrink);
 
         /// <summary>A button's tap area: what is drawn plus the edge the smaller size took off, so it is as easy to hit as before.</summary>
-        Rectangle TapArea(RectangleF r, float designSize)
+        /// <param name="gap">The design space to the next button; two tap areas never grow past its middle.</param>
+        Rectangle TapArea(RectangleF r, float designSize, float gap = 12)
         {
-            float edge = S(designSize * (1 - ButtonScale) / 2);
+            float edge = Math.Min(S(designSize * (1 - Shrink) / 2), B(gap) / 2);
             return Rectangle.Round(RectangleF.Inflate(r, edge, edge));
         }
 
@@ -1927,7 +1938,7 @@ namespace ArmaTakMap
             // Menu button, far right.
             var menu = new RectangleF(x, y, size, size);
             Icons.Draw(g, "menu", RectangleF.Inflate(menu, -B(8), -B(8)), Chrome, B(3.2f));
-            _buttons.Add((TapArea(menu, 46), "menu"));
+            _buttons.Add((TapArea(menu, 46, 10), "menu"));
             x -= size + gap;
             // Pinned tools right to left, in reverse so the first pinned is leftmost.
             for (int i = TopTools.Count - 1, first = TopTools.Count - BarRoom(UW); i >= first; i--)
@@ -1951,7 +1962,7 @@ namespace ArmaTakMap
                         using (var path = RoundRect(br, B(9))) using (var bb = new SolidBrush(Color.FromArgb(220, 40, 40))) g.FillPath(bb, path);
                         g.DrawString(txt, f, Brushes.White, br.X + (bw - bs.Width) / 2, br.Y + (br.Height - bs.Height) / 2);
                     }
-                _buttons.Add((TapArea(r, 46), "tool:" + t.Id));
+                _buttons.Add((TapArea(r, 46, 10), "tool:" + t.Id));
                 x -= size + gap;
             }
         }
@@ -2008,7 +2019,7 @@ namespace ArmaTakMap
                     g.FillEllipse(bg, r); g.DrawEllipse(ring, r);
                     var sz = g.MeasureString(t, f);
                     g.DrawString(t, f, tb, r.X + (r.Width - sz.Width) / 2, r.Y + (r.Height - sz.Height) / 2);
-                    _buttons.Add((TapArea(r, 36), id));
+                    _buttons.Add((TapArea(r, 36, 4), id));
                 }
         }
 
