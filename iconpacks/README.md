@@ -10,7 +10,7 @@ run time from the `Iconsets` folder beside TABTAK.exe (see the guide, *Icon pack
 | `TABTAK-IconPack-ATAK-CIV-1.0/` | GNU GPL version 3 | The same pack unpacked: its source (`iconset.xml`, `mil-std-2525c/*.png`, `COPYING`, `NOTICE.txt`, `README.txt`, `build.py`). |
 
 **To use it:** copy the zip into `C:\TABTAK\Iconsets` (or the folder `IconsetFolder=` names) and press
-Settings > Icon packs > Reload icon packs.
+Settings > Map screen > Icon packs > Reload icon packs.
 
 **To rebuild it** from the ATAK-CIV source: `python3 tools/iconpack/build.py <atak-civ checkout> 1.0 <out-dir>`
 (the script refuses to build unless that checkout's `LICENSE.md` is the GPL-3). Icons come only from that

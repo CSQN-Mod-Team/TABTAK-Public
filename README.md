@@ -6,7 +6,7 @@ A small Windows Cursor-on-Target (CoT) map client for Arma 3. It listens for the
 - Windows 10/11, .NET Framework 4.8 (already part of Windows). One EXE, no installer.
 - Runs at normal user level, so Field Tablet can host it.
 - `TABTAK-<version>-Guide.pdf` explains every button, with screenshots.
-- The user manual (`docs/TABTAK-User-Manual.pdf`) explains how to do each job. It is built into TABTAK.exe: open it, and the button guide, from Settings > Help.
+- The user manual (`docs/TABTAK-User-Manual.pdf`) explains how to do each job. It is built into TABTAK.exe: open it, and the button guide, from Settings > Help and about.
 - Download the latest release from the [Releases page](https://github.com/CSQN-Mod-Team/TABTAK-Public/releases).
 
 ## Features
@@ -28,12 +28,16 @@ A small Windows Cursor-on-Target (CoT) map client for Arma 3. It listens for the
 - Radios: a Harris KDU-style panel for ACRE2 radios and an MPU-5 / Wave Relay remote (see THIRD-PARTY-NOTICES.md).
 - Maps come from a plugin or your own files. A plugin's map server is kept in step by itself (Maps → Map server), and
   a tool keeps the same maps in one data package on a TAK Server for ATAK and WinTAK users.
+- In the source since 0.12.0, coming in the next release: a **Routes** tool (draw, share and follow routes), the TAK
+  Server's ExCheck **Checklists**, **My symbol** and team dot colours by callsign, type labels and role symbols for
+  vehicles (the callsign symbols and vehicle types need ArmaTAK newer than 1.8.0), a chat **Message sound**, and
+  playback of video streams that have a read login.
 - Layer filter, plugins for other modders (see `sdk/`; a plugin can also bring maps, elevation and a TAK Server account; drag its zip onto TABTAK to install it), ATAK-format icon packs, Report a bug, and updates from inside the app.
 
 ## Privacy
 
 TABTAK asks once whether it may share **anonymous usage data**. Nothing is counted or sent before you say yes, it asks
-only once, and Settings > **Share anonymous usage data** changes your answer at any time.
+only once, and Settings > **Anonymous usage data** changes your answer at any time.
 
 - **Sent once a day:** the date, the TABTAK version, how long and how often TABTAK was open, which tools were used and how
   often, the names of the terrains, how long the map takes to draw, and how often TABTAK crashed. For the TAK Server
@@ -55,7 +59,7 @@ are public. Questions: open an issue in this repository.
 
 TABTAK reads `latest.json` from this repository (`UpdateUrl=`, default
 `https://raw.githubusercontent.com/CSQN-Mod-Team/TABTAK-Public/main/latest.json`) 5 s after it starts and once a day (`UpdateCheck=`, on by default). When a newer version is
-out, a banner says so and opens Settings > **Check for updates…**, which shows the new version and its notes.
+out, a banner says so and opens Settings > Help and about > **Check for updates…**, which shows the new version and its notes.
 Nothing is downloaded until you press **Update now** (since 0.9.45). Then TABTAK:
 
 1. checks that `latest.json` is signed with TABTAK's release key (since 0.9.48), downloads the release zip, only from this
@@ -80,7 +84,7 @@ TABTAK must be in a folder you may write to; otherwise it says so and offers the
 ### No-updater edition
 
 The same TABTAK built with `NO_UPDATER=1 tools/public-build.sh <out> <ffmpeg-dir>`. It never looks for a newer version
-and can't install one: there is no update check, no banner and no Updates page, and Settings > About says so. Everything
+and can't install one: there is no update check, no banner and no Updates page, and Settings > Help and about says so. Everything
 above about updates does not apply to it. Its guide and manual leave the updater out. To update, close TABTAK and copy
 the files of a newer no-updater zip over the old ones.
 A copy that came inside a mod is updated by the mod instead: it says when a new one is ready, and puts the one before back
@@ -106,7 +110,7 @@ Each release on the releases page has it as `TABTAK-<version>-no-updater.zip`, b
    EUD** in ArmaTAK's ACE menu moves the feed to a phone; **Disconnect from EUD** brings it back.
    With an older ArmaTAK, use **ACE self-interaction > ArmaTAK > Connect to tablet map**, or
    **Connect to EUD** with address `127.0.0.1`, GNSS port `4349` and CoT port `4242`.
-4. Your marker (blue with a red ring) appears, then your team, their vehicles, UAVs and the map
+4. Your marker (a blue arrow showing your course; in 0.12.0 a blue dot with a red ring) appears, then your team, their vehicles, UAVs and the map
    markers you can see.
 
 To test without Arma: `python tools/send_test_cot.py` plays a squad, a vehicle, a helicopter,
@@ -116,7 +120,7 @@ markers and drawings near 39.85 N 25.20 E.
 
 | ArmaTAK sends | The map draws |
 | --- | --- |
-| Own position on the GNSS port (CoT, or NMEA when EUD type is WinTAK) | Blue dot with red ring and heading |
+| Own position on the GNSS port (CoT, or NMEA when EUD type is WinTAK) | Blue arrow showing your course, grey when the position is old (0.12.0: blue dot with red ring and heading) |
 | Team members `a-f-G-U-C-I`, vehicles, aircraft, UAVs | 2525-style frames (friendly/hostile/neutral/unknown) with infantry, armour, APC, helicopter, fixed-wing, UAV glyphs, heading and callsign |
 | Map markers `b-m-p-s-m`, `a-h-G`, `a-f-G` | Spot markers and contacts |
 | Ellipses `u-d-c-e`, rectangles `u-d-r`, lines `u-d-f`, routes `b-m-r` | Shapes in the sender's colours |
@@ -143,11 +147,13 @@ not panels built from ordinary Windows buttons.
 
 - **Top right:** a row of tool icons. The **≡** button at the far right opens the side menu.
 - **Side menu:** shows the tools that aren't on the top bar, or that a narrow window has no room for there.
-  **Edit top bar…** (or Settings → Choose top-bar tools) lets you tap tools onto or off the top bar.
+  **Edit top bar…** (or Settings → Map screen → Choose top-bar tools) lets you tap tools onto or off the top bar.
   The choice is saved.
-- **Tools:** Maps (online sources, imagery, elevation), Contacts, Labels, Trails, Elevation,
-  Data packages, Show all, Network (ports and packet counts), Settings, Field Tablet, Clear contacts and
-  Pan buttons.
+- **Tools:** Maps (online sources, imagery, elevation), Contacts, Videos, Chat, Drop marker, Shapes, Measure,
+  Navigate to, Digital pointer, 9-line, MEDEVAC, Range & bearing, MGRS grid, GARS grid, Go to, Labels, Trails,
+  Layer filter, Data packages, Elevation, Show all, Network (ports and packet counts), TAK Server, Settings,
+  Report a bug, Radios, Emergency, Field Tablet, Clear contacts and Pan buttons. Routes and Checklists come with
+  the next release.
 - **Left side:** north indicator, **locate** (follow me; tap again to stop), zoom **+ / −**, and
   an optional pan pad. The tablet overlay may not pass mouse drags through to a hosted Windows
   app while Arma has focus, so the pan pad is on by default.
@@ -252,8 +258,8 @@ Imagery and elevation must be in the same real-world coordinates ArmaTAK uses fo
 ## Chat
 
 The Chat tool lists All Chat Rooms and your conversations; a player's details page has
-**Message …**. TABTAK sends chat to ArmaTAK's *TAK chat input port* (Settings → *Chat and markers
-go to*, default 17013). ArmaTAK passes it to the other players' ArmaTAK as a hidden game event and
+**Message …**. TABTAK sends chat to ArmaTAK's *TAK chat input port* (Settings → Connection to Arma →
+*Chat and markers go to*, default 17013). ArmaTAK passes it to the other players' ArmaTAK as a hidden game event and
 each sends it to that player's tablet or TAK device. All Chat Rooms reaches your side; a private
 chat reaches only that player. Everyone needs ArmaTAK's **Player chat** setting on (the default) and a
 connected tablet or TAK device. `Chat=false` in settings.ini hides chat.
@@ -290,7 +296,7 @@ Tap **Drop marker**, then tap the map. The marker goes to ArmaTAK's *TAK chat in
 Options > ArmaTAK, default 17013, UDP) and ArmaTAK draws it on the Arma map for you, your group or
 your side (setting *TAK markers on the Arma map*, which must not be Off). Its details page renames,
 recolours, retypes (spot, enemy, friendly, waypoint), moves or deletes it on both maps. Markers are
-saved in `%LOCALAPPDATA%\TABTAK\mymarkers.cot`. Settings → *Markers go to* changes the port.
+saved in `%LOCALAPPDATA%\TABTAK\mymarkers.cot`. Settings → Connection to Arma → *Markers go to* changes the port.
 
 ## Settings
 
@@ -300,7 +306,7 @@ Command line: `--self-port N --team-port N --imagery PATH --elevation PATH --reg
 
 Only one copy runs at a time (it owns the UDP ports); launching it again brings the first window
 forward. If a port is taken (for example WinTAK on 4242), the status bar says so in orange. Change
-the port under **Settings** and in ArmaTAK's dialog.
+the port under **Settings** → **Connection to Arma** and in ArmaTAK's dialog.
 
 **Screens inside Arma** (`GameScreen=` in settings.ini, off unless you turn it on) shows your map on tablet screens in
 the game, in a simpler layout with large text, a few buttons and its own place and zoom. TABTAK must be running, and it
