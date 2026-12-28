@@ -92,7 +92,11 @@ namespace ArmaTakMap
             void Add(CotEvent ev, bool mine)
             {
                 if (ev?.Video == null) return;
-                if (rows.TryGetValue(ev.Video.Url, out var row)) row.Items++;
+                if (rows.TryGetValue(ev.Video.Url, out var row))
+                {
+                    row.Items++;
+                    if (row.Event.Video.Login.Length == 0 && ev.Video.Login.Length > 0) row.Event = ev;   // the one that can be played
+                }
                 else rows[ev.Video.Url] = new VideoRow { Event = ev, Mine = mine };
             }
             Add(_store.Self?.Event, true);

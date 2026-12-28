@@ -19,6 +19,13 @@ namespace ArmaTakMap
     {
         public string Protocol = "", Address = "", Port = "", Path = "", Alias = "";
 
+        /// <summary>
+        /// The stream's read login as it stood in the address (user:password, still percent-encoded), or "". It is for
+        /// TABTAK's own decoder and its question to the server only: never shown, logged, copied or given to another
+        /// program. Url leaves it out; PlayUrl has it.
+        /// </summary>
+        public string Login = "";
+
         /// <summary>Schemes TABTAK will hand to a player. Anything else (file:, a program path ...) is never opened.</summary>
         public static readonly string[] Schemes = { "rtsp", "rtsps", "rtmp", "rtmps", "srt", "udp", "rtp", "http", "https" };
 
@@ -34,6 +41,18 @@ namespace ArmaTakMap
             }
         }
 
+        /// <summary>Url with the login, for the decoder's command line. Never for anything a person reads.</summary>
+        public string PlayUrl => LoginSafe(Login) ? Protocol + "://" + Login + "@" + Url.Substring(Protocol.Length + 3) : Url;
+
+        /// <summary>Printable ASCII with nothing that could end the quoted command-line argument or the address's host part.</summary>
+        static bool LoginSafe(string login)
+        {
+            if (string.IsNullOrEmpty(login) || login.Length > 200) return false;
+            foreach (char c in login)
+                if (c <= ' ' || c >= 127 || c == '"' || c == '\'' || c == '<' || c == '>' || c == '\\' || c == '`' || c == '/' || c == '?' || c == '#') return false;
+            return true;
+        }
+
         /// <summary>The feed from a &lt;detail&gt;, or null when there is none or it isn't a stream address TABTAK would open.</summary>
         public static VideoFeed FromDetail(XElement det)
         {
@@ -41,7 +60,14 @@ namespace ArmaTakMap
             if (v == null) return null;
             var ce = v.Element("ConnectionEntry");
             VideoFeed f = null;
-            if (ce != null)
+            // A read login is only in the url attribute (ConnectionEntry has no place for it), so such a url comes first.
+            var withLogin = Parse((string)v.Attribute("url"));
+            if (withLogin != null && withLogin.Login.Length > 0 && IsSafe(withLogin))
+            {
+                f = withLogin;
+                f.Alias = ((string)ce?.Attribute("alias") ?? "").Trim();
+            }
+            else if (ce != null)
             {
                 f = new VideoFeed
                 {
@@ -76,12 +102,13 @@ namespace ArmaTakMap
             int slash = rest.IndexOfAny(new[] { '/', '?' });
             string authority = slash < 0 ? rest : rest.Substring(0, slash);
             string path = slash < 0 ? "" : rest.Substring(slash);
+            string login = "";
             int at = authority.LastIndexOf('@');
-            if (at >= 0) authority = authority.Substring(at + 1);
+            if (at >= 0) { login = authority.Substring(0, at); authority = authority.Substring(at + 1); }
             string host = authority, port = "";
             int colon = authority.LastIndexOf(':');
             if (colon > 0 && !authority.EndsWith("]", StringComparison.Ordinal)) { host = authority.Substring(0, colon); port = authority.Substring(colon + 1); }
-            return new VideoFeed { Protocol = protocol, Address = host, Port = port, Path = path };
+            return new VideoFeed { Protocol = protocol, Address = host, Port = port, Path = path, Login = LoginSafe(login) ? login : "" };
         }
 
         /// <summary>
@@ -141,7 +168,7 @@ namespace ArmaTakMap
             return "-hide_banner -nostdin -nostats -loglevel error -protocol_whitelist rtp,srtp,udp,tcp,tls,http,https,httpproxy,crypto,rtmp,rtmps,srt"
                 + " -fflags nobuffer -flags low_delay -probesize 1000000 -analyzeduration 1000000"
                 + (f.Protocol == "rtsp" ? " -rtsp_transport tcp" : "")
-                + " -i \"" + f.Url + "\" -an -sn -dn"
+                + " -i \"" + f.PlayUrl + "\" -an -sn -dn"
                 + " -vf \"scale=w='min(iw," + MaxWidth + ")':h='min(ih," + MaxHeight + ")':force_original_aspect_ratio=decrease:force_divisible_by=2,fps=" + Fps + "\""
                 + " -c:v bmp -pix_fmt bgra -f image2pipe pipe:1";
         }
@@ -203,15 +230,17 @@ namespace ArmaTakMap
         {
             if (!IsSafe(f)) return "That video address can't be opened.";
             string player = FindPlayer(playerSetting);
+            // Another program could put the login on screen (ffplay's console, VLC's media information), so it gets none.
+            string note = f.Login.Length > 0 ? " TABTAK doesn't give other players the stream's login." : "";
             try
             {
                 if (player != null)
                 {
                     Process.Start(new ProcessStartInfo(player, PlayerArgs(player, f, title)) { UseShellExecute = false });
-                    return "Opening " + f.Url + " in " + System.IO.Path.GetFileNameWithoutExtension(player) + ".";
+                    return "Opening " + f.Url + " in " + System.IO.Path.GetFileNameWithoutExtension(player) + "." + note;
                 }
                 Process.Start(new ProcessStartInfo(f.Url) { UseShellExecute = true });
-                return "Opening " + f.Url + ".";
+                return "Opening " + f.Url + "." + note;
             }
             catch (Exception ex)
             {

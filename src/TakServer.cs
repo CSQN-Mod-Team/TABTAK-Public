@@ -120,6 +120,13 @@ namespace ArmaTakMap
         /// <summary>The missions seen on this connection, each with the uid we are subscribed to it as (null: not yet).</summary>
         readonly Dictionary<string, string> _subscribed = new Dictionary<string, string>();
         volatile string _registeredUid;
+        /// <summary>When the next look at the missions is due. Kept across reconnects: what it saw of the unit counts.</summary>
+        readonly MissionPace _pace = new MissionPace();
+        readonly Random _jitter = new Random(Guid.NewGuid().GetHashCode());
+        /// <summary>Marks sent live while the first look at the missions was still to come, to be stored once we have
+        /// joined: in the order placed, one per uid.</summary>
+        readonly List<(string Uid, string Xml)> _waiting = new List<(string, string)>();
+        const int MaxWaiting = 200;
         /// <summary>Set while the link ends a connection itself, to register a new uid.</summary>
         volatile bool _leaving;
         DateTime _leftAt = DateTime.MinValue;
@@ -188,7 +195,8 @@ namespace ArmaTakMap
                 return false;
             }
             if (!Send(xml)) return false;
-            if (_registeredUid == null) { _registeredUid = uid; _missionPoke.Set(); }
+            // Before the first look there is nothing to hurry for: that one subscribes under this uid.
+            if (_registeredUid == null) { _registeredUid = uid; if (!_pace.FirstPending) HurryLook(); }
             return true;
         }
 
@@ -204,6 +212,8 @@ namespace ArmaTakMap
             while (_outbox.TryTake(out _)) { }
             _missionPoke.Set();
             Missions = new string[0]; PublishMission = null; MissionStatus = "";
+            _pace.Reset();
+            lock (_waiting) _waiting.Clear();
             Status = "Not connected";
         }
 
@@ -217,6 +227,7 @@ namespace ArmaTakMap
             {
                 var p = Profile;
                 bool offered = false, made = false; _heard = false;
+                double wait = 0;
                 Thread writer = null;
                 try
                 {
@@ -236,6 +247,7 @@ namespace ArmaTakMap
                     DropStale();
                     lock (_subscribed) _subscribed.Clear();
                     _leaving = false;   // asked for just as the last connection ended on its own
+                    _pace.Connected(DateTime.UtcNow);   // before anybody sees us connected: its first look is pending
                     Connected = made = true;
                     if (!again) Happened?.Invoke("connects");
                     again = false;
@@ -257,7 +269,9 @@ namespace ArmaTakMap
                         if (offered && !_heard && p.Reopen != null) try { p.Cert = p.Reopen(); } catch { }
                         LastError = Explain(ex);
                         Happened?.Invoke(made ? "drop." + Kind(ex, "closed") : "fail." + Kind(ex, offered ? "tls" : "other"));
-                        Status = $"TAK Server {p.Host}: {LastError} (retrying in {backoff} s)";
+                        // Not the same wait for everybody: after a server restart a whole unit would come back at once.
+                        wait = MissionPace.RetryWait(backoff, _jitter.NextDouble());
+                        Status = $"TAK Server {p.Host}: {LastError} (retrying in {Math.Round(wait)} s)";
                         again = false;
                     }
                 }
@@ -271,7 +285,7 @@ namespace ArmaTakMap
                     writer?.Join(2000);   // no wait follows, so see it gone before it can take what is meant for the next one
                     _leaving = false; again = true; continue;
                 }
-                for (int i = 0; i < backoff * 10 && _running; i++) Thread.Sleep(100);
+                for (int i = 0; i < wait * 10 && _running; i++) Thread.Sleep(100);
                 backoff = Math.Min(backoff * 2, 60);
             }
         }
@@ -349,8 +363,11 @@ namespace ArmaTakMap
                     foreach (var ev in CotParser.Parse(xml))
                     {
                         if (ev.Type == "t-x-c-t" || ev.Type == "t-x-c-t-r") continue;   // pings
-                        if (ev.Type.StartsWith("t-x-m-", StringComparison.Ordinal)) { _missionPoke.Set(); continue; } // a Data Sync mission changed
+                        if (ev.Type.StartsWith("t-x-m-", StringComparison.Ordinal)) { _pace.Changed(DateTime.UtcNow); continue; } // a Data Sync mission changed
                         if (ev.Type.StartsWith("y-a-", StringComparison.Ordinal)) continue;                        // ArmaTAK-private, never from a server
+                        // Another user's position report: how many there are sets how far apart we all load.
+                        if (!string.IsNullOrEmpty(ev.Endpoint) && ev.Type.StartsWith("a-", StringComparison.Ordinal) && ev.Uid != _registeredUid && ev.Uid != ClientUid()) _pace.Heard(ev.Uid);
+                        if (ev.IsDelete) Unwait(ev.DeleteTarget);   // deleted by someone else: not to be stored after all
                         Interlocked.Increment(ref Received);
                         _store.Apply(ev, FeedRole.Team, fromServer: true);
                     }
@@ -360,7 +377,8 @@ namespace ArmaTakMap
         void WriteLoop(Stream s)
         {
             var lastPing = DateTime.UtcNow;
-            while (_running && Connected)
+            // A writer left over from a dropped connection must not take what is meant for the next one, or close it.
+            while (_running && Connected && ReferenceEquals(_stream, s))
             {
                 string xml;
                 // Every 15 s, busy or not: an unanswered ping is how a server that has stopped working shows.
@@ -370,6 +388,7 @@ namespace ArmaTakMap
                     lastPing = DateTime.UtcNow;
                 }
                 else if (!_outbox.TryTake(out xml, 1000)) continue;
+                if (!ReferenceEquals(_stream, s)) { if (xml != null) _outbox.TryAdd(xml); return; }
                 if (xml == null) { try { _tcp?.Close(); } catch { } return; }   // SendSelf: connect again
                 try
                 {
@@ -378,7 +397,7 @@ namespace ArmaTakMap
                     s.Flush();
                     Interlocked.Increment(ref Sent);
                 }
-                catch { Connected = false; try { _tcp?.Close(); } catch { } return; }
+                catch { if (ReferenceEquals(_stream, s)) { Connected = false; try { _tcp?.Close(); } catch { } } return; }
             }
         }
 
@@ -398,16 +417,23 @@ namespace ArmaTakMap
 
 
         /// <summary>
-        /// Data Sync: every 30 s (and when the server says a mission changed) lists the missions this
-        /// account can see, subscribes to each, and loads what is in them, so graphics built before a
-        /// session show up for everyone who joins later. They stay until removed from the mission.
+        /// Data Sync: lists the missions this account can see, subscribes to each, and loads what is in them, so
+        /// graphics built before a session show up for everyone who joins later. They stay until removed from the
+        /// mission. <see cref="MissionPace"/> says when: now and then, after a connection and after the server says a
+        /// mission changed, each copy at its own time so that the server is not asked by everybody at once.
         /// </summary>
         void MissionLoop(TakServerProfile p, Stream mine)
         {
             string baseUrl = $"https://{p.Host}:{p.MissionPort}/Marti/api";
+            if (MissionStatus == "") MissionStatus = "Data Sync: loading shortly";
             // Each connection has its own loop: one left over from a dropped connection ends here.
             while (_running && Connected && Profile == p && ReferenceEquals(_stream, mine))
             {
+                // Short steps: the time it is due moves as others are heard.
+                if (!_pace.Due(DateTime.UtcNow)) { _missionPoke.WaitOne(500); continue; }
+                _pace.LookStarted(DateTime.UtcNow);
+                bool ok = false;
+                string registered = _registeredUid;
                 try
                 {
                     var names = TakFraming.MissionNames(Marti("GET", baseUrl + "/missions", null));
@@ -430,6 +456,8 @@ namespace ArmaTakMap
                                 lock (_subscribed) if (ReferenceEquals(_stream, mine)) _subscribed[name] = uid;
                             }
                             catch (IOException ex) { refused = ex.Message; }   // tried again next time
+                        // Before the mission is read, so that the answer can have them already.
+                        if (name == PublishMission) SendWaiting(mine, name);
                         var events = CotParser.Parse(Marti("GET", baseUrl + "/missions/" + esc + "/cot", null))
                             .Where(e => !e.Type.StartsWith("y-a-", StringComparison.Ordinal) && !e.IsChat && !e.IsDelete).ToList();
                         // Deleted here while the server was out of reach, or its removal failed: it stays off the map
@@ -448,6 +476,7 @@ namespace ArmaTakMap
                     MissionStatus = names.Count == 0 ? "No Data Sync missions for this account."
                         : $"Data Sync: {string.Join(", ", names)} ({items} items)" + (PublishMission != null ? $"; your markers go into {PublishMission}" + (_registeredUid == null ? " once the server has your position" : "") : "")
                         + (refused != null ? "; " + refused : "");
+                    ok = true;
                 }
                 catch (Exception ex)
                 {
@@ -455,15 +484,41 @@ namespace ArmaTakMap
                     if (ReferenceEquals(_stream, mine))
                         if ((ex as WebException)?.Status == WebExceptionStatus.Timeout) DataSyncTimeouts++; else DataSyncTimeouts = 0;
                 }
-                if (!ReferenceEquals(_stream, mine)) break;   // the poke is for the next connection's loop
-                _missionPoke.WaitOne(30000);
+                if (!_running || Profile != p || !ReferenceEquals(_stream, mine)) break;   // the pace is the next connection's now
+                _pace.Looked(DateTime.UtcNow, ok);
+                if (ok && LookAgain(registered)) _pace.Hurry();
             }
         }
+
+        void HurryLook() { _pace.Hurry(); _missionPoke.Set(); }
+
+        /// <summary>Our uid was registered while the look ran, and it subscribed under another one or left marks waiting.
+        /// Only then: a subscription the server refuses is not asked for again at once.</summary>
+        bool LookAgain(string before)
+        {
+            string me = _registeredUid;
+            if (me == null || me == before) return false;
+            lock (_subscribed) if (_subscribed.Values.Any(u => u != null && u != me)) return true;
+            lock (_waiting) return _waiting.Count > 0 && WhyNotShared(PublishMission) == null;
+        }
+
+        /// <summary>Stores the waiting marks in the mission, once we have joined it. What can't be queued stays.</summary>
+        void SendWaiting(Stream mine, string mission)
+        {
+            lock (_waiting)
+            {
+                if (!ReferenceEquals(_stream, mine) || WhyNotShared(mission) != null) return;
+                _waiting.RemoveAll(w => Send(TakFraming.ToMission(w.Xml, mission)));
+            }
+        }
+
+        void Unwait(string uid) { lock (_waiting) _waiting.RemoveAll(w => w.Uid == uid); }
 
         /// <summary>Removes a marker or shape from the mission it went into (the live delete goes over the stream).</summary>
         public void RemoveFromMission(string uid)
         {
             if (string.IsNullOrEmpty(uid)) return;
+            Unwait(uid);
             Remember(uid, true);   // also when out of reach: the next look at the missions sees to it
             var p = Profile; string m = PublishMission;
             if (!Connected || p == null || m == null) return;
@@ -522,6 +577,13 @@ namespace ArmaTakMap
             {
                 int sent = 0, stored = 0;
                 string why = null;
+                // Publishing right after a connection: join now rather than send the package live only.
+                if (_registeredUid != null && _pace.FirstPending && WhyNotShared(mission) != null)
+                {
+                    HurryLook();
+                    var join = DateTime.UtcNow.AddSeconds(20);
+                    while (Connected && _pace.FirstPending && WhyNotShared(mission) != null && DateTime.UtcNow < join) Thread.Sleep(50);
+                }
                 foreach (var xml in cot)
                 {
                     string not = WhyNotShared(mission);
@@ -551,7 +613,7 @@ namespace ArmaTakMap
                     }
                     catch (Exception ex) { result += $"; the file could not be added ({ex.Message})"; }
                 }
-                _missionPoke.Set();
+                HurryLook();
                 done?.Invoke(result + ".");
             }) { IsBackground = true, Name = "takserver-publish" };
             th.Start();
@@ -572,16 +634,36 @@ namespace ArmaTakMap
 
         /// <summary>
         /// Queues a marker or shape. While a mission is picked and can take it, it is also stored there (late joiners get
-        /// it) and <paramref name="mission"/> names it; otherwise it goes live only and that is null.
+        /// it) and <paramref name="mission"/> names it; otherwise it goes live only and that is null. Placed before the
+        /// first look at the missions of a connection, it goes live now and into the mission once we have joined it,
+        /// and <paramref name="mission"/> names it already.
         /// </summary>
         public bool SendShared(string xml, out string mission)
         {
-            mission = PublishMission;
-            if (WhyNotShared(mission) != null) mission = null;
-            if (mission != null) Wanted(xml);
-            bool sent = Send(mission == null ? xml : TakFraming.ToMission(xml, mission));
-            if (!sent) mission = null;
-            return sent;
+            var m = EventUidRx.Match(xml ?? "");
+            string uid = m.Success ? WebUtility.HtmlDecode(m.Groups[1].Value) : null;
+            lock (_waiting)
+            {
+                mission = PublishMission;
+                int at = uid == null ? -1 : _waiting.FindIndex(w => w.Uid == uid);
+                if (at >= 0) _waiting[at] = (uid, xml);   // only the latest is stored, however this one goes
+                bool join = WhyNotShared(mission) != null;
+                if (join && uid != null && Connected && _registeredUid != null && mission != null
+                    && (at >= 0 || _pace.FirstPending && _waiting.Count < MaxWaiting))
+                {
+                    if (!Send(xml)) { mission = null; return false; }
+                    if (at < 0) _waiting.Add((uid, xml));
+                    Wanted(xml);
+                    HurryLook();
+                    return true;
+                }
+                if (join) mission = null;
+                if (mission != null) Wanted(xml);
+                bool sent = Send(mission == null ? xml : TakFraming.ToMission(xml, mission));
+                if (!sent) mission = null;
+                else if (mission != null && at >= 0) _waiting.RemoveAt(at);
+                return sent;
+            }
         }
 
         public bool SendShared(string xml) => SendShared(xml, out _);

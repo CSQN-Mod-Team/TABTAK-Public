@@ -36,9 +36,12 @@ namespace ArmaTakMap
             int slash = rest.IndexOfAny(new[] { '/', '?' });
             string path = slash < 0 ? "/" : rest.Substring(slash);
             if (path[0] == '?') path = "/" + path;
+            // The read login goes in the header, as the player sends it, never in the address.
+            string auth = f.Login.Length == 0 ? "" : "Authorization: Basic "
+                + Convert.ToBase64String(Encoding.UTF8.GetBytes(Uri.UnescapeDataString(f.Login.Contains(":") ? f.Login : f.Login + ":"))) + "\r\n";
             string request = rtsp
-                ? "DESCRIBE " + url + " RTSP/1.0\r\nCSeq: 1\r\nUser-Agent: TABTAK\r\nAccept: application/sdp\r\n\r\n"
-                : "GET " + path + " HTTP/1.1\r\nHost: " + f.Address + ":" + port + "\r\nUser-Agent: TABTAK\r\nAccept: */*\r\nConnection: close\r\n\r\n";
+                ? "DESCRIBE " + url + " RTSP/1.0\r\nCSeq: 1\r\nUser-Agent: TABTAK\r\nAccept: application/sdp\r\n" + auth + "\r\n"
+                : "GET " + path + " HTTP/1.1\r\nHost: " + f.Address + ":" + port + "\r\nUser-Agent: TABTAK\r\nAccept: */*\r\n" + auth + "Connection: close\r\n\r\n";
             try
             {
                 using (var client = new TcpClient())
