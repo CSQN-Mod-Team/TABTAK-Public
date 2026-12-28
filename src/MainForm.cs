@@ -1020,6 +1020,7 @@ namespace ArmaTakMap
                 _dirty = true; ShowPage("settings");
             });
             Side.Text("TABTAK draws the pointer itself, because the tablet's own pointer is hidden behind Windows apps. Auto shows it only where you can't see the Windows pointer.", Color.Gray, 12);
+            if (_settings.Chat) AddMessageSoundSetting();
             Side.Heading("Docked tablet");
             Side.Button("Stay on me when docked: " + (_settings.DockedFollow ? "on" : "off"), () =>
             {
@@ -1537,6 +1538,7 @@ namespace ArmaTakMap
             {
                 string conv = m.Conversation;
                 NoteNineLineReply(m);
+                MessageSound.Received(_settings.MessageSound);
                 if (_page == "conv:" + conv) return; // already reading it
                 _map.Toast = m.Group == null ? $"{m.From}: {m.Text}" : m.Notice ? $"{m.Group}: {m.Text}" : $"{m.From} to {m.Group}: {m.Text}";
                 _map.ToastUntil = DateTime.UtcNow.AddSeconds(8);
