@@ -1,5 +1,5 @@
 <!-- kind: fix -->
-<!-- files: src/MapView.cs, src/MapPictures.cs, src/MapScreen.cs, src/MainForm.cs, src/SidePanel.cs, src/ChatGroupsUi.cs, src/EmergencyUi.cs, src/NineLineTool.cs, src/Geo.cs, src/Settings.cs, src/MapBar.cs, src/OwnMarker.cs, src/PageBack.cs, tests/ReleaseCheck/UiFixChecks.cs, tests/ReleaseCheck/Program.cs -->
+<!-- files: src/MapView.cs, src/MapPictures.cs, src/MapScreen.cs, src/MainForm.cs, src/SidePanel.cs, src/ChatGroupsUi.cs, src/EmergencyUi.cs, src/NineLineTool.cs, src/Geo.cs, src/Settings.cs, src/MapBar.cs, src/OwnMarker.cs, src/PageBack.cs, tests/ReleaseCheck/UiMapChecks.cs, tests/ReleaseCheck/UiPanelChecks.cs, tests/ReleaseCheck/Program.cs -->
 - **Docked small, the top bar keeps the tools you need.** Maps, Contacts, Chat, Drop marker and Emergency stay; Labels, Trails and Network make room. New messages show on the menu button when Chat has no room.
 - **Alerts and messages no longer cover your own position** when TABTAK is docked small, and the position box there no longer repeats your grid.
 - **A tapped item stays in sight** when its panel opens. When the map is locked to you, an arrow at the edge points to it.

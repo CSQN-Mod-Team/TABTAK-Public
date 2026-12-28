@@ -3408,6 +3408,9 @@ static partial class Program
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "takwarning") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); TakWarningChecks(); return; }
         // TABTAK_GATE_ONLY=routes runs just the route checks.
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "routes") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); RouteChecks(); return; }
+        // TABTAK_GATE_ONLY=uimap, uipanel: the small UI fixes of the map screen, and of the side panel.
+        if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "uimap") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); UiMapChecks(); return; }
+        if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "uipanel") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); UiPanelChecks(); return; }
         // TABTAK_GATE_ONLY=navmeasure runs just the Navigate and measure checks.
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "navmeasure") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); NavMeasureChecks(); return; }
 
@@ -3872,6 +3875,7 @@ static partial class Program
         VehicleSymbolChecks();
         NavMeasureChecks();
         RouteChecks();   // routes: drawing, sending, following
+        UiMapChecks(); UiPanelChecks();
         PlacedByChecks();
         RepaintChecks();
         ManualPositionChecks();
