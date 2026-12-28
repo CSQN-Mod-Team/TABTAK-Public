@@ -37,6 +37,7 @@ TABTAK brings no map server, account or terrain heights. A plugin can (`provides
 | Checklists (ExCheck on the TAK Server) | `ExCheck` (the calls and the XML), `ExCheckUi` (the pages), `ExCheckTable` (the table) |
 | Maps | `MapSync`, `OnlineTiles`, `MbTiles`, `GeoRaster`, `Terrain`, `OtherTerrains` |
 | Routes | `Route` (CoT and following), `RouteUi` (the tool and pages), `MapRoute` (drawing) |
+| Tap menu | `TapMenu` (the ring, row and list, drawing and taps), `TapMenuUi` (which actions an item has) |
 | Heights | `TerrainElevation`, `CombinedElevation`, `Geoid` |
 | Coordinates and grids | `Geo`, `MgrsGrid`, `GarsGrid`, `Magnetic` |
 | Symbols | `Symbols`, `TacticalGraphics`, `TeamDots`, `Iconsets`, `ArmaIcons` |

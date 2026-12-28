@@ -36,7 +36,7 @@ namespace ArmaTakMap
             else if (action == "message") Slot("action", "chat", "Message", write);
             else if (action == "nine") Slot("action", "nineline", "9-line", brief);
 
-            if (!self) Slot("measure", "rangebearing", "Range & bearing from here", () => MeasureFrom(at()));
+            if (!self) Slot("measure", "rangebearing", "Measure from here", () => MeasureFrom(at()));
             // Docked and held on yourself, the map could not go there.
             if (!_map.Docked && !ev.NoPosition) Slot("centre", "locate", "Centre on map", () =>
             {

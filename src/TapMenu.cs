@@ -202,9 +202,10 @@ namespace ArmaTakMap
             TapCentre = at;
             var slots = SlotsNow(_tap.Items);
             var own = RectangleF.Empty;
-            if (me != null) { var m = View.ToScreen(me.Event.Lat, me.Event.Lon); own = new RectangleF(m.X - S(15), m.Y - S(15), S(30), S(30)); }
+            if (me != null) { var m = View.ToScreen(me.Event.Lat, me.Event.Lon); own = new RectangleF(m.X - S(14), m.Y - S(14), S(28), S(28)); }
 
-            using (var f = new Font("Segoe UI", S(13.5f), FontStyle.Bold, GraphicsUnit.Pixel))
+            // Smaller on a low map, so the pill more often fits beside your own position.
+            using (var f = new Font("Segoe UI", S(Height < S(260) ? 12 : 13.5f), FontStyle.Bold, GraphicsUnit.Pixel))
             using (var fmt = new StringFormat(StringFormat.GenericTypographic) { FormatFlags = StringFormatFlags.NoWrap | StringFormatFlags.NoClip | StringFormatFlags.MeasureTrailingSpaces })
             {
                 float Wide(string s) => g.MeasureString(s, f, 2000, fmt).Width;
@@ -317,7 +318,7 @@ namespace ArmaTakMap
         {
             var off = TapKeepOff();
             var map = new RectangleF(S(3), S(3), VW - S(6), Height - S(6));
-            var item = new RectangleF(at.X - S(12), at.Y - S(12), S(24), S(24));
+            var item = new RectangleF(at.X - S(17), at.Y - S(17), S(34), S(34));
             float d = S(TapSlotSize), radius = S(TapRadius);
             // An item that is off the map: the search starts at the edge.
             var start = new PointF(Math.Max(0, Math.Min(VW, at.X)), Math.Max(0, Math.Min(Height, at.Y)));

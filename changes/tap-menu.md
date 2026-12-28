@@ -1,3 +1,10 @@
 <!-- kind: feature -->
-<!-- files: src/TapMenu.cs, src/TapMenuUi.cs, src/MapView.cs, src/MainForm.cs, src/Settings.cs, src/Icons.cs, src/SettingsPages.cs, docs/ARCHITECTURE.md, tests/ReleaseCheck/TapMenuChecks.cs, tests/ReleaseCheck/Program.cs -->
-- **Tap menu.** Tap something on the map and a ring of buttons opens around it, as on a phone with ATAK: Details, Navigate to, Message or 9-line, Range & bearing, Centre and More. Your own marks have Delete there. Where several things lie on each other, you pick from a short list first. On the docked R25 the buttons are one row. Settings can bring back the old way, where a tap opens the details.
+<!-- files: src/TapMenu.cs, src/TapMenuUi.cs, src/MapView.cs, src/MainForm.cs, src/AskUi.cs, src/Settings.cs, src/Icons.cs, docs/ARCHITECTURE.md, tests/ReleaseCheck/TapMenuChecks.cs, tests/ReleaseCheck/Program.cs -->
+- **Tap menu.** A tap on something on the map now opens a ring of buttons around it instead of its details page: Details,
+  Navigate to, Video, Message or 9-line, Measure from here, Centre on map, and More. Your own marks have a red Delete,
+  which asks first. A line under the ring gives name, range, bearing and age.
+- Where several things lie on each other, you pick from a short list first. On a small map, such as the docked R25, the
+  buttons are one row along the bottom.
+- A right-click or long press still opens the text list. `TapOpens=details` in `settings.ini` brings back the old way.
+
+New names: tap menu buttons "Details", "Navigate to" / "Stop navigating" (routes: "Follow route" / "Stop following"), "Watch video", "Message", "9-line", "Measure from here" (opens Measure), "Centre on map", "Delete", "More" (lines such as "Message <name>…", "9-line on this…", "Delete…"); setting `TapOpens` in settings.ini only, no Settings row yet.
