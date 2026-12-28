@@ -149,14 +149,12 @@ namespace ArmaTakMap
             if (_installing)
             {
                 Side.Text("You can keep using TABTAK. Nothing changes until the download is checked.", Color.Gray, 12);
-                Side.Button("< Back to Settings", () => ShowPage("settings"));
                 return;
             }
             if (_installed != null)
             {
                 Side.Button("Restart TABTAK now", () => { RestartInto = _installed; RestartWatch = !_wentBack; Close(); }, accent: true);
                 Side.Text("In the Rabbit Field Tablet, close TABTAK and open it again from the tablet instead. Your settings, markers, maps and plugins are kept.", Color.Gray, 12);
-                Side.Button("< Back to Settings", () => ShowPage("settings"));
                 return;
             }
             if (newer)
@@ -194,7 +192,6 @@ namespace ArmaTakMap
                 Side.Button(_goBackAsked ? "Tap again to go back to " + before : "Go back to " + before, () => GoBackAVersion(before));
                 Side.Text("Puts back the TABTAK you had before the last update. Your settings and plugins stay.", Color.Gray, 12);
             }
-            Side.Button("< Back to Settings", () => ShowPage("settings"));
         }
     }
 }

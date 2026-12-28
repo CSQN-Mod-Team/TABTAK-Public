@@ -40,7 +40,7 @@ namespace ArmaTakMap
             _settings.UsageData = on ? "on" : "off"; _settings.Save();
             AppLog.Info("Anonymous usage data " + _settings.UsageData);
             if (on) StartUsage(false); else { _usageOn = false; _usage.Stop(); }
-            if (_map.Popup != null && _map.Popup.Question) _map.Popup = null;
+            if (_map.Popup != null && _map.Popup.Question && _map.Popup != _ask) _map.Popup = null;
             _dirty = true;
             if (_page == "usage" || _page == "settings") ShowPage(_page);
         }
@@ -121,7 +121,6 @@ namespace ArmaTakMap
                 Side.Heading("Today so far, as it will be sent");
                 Side.Text(_usage.Today.Json().Replace(",\"", ", \""), Color.Gray, 12);
             }
-            Side.Button("Back to Settings", () => ShowPage("settings"));
         }
 
         static string UsageHost => Uri.TryCreate(Usage.Url, UriKind.Absolute, out var u) ? u.Host : "";

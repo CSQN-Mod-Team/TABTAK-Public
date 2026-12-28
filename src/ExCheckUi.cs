@@ -75,7 +75,6 @@ namespace ArmaTakMap
         DateTime _exAsked;
         bool _exBusy;
         int _exVersion;
-        string _exArmed;                 // the delete button that has been tapped once
 
         IExCheckServer ExServer => _exStandIn ?? (IExCheckServer)_tak;
         bool ExReady => _exStandIn != null || (_settings.TakServer && _tak.Connected);
@@ -151,7 +150,7 @@ namespace ArmaTakMap
 
         void ExOpen(string page)
         {
-            _exAsked = DateTime.MinValue; _exBusy = false; _exError = null; _exArmed = null;
+            _exAsked = DateTime.MinValue; _exBusy = false; _exError = null;
             ShowPage(page);
         }
 
@@ -221,7 +220,6 @@ namespace ArmaTakMap
                 Side.Button("Add a template from a file…", ExAddTemplate);
                 Side.Text("A spreadsheet saved as CSV, its first row naming the columns (such as Condition, Time (L) NLT, HH, Originator, Net), or a text file with one task on each line. Everyone in your groups can use it.", Color.Gray, 12);
             }
-            Side.Button("◀ Checklists", () => ExOpen("excheck"));
         }
 
         void ExTemplatePage(string uid)
@@ -230,7 +228,6 @@ namespace ArmaTakMap
             if (t == null)
             {
                 Side.Text(_exTemplates == null ? "Reading the template…" : "That template is gone.", Color.Gray);
-                Side.Button("◀ Templates", () => ExOpen("excheck-templates"));
                 return;
             }
             Side.Title = t.Title;
@@ -252,14 +249,10 @@ namespace ArmaTakMap
                 else Side.Text("• " + task.Title, Color.Silver, 12);
             if (ExReady && !ExReadOnly)
             {
-                string key = "tpl " + uid;
-                Side.Button(_exArmed == key ? "Tap again to delete it for everyone" : "Delete template…", () =>
-                {
-                    if (_exArmed != key) { _exArmed = key; ShowPage("excheck-tpl:" + uid); return; }
-                    ExRun(server => { server.ExCheckDeleteTemplate(uid); return () => { _exTemplates = null; ExOpen("excheck-templates"); }; });
-                });
+                string name = AskName(t.Title);
+                DangerButton("Delete template…", () => Ask("Delete template " + name + " for everyone?", "It goes from the TAK Server.", "Delete",
+                    () => ExRun(server => { server.ExCheckDeleteTemplate(uid); return () => { _exTemplates = null; ExOpen("excheck-templates"); }; })));
             }
-            Side.Button("◀ Templates", () => ExOpen("excheck-templates"));
         }
 
         void ExChecklistPage(string uid)
@@ -267,7 +260,6 @@ namespace ArmaTakMap
             if (!_exOpen.TryGetValue(uid, out var c))
             {
                 if (ExReady && _exError == null) Side.Text("Reading the checklist…", Color.Gray);
-                Side.Button("◀ Checklists", () => ExOpen("excheck"));
                 return;
             }
             Side.Title = c.Title;
@@ -295,15 +287,10 @@ namespace ArmaTakMap
             }
             if (ExReady && !ExReadOnly)
             {
-                string key = "cl " + uid;
-                Side.Button(_exArmed == key ? "Tap again to end it for everyone" : "End this checklist…", () =>
-                {
-                    if (_exArmed != key) { _exArmed = key; _exScroll[uid] = Side.Scroll; ShowPageNow("excheck-cl:" + uid); Side.ToEnd(); return; }
-                    ExRun(server => { server.ExCheckStop(uid); return () => { _exList = null; _exOpen.Remove(uid); ExOpen("excheck"); }; });
-                });
-                if (_exArmed == key) Side.Text("The server deletes the checklist and its ticks. It keeps no copy.", Color.Orange, 12);
+                string name = AskName(c.Title);
+                DangerButton("End this checklist…", () => Ask("End " + name + " for everyone?", "The server deletes the checklist and its ticks. It keeps no copy.", "End",
+                    () => ExRun(server => { server.ExCheckStop(uid); return () => { _exList = null; _exOpen.Remove(uid); ExOpen("excheck"); }; })));
             }
-            Side.Button("◀ Checklists", () => ExOpen("excheck"));
             if (_exScroll.TryGetValue(uid, out float scroll)) { Side.Scroll = scroll; _exScroll.Remove(uid); }
         }
 
@@ -330,7 +317,6 @@ namespace ArmaTakMap
             if (t == null)
             {
                 Side.Text("That task is gone.", Color.Gray);
-                Side.Button("◀ Checklist", () => ExOpen("excheck-cl:" + uid));
                 return;
             }
             Side.Title = "Task";
@@ -378,7 +364,6 @@ namespace ArmaTakMap
                 Side.Button(t.Done ? "Mark not done" : "Mark done", () => ExSave(uid, t, x => x.Done ? x.Reopened() : x.Completed(MyName, DateTime.UtcNow)), true);
             }
             else if (t.Notes.Length > 0) Side.Text("Notes: " + t.Notes);
-            Side.Button("◀ Checklist", () => ExOpen("excheck-cl:" + uid));
         }
 
         /// <summary>

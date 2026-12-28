@@ -64,7 +64,7 @@ static partial class Program
             Map.Store.Self.Event is CotEvent me && me.Type == "a-f-G-U-C-R" && me.SymbolWords == "SOF HQ" && me.GroupName == "");
         Check(area, "and on the report to a TAK Server", () => TakFraming.SelfReport(Map.Store.Self.Event, "Me", "1").Contains("<__tabtak_symbol text=\"SOF HQ\"/>"));
         Check(area, "ArmaTAK is told", () => CotWriter.MyIcon("", "", "a-f-F-G").Contains("symbol=\"a-f-F-G\""));
-        Tap(PanelButton("○ Automatic").Rect); Pump(200);
+        Tap(PanelButton("Automatic").Rect); Pump(200);
         Call(Form, "ClosePanel"); Pump(100);
         Map.Store.Clear();
     }

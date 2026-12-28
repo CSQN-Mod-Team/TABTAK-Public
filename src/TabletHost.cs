@@ -59,6 +59,21 @@ namespace ArmaTakMap
 
         // ---------- docked or not ----------
 
+        /// <summary>The overlay has the shape of the R25 phone, not of the tablet.</summary>
+        static bool PhoneShaped(Rectangle box) => box.Width > box.Height * 1.6;
+
+        /// <summary>Whether the tablet around the window is the R25 phone. Null when it can't be told.</summary>
+        public static bool? Phone(IntPtr host)
+        {
+            try
+            {
+                if (KindOf(host) != Kind.Overlay) return null;
+                var box = BoundsOf(host);
+                return box.Width < 50 || box.Height < 50 ? (bool?)null : PhoneShaped(box);
+            }
+            catch { return null; }
+        }
+
         /// <summary>Whether the overlay is where the tablet docks. A pop-out is never docked. Null when it can't be told.</summary>
         public static bool? Docked(IntPtr host)
         {
@@ -69,7 +84,7 @@ namespace ArmaTakMap
                 if (kind != Kind.Overlay) return null;
                 Rectangle game = GameAreaOf(host), box = BoundsOf(host);
                 if (game.Width < 100 || game.Height < 100 || box.Width < 50 || box.Height < 50) return null;
-                bool phone = box.Width > box.Height * 1.6;
+                bool phone = PhoneShaped(box);
                 string record = phone ? "s25_overlay_placement" : "ctab_overlay_placement";
                 bool docked = Near(box, DockedPlace(game, phone, ReadPlace(record + "_docked")), game);
                 var full = ReadPlace(record);

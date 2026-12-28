@@ -413,6 +413,7 @@ namespace ArmaTakMap
         protected override void OnMouseDown(MouseEventArgs e)
         {
             TrackPointer(e.Location);
+            _pressedWhileTyping = Side.Open && Side.Focused != null;
             bool gameTypes = TabletHost.GameKeepsFocus(this);
             if (!gameTypes) Focus();
             _sideDrag = Side.Contains(e.Location) && !OnPopup(e.Location);
@@ -753,7 +754,13 @@ namespace ArmaTakMap
             }
             var near = NearestAt(p);
             if (near == null && PluginTap != null && PluginTap(p, View, _dpi)) return;
-            Select((near ?? MeasureAt(p) ?? RouteAt(p))?.Uid);
+            string pick = (near ?? MeasureAt(p) ?? RouteAt(p))?.Uid;
+            if (_pressedWhileTyping && pick != null)
+            {   // while typing, a tap only marks the item: the page stays
+                SelectedUid = pick; Side.Focused = null; Invalidate();
+                return;
+            }
+            Select(pick);
         }
 
         /// <summary>The nearest contact or marker within reach of a screen point, or null.</summary>
@@ -817,6 +824,7 @@ namespace ArmaTakMap
         public void Select(string uid)
         {
             SelectedUid = uid;
+            _bringIn = uid != null;
             Invalidate();
             SelectionChanged?.Invoke();
         }
@@ -928,6 +936,7 @@ namespace ArmaTakMap
                 if (target != null) { View.CenterLat = target.Lat; View.CenterLon = target.Lon; }
             }
 
+            BringSelectedIn(tracks);
             DrawBase(g);
             if (ScreenMode) { Darken(g, BaseShade); ScreenNames.Clear(); ScreenSymbols.Clear(); _screenNames.Clear(); _blocked.Clear(); }
             if (Layers.Count == 0 && !ShowMgrsGrid && !ShowGarsGrid) DrawGrid(g);
@@ -961,7 +970,7 @@ namespace ArmaTakMap
                 DrawTrack(g, t, now);
             var me = tracks.FirstOrDefault(t => t.Event.Uid == Store?.SelfUid);
             if (!NoNames) DrawNav(g, me, all);
-            if (me != null) DrawSelf(g, me.Event);
+            if (me != null) DrawSelf(g, me);
             DrawAlertMarks(g);
             if (GotoMark != null) DrawGotoMark(g);
             if (ScreenMode) { DrawScreenChrome(g, me, all); g.Restore(mapState); return; }
@@ -974,18 +983,25 @@ namespace ArmaTakMap
             DrawTopBar(g);
             g.SetClip(new Rectangle(0, 0, VW, Height));
             DrawLeftControls(g);
-            if (ShowPanPad) DrawPanPad(g);
-            DrawPositionReadout(g);
-            DrawImageryHint(g);
-            DrawSelfBox(g, me);
-            DrawFilterPill(g);
+            if (ShowPanPad && !CleanDocked) DrawPanPad(g);
+            if (CleanDocked) DrawCleanLine(g, me);
+            else
+            {
+                DrawPositionReadout(g);
+                DrawImageryHint(g);
+                DrawSelfBox(g, me);
+                DrawFilterPill(g);
+            }
             if (!NoNames) DrawNavPills(g, me);
             if (all.Count == 0) DrawHint(g);
             g.SetClip(new Rectangle(0, 0, UW, Height));
             DrawVideo(g);
             g.SetClip(new Rectangle(0, 0, VW, Height));
-            float alertsBottom = NoNames ? 0 : DrawAlertBanners(g);
-            if (!string.IsNullOrEmpty(Warning))
+            bool oneLine = OneLine;
+            DrawEdgeArrow(g, me, tracks);
+            if (oneLine) DrawLine(g);
+            float alertsBottom = NoNames || oneLine ? 0 : DrawAlertBanners(g);
+            if (!oneLine && !string.IsNullOrEmpty(Warning))
                 using (var f = new Font("Segoe UI", S(13), FontStyle.Bold, GraphicsUnit.Pixel))
                 {
                     var sz = g.MeasureString(Warning, f, (int)Math.Max(S(160), VW - S(24)));
@@ -995,6 +1011,11 @@ namespace ArmaTakMap
                 }
             float popupTop = S(62) + alertsBottom + (string.IsNullOrEmpty(Warning) ? 0 : S(34));
             string banner = PlaceAt != null ? PlaceHint : Drawing != null ? Drawing.Hint : (Toast != null && DateTime.UtcNow < ToastUntil && !NoNames ? Toast : null);
+            if (oneLine)
+            {
+                banner = null;   // drawn by DrawLine; a card goes below it, or below the bar
+                popupTop = !LineRect.IsEmpty && LineRect.Y < Height / 2 ? LineRect.Bottom + S(6) : S(50);
+            }
             if (banner != null)
                 using (var f = new Font("Segoe UI", S(14), FontStyle.Bold, GraphicsUnit.Pixel))
                 {
@@ -1086,7 +1107,7 @@ namespace ArmaTakMap
 
         protected override void Dispose(bool disposing)
         {
-            if (disposing) { _base?.Dispose(); _base = null; _baseTimer?.Dispose(); _baseTimer = null; _repaintTimer?.Dispose(); _repaintTimer = null; _holdTimer?.Dispose(); _holdTimer = null; SmoothZoom = false; LetAllPicturesGo(); }
+            if (disposing) { _base?.Dispose(); _base = null; _baseTimer?.Dispose(); _baseTimer = null; _repaintTimer?.Dispose(); _repaintTimer = null; _ageTimer?.Dispose(); _ageTimer = null; _holdTimer?.Dispose(); _holdTimer = null; SmoothZoom = false; LetAllPicturesGo(); }
             base.Dispose(disposing);
         }
 
@@ -1393,15 +1414,20 @@ namespace ArmaTakMap
             DrawLabel(g, "Go to: " + m.Text, p.X + S(24), p.Y - S(8), 255, 0);
         }
 
+        /// <summary>The pill behind the "waiting for ArmaTAK" text, as last drawn.</summary>
+        public RectangleF HintRect { get; private set; }
+
         void DrawHint(Graphics g)
         {
             string msg = Settings.AppTitle + " · waiting for ArmaTAK…\nArmaTAK sends here by itself once the mission starts.\nIf not: ArmaTAK > Connect to tablet map (GNSS port " +
                          (Tag as string ?? "4349 / CoT port 4242") + ")";
-            using (var f = new Font("Segoe UI", 10f))
-            using (var b = new SolidBrush(Color.FromArgb(200, 255, 255, 255)))
+            using (var f = new Font("Segoe UI", S(14), GraphicsUnit.Pixel))
             {
-                var sz = g.MeasureString(msg, f);
-                g.DrawString(msg, f, b, (VW - sz.Width) / 2, Height * 0.35f);
+                var sz = g.MeasureString(msg, f, (int)Math.Max(S(120), VW - S(24)));
+                var r = new RectangleF((VW - sz.Width) / 2 - S(8), Height * 0.35f - S(5), sz.Width + S(16), sz.Height + S(10));
+                HintRect = r;
+                using (var path = RoundRect(r, S(6))) using (var b = new SolidBrush(Color.FromArgb(217, 12, 24, 30))) g.FillPath(b, path);
+                g.DrawString(msg, f, Brushes.White, new RectangleF(r.X + S(8), r.Y + S(5), sz.Width + S(2), sz.Height));
             }
         }
 
@@ -1742,45 +1768,6 @@ namespace ArmaTakMap
             return true;
         }
 
-        void DrawSelf(Graphics g, CotEvent e)
-        {
-            var p = View.ToScreen(e.Lat, e.Lon);
-            float r = S(8);
-            if (ShowTeamDots && !ShowOwnSymbol && TeamDots.TryRgb(e.TeamOrDot, out _))
-            {   // our own team dot, with the red ring that says it is you
-                r = S(DotRadius);
-                if (!e.ManualFix && !double.IsNaN(e.Course)) DrawHeading(g, p, e.Course, r * 2.6f, Color.White);
-                DrawTeamDot(g, e, p, 255);
-                using (var ring = new Pen(Color.FromArgb(230, 40, 40), S(3))) g.DrawEllipse(ring, p.X - r - S(2), p.Y - r - S(2), (r + S(2)) * 2, (r + S(2)) * 2);
-                if (ScreenMode) { ScreenSelf(e, p); return; }
-                if (ShowLabels) DrawLabel(g, e.DisplayName, p.X + r * 1.8f, p.Y - S(7), 255, 0);
-                return;
-            }
-            if (e.ManualFix || ShowOwnSymbol)
-            {   // our 2525C symbol, with the red edge that says it is you. With no GPS, set by hand, it is the HQ symbol.
-                r = S(21);
-                using (var edge = new Pen(Color.FromArgb(230, 40, 40), S(3))) g.DrawRectangle(edge, p.X - r, p.Y - S(15), r * 2, S(30));
-                DrawUnitSymbol(g, e, p, S(11), 255);
-                if (!e.ManualFix && !double.IsNaN(e.Course)) DrawHeading(g, p, e.Course, S(30), Color.White);
-                if (ScreenMode) { ScreenSelf(e, p); return; }
-                if (ShowLabels) DrawLabel(g, e.DisplayName, p.X + r + S(5), p.Y - S(7), 255, 0);
-                return;
-            }
-            if (!double.IsNaN(e.Course)) DrawHeading(g, p, e.Course, r * 3, Color.White);
-            using (var ring = new Pen(Color.FromArgb(230, 40, 40), S(3)))
-            using (var fill = new SolidBrush(Color.FromArgb(40, 110, 255)))
-            {
-                g.FillEllipse(fill, p.X - r, p.Y - r, r * 2, r * 2);
-                g.DrawEllipse(ring, p.X - r - S(2), p.Y - r - S(2), (r + S(2)) * 2, (r + S(2)) * 2);
-            }
-            if (ScreenMode)
-            {   // a white rim: yourself stands out on a small screen
-                using (var rim = new Pen(Color.White, S(1.6f))) g.DrawEllipse(rim, p.X - r - S(4), p.Y - r - S(4), (r + S(4)) * 2, (r + S(4)) * 2);
-                ScreenSelf(e, p); return;
-            }
-            if (ShowLabels) DrawLabel(g, e.DisplayName, p.X + r * 1.8f, p.Y - S(7), 255, 0);
-        }
-
         // Labels are queued while symbols are drawn, then placed in priority order so they don't overlap.
         /// <summary>The labels queued in the last paint (for the release check).</summary>
         public string[] LastLabels = new string[0];
@@ -1927,11 +1914,6 @@ namespace ArmaTakMap
             return n;
         }
 
-        /// <summary>The pinned tools the top bar shows while the side panel is open. A narrow window has no room for
-        /// them all, and then the first ones are left off.</summary>
-        public List<string> ToolsOnBarBesidePanel() =>
-            TopTools.Skip(TopTools.Count - BarRoom(Math.Max(1, Width - OpenSideWidth))).Select(t => t.Id).ToList();
-
         void DrawTopBar(Graphics g)
         {
             float size = B(46), gap = B(10), y = B(8);
@@ -1939,12 +1921,14 @@ namespace ArmaTakMap
             // Menu button, far right.
             var menu = new RectangleF(x, y, size, size);
             Icons.Draw(g, "menu", RectangleF.Inflate(menu, -B(8), -B(8)), Chrome, B(3.2f));
+            var shown = BarTools(UW);
+            DrawMenuBadge(g, menu, shown);
             _buttons.Add((TapArea(menu, 46, 10), "menu"));
             x -= size + gap;
             // Pinned tools right to left, in reverse so the first pinned is leftmost.
-            for (int i = TopTools.Count - 1, first = TopTools.Count - BarRoom(UW); i >= first; i--)
+            for (int i = shown.Count - 1; i >= 0; i--)
             {
-                var t = TopTools[i];
+                var t = shown[i];
                 var r = new RectangleF(x, y, size, size);
                 bool on = t.IsActive?.Invoke() ?? false;
                 bool sos = t.Glyph == "emergency";   // v0.9.32: the emergency tool is red, and fills red while an alert is out
@@ -1952,17 +1936,7 @@ namespace ArmaTakMap
                     using (var b = new SolidBrush(sos ? Color.FromArgb(AlertPhase ? 230 : 140, 200, 30, 30) : Color.FromArgb(90, 40, 200, 70)))
                     using (var path = RoundRect(r, B(8))) g.FillPath(b, path);
                 Icons.Draw(g, t.Glyph, RectangleF.Inflate(r, -B(7), -B(7)), sos && !on ? Color.FromArgb(255, 80, 80) : Chrome, B(2.6f));
-                int badge = t.Badge?.Invoke() ?? 0;
-                if (badge > 0)
-                    using (var f = new Font("Segoe UI", B(11), FontStyle.Bold, GraphicsUnit.Pixel))
-                    {
-                        string txt = badge > 99 ? "99+" : badge.ToString();
-                        var bs = g.MeasureString(txt, f);
-                        float bw = Math.Max(B(18), bs.Width + B(6));
-                        var br = new RectangleF(r.Right - bw + B(4), r.Y - B(2), bw, B(18));
-                        using (var path = RoundRect(br, B(9))) using (var bb = new SolidBrush(Color.FromArgb(220, 40, 40))) g.FillPath(bb, path);
-                        g.DrawString(txt, f, Brushes.White, br.X + (bw - bs.Width) / 2, br.Y + (br.Height - bs.Height) / 2);
-                    }
+                DrawBadge(g, r, t.Badge?.Invoke() ?? 0);
                 _buttons.Add((TapArea(r, 46, 10), "tool:" + t.Id));
                 x -= size + gap;
             }
@@ -1977,18 +1951,26 @@ namespace ArmaTakMap
             {
                 void Circle(RectangleF r) { g.FillEllipse(bg, r); g.DrawEllipse(halo, r); g.DrawEllipse(ring, r); }
                 var north = new RectangleF(x, y, d, d);
-                Circle(north);
-                Icons.Draw(g, "north", RectangleF.Inflate(north, -B(9), -B(9)), Color.FromArgb(230, 40, 40), B(2));
-                _buttons.Add((TapArea(north, 48), "north"));
+                if (!CleanDocked)   // the clear view has no north button: it does nothing
+                {
+                    Circle(north);
+                    Icons.Draw(g, "north", RectangleF.Inflate(north, -B(9), -B(9)), Color.FromArgb(230, 40, 40), B(2));
+                    _buttons.Add((TapArea(north, 48), "north"));
+                }
 
-                var loc = new RectangleF(x, y + d + B(12), d, d);
-                if (FollowSelf) using (var on = new SolidBrush(Color.FromArgb(120, 40, 200, 70))) g.FillEllipse(on, loc);
-                Circle(loc);
-                Icons.Draw(g, "locate", RectangleF.Inflate(loc, -B(10), -B(10)), Chrome, B(2.4f));
-                _buttons.Add((TapArea(loc, 48), "self"));
+                // In the clear view locate is there only while the map is not on you, under the zoom pill.
+                var loc = new RectangleF(x, CleanDocked ? y + d * 2 + B(12) : y + d + B(12), d, d);
+                if (!CleanDocked || !FollowSelf)
+                {
+                    if (FollowSelf) using (var on = new SolidBrush(Color.FromArgb(120, 40, 200, 70))) g.FillEllipse(on, loc);
+                    Circle(loc);
+                    Icons.Draw(g, "locate", RectangleF.Inflate(loc, -B(10), -B(10)), Chrome, B(2.4f));
+                    _buttons.Add((TapArea(loc, 48), "self"));
+                }
 
                 // Zoom pill
-                var pill = Low ? new RectangleF(north.Right + B(12), y, d, d * 2) : new RectangleF(x, loc.Bottom + B(12), d, d * 2);
+                var pill = CleanDocked ? new RectangleF(x, y, d, d * 2)
+                    : Low ? new RectangleF(north.Right + B(12), y, d, d * 2) : new RectangleF(x, loc.Bottom + B(12), d, d * 2);
                 using (var path = RoundRect(pill, d / 2))
                 {
                     g.FillPath(bg, path); g.DrawPath(halo, path); g.DrawPath(ring, path);
@@ -2266,7 +2248,7 @@ namespace ArmaTakMap
                 var sz = g.MeasureString(text, f);
                 // Under the zoom pill, or under the pan pad when it is drawn.
                 float top = ShowPanPad && PanPadFits ? PanPadBottom + B(12) : ZoomPillBottom + B(14);
-                if (Low) top = B(62);   // beside the zoom pill, under the top bar
+                if (Low) top = OneLine && LineWaiting ? B(58) + S(30) : B(62);   // beside the zoom pill, under the top bar
                 var r = new RectangleF(B(Low ? 130 : 10), top, B(24) + sz.Width + B(12), Math.Max(B(30), sz.Height + B(10)));
                 using (var path = RoundRect(r, r.Height / 2))
                 using (var b = new SolidBrush(Color.FromArgb(215, 90, 60, 0)))
@@ -2304,7 +2286,8 @@ namespace ArmaTakMap
                 var sz = g.MeasureString(text, f);
                 var r = new RectangleF(S(10), Height - S(62), sz.Width + S(14), sz.Height + S(6));
                 // No room beside your own position's box (a panel is open on the phone): only that box is drawn.
-                if (Store?.Self != null && r.Right > VW - SelfBoxWidth(g, SelfBoxLines(Store.Self)) - S(10)) return;
+                _gridPill = true;
+                if (Store?.Self != null && r.Right > VW - SelfBoxWidth(g, SelfBoxLines(Store.Self)) - S(10)) { _gridPill = false; return; }
                 using (var path = RoundRect(r, S(6))) using (var b = new SolidBrush(PillBg)) g.FillPath(b, path);
                 g.DrawString(text, f, Brushes.White, r.X + S(7), r.Y + S(3));
                 if (GotoClicked != null) _buttons.Add((Rectangle.Round(r), "goto"));   // v0.9.33: tap the grid to type one
@@ -2328,6 +2311,9 @@ namespace ArmaTakMap
             return new[] { 1, 2, 5, 10 }.Select(k => k * pow).Last(v => v <= target);
         }
 
+        /// <summary>What the scale bar says (for the release check).</summary>
+        public string ScaleText { get; private set; }
+
         void DrawScaleBar(Graphics g, float x, float y)
         {
             double mpp = View.MetersPerPixel;
@@ -2342,7 +2328,7 @@ namespace ArmaTakMap
                     g.DrawLine(pn, x, y - S(8), x, y); g.DrawLine(pn, x + len, y - S(8), x + len, y);
                 }
             }
-            string label = GeoMath.FormatDistance(nice);
+            string label = ScaleText = nice < 1000 ? $"{nice:0} m" : $"{nice / 1000:0} km";   // a round number: no decimals
             using (var f = new Font("Segoe UI", S(12), FontStyle.Bold, GraphicsUnit.Pixel))
             {
                 var sz = g.MeasureString(label, f);
@@ -2385,6 +2371,9 @@ namespace ArmaTakMap
             }
         }
 
+        /// <summary>The grid pill at the bottom left is drawn.</summary>
+        bool _gridPill;
+
         List<(string text, Color color)> SelfBoxLines(Track me)
         {
             var e = me.Event;
@@ -2402,6 +2391,9 @@ namespace ArmaTakMap
             bool stale = (DateTime.UtcNow - me.ReceivedUtc).TotalSeconds > 10;
             if (Store != null && Store.ManualActive && e.Uid == Store.SelfUid) { lines.RemoveAt(3); lines.Insert(0, ("MANUAL POSITION", Color.Orange)); }   // it has no course or speed
             else if (stale) lines.Insert(0, NoGps);
+            // Docked there is little room: no callsign, and no grid while the pill at the left shows yours.
+            if (_smallButtons && !ScreenMode)
+                lines.RemoveAll(l => l.text.StartsWith("Callsign: ", StringComparison.Ordinal) || FollowSelf && _gridPill && l.text == Mgrs.FromLatLon(e.Lat, e.Lon));
             return lines;
         }
 
@@ -2521,6 +2513,8 @@ namespace ArmaTakMap
         public double Lat = double.NaN, Lon = double.NaN;
         /// <summary>Our own alert (darker red, no ×).</summary>
         public bool Own;
+        /// <summary>Alerts beyond the banners that this one stands for too.</summary>
+        public int More;
         public Action Click;
         /// <summary>The × at the right end: takes the banner down here. Null: no ✕.</summary>
         public Action Dismiss;

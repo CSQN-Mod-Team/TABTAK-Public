@@ -233,7 +233,6 @@ namespace ArmaTakMap
                 int m = i;
                 Side.Button(NineLine.MarkTypes[i], () => { _nl.Mark = m; ShowPage("nineline"); }, _nl.Mark == m, half: true);
             }
-            Side.Button("Back to the 9-line", () => ShowPage("nineline"));
         }
 
         static string NineLineDestName(NineLine n) => string.IsNullOrEmpty(n.DestCallsign) ? n.DestUid : n.DestCallsign;
@@ -268,7 +267,6 @@ namespace ArmaTakMap
             }
             if (list.Count == 0) Side.Text("No friendly aircraft on the map.", Color.Gray, 12);
             Side.Text("A 9-line sent to one aircraft carries its name, so software that passes 9-lines on can tell who it is for, and its chat reply shows on the 9-line page. On a TAK Server only that contact receives it.", Color.Gray, 12);
-            Side.Button("Back to the 9-line", () => ShowPage("nineline"));
         }
 
         /// <summary>A direct chat message from the contact the current 9-line was sent to is its answer: show it on the 9-line page too.</summary>
@@ -303,7 +301,6 @@ namespace ArmaTakMap
             var count = Side.Add(new FieldItem { Value = _nl.MunitionCount.ToString(CultureInfo.InvariantCulture), Numeric = true });
             count.Changed = () => { if (int.TryParse(count.Value, out int v) && v >= 1 && v <= 999) _nl.MunitionCount = v; };
             Side.Button("No munition", () => { _nl.Munition = ""; _nl.MunitionCategory = ""; _nl.MunitionDescription = ""; ShowPage("nineline"); }, string.IsNullOrEmpty(_nl.Munition), half: true);
-            Side.Button("Back to the 9-line", () => ShowPage("nineline"), half: true);
             Side.Text("When the aircraft is picked in BCE, ArmaTAK selects its weapon that matches this munition.", Color.Gray, 12);
         }
 

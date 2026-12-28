@@ -5,7 +5,12 @@ using System.Linq;
 
 namespace ArmaTakMap
 {
-    public class PopupButton { public string Text; public Action Run; }
+    public class PopupButton
+    {
+        public string Text; public Action Run;
+        /// <summary>Red: it deletes.</summary>
+        public bool Danger;
+    }
 
     /// <summary>A warning or question card over the map with buttons (MapView.Popup). It stays until its owner takes it away.</summary>
     public class MapPopup
@@ -16,6 +21,8 @@ namespace ArmaTakMap
         public bool OverPanel;
         /// <summary>A question, not a warning: a "?" in TABTAK's own colour.</summary>
         public bool Question;
+        /// <summary>The user just asked for it, so it shows even while a tap on the map means something else.</summary>
+        public bool Asked;
     }
 
     // Drawn by the map like the rest of the UI: a real window or message box would not show in the Field Tablet.
@@ -27,7 +34,7 @@ namespace ArmaTakMap
         public readonly List<(RectangleF Rect, PopupButton Button)> PopupButtons = new List<(RectangleF, PopupButton)>();
 
         /// <summary>Not while a tap on the map means something (placing, drawing): the card would be in the way.</summary>
-        bool PopupUp => Popup != null && PlaceAt == null && Drawing == null;
+        bool PopupUp => Popup != null && (Popup.Asked || PlaceAt == null && Drawing == null);
         bool PopupOverPanel => PopupUp && Popup.OverPanel && VW < S(260);
         bool OnPopup(Point p) => PopupUp && PopupRect.Contains(p);
 
@@ -77,8 +84,8 @@ namespace ArmaTakMap
                 {
                     var br = new RectangleF(bx, r.Bottom - pad - btnH, bw, btnH);
                     using (var path = RoundRect(br, S(6)))
-                    using (var fill = new SolidBrush(Color.FromArgb(255, 48, 56, 66)))
-                    using (var pen = new Pen(Color.FromArgb(150, 160, 170), S(1))) { g.FillPath(fill, path); g.DrawPath(pen, path); }
+                    using (var fill = new SolidBrush(button.Danger ? Color.FromArgb(255, 150, 25, 25) : Color.FromArgb(255, 48, 56, 66)))
+                    using (var pen = new Pen(button.Danger ? Color.FromArgb(255, 90, 90) : Color.FromArgb(150, 160, 170), S(1))) { g.FillPath(fill, path); g.DrawPath(pen, path); }
                     g.DrawString(button.Text, fb, Brushes.White, br, mid);
                     PopupButtons.Add((br, button));
                     bx += bw + gap;

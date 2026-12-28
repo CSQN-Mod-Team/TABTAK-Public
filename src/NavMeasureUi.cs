@@ -105,7 +105,7 @@ namespace ArmaTakMap
             foreach (var (cname, argb) in MeasureColours)
             {
                 int a = argb;
-                Side.Button(cname, () => { _measure.Argb = a; ShowPageNow("measure"); _map.Invalidate(); }, _measure.Argb == a, half: true);
+                Side.Colour(cname, Color.FromArgb(a), _measure.Argb == a, () => { _measure.Argb = a; ShowPageNow("measure"); _map.Invalidate(); });
             }
             if (Measuring) Side.Button("Stop", EndMeasure);
             Side.Text("Two taps each: where it starts, then how far it reaches. The line shows its bearing and length, the rings their distances (rounded to even steps), the bullseye the bearings around its centre"
