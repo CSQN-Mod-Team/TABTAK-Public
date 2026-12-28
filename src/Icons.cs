@@ -258,6 +258,18 @@ namespace ArmaTakMap
                 case "back":
                     g.DrawLines(p, new[] { P(r, 0.65f, 0.15f), P(r, 0.3f, 0.5f), P(r, 0.65f, 0.85f) });
                     break;
+                case "info": // an "i" in a ring (the tap menu's Details)
+                    g.DrawEllipse(p, r.X + r.Width * 0.04f, r.Y + r.Height * 0.04f, r.Width * 0.92f, r.Height * 0.92f);
+                    g.DrawLine(p, P(r, 0.5f, 0.45f), P(r, 0.5f, 0.74f));
+                    g.DrawLine(p, P(r, 0.5f, 0.26f), P(r, 0.5f, 0.28f));
+                    break;
+                case "navstop": // the Navigate to arrowhead, struck through
+                    g.DrawPolygon(p, new[] { P(r, 0.9f, 0.1f), P(r, 0.62f, 0.9f), P(r, 0.5f, 0.5f), P(r, 0.1f, 0.38f) });
+                    g.DrawLine(p, P(r, 0.08f, 0.08f), P(r, 0.92f, 0.92f));
+                    break;
+                case "more": // three dots
+                    for (int i = 0; i < 3; i++) g.FillEllipse(p.Brush, r.X + r.Width * (0.06f + i * 0.35f), r.Y + r.Height * 0.41f, r.Width * 0.18f, r.Height * 0.18f);
+                    break;
                 default:
                     g.DrawEllipse(p, r);
                     break;

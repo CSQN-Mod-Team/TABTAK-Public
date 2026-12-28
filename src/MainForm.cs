@@ -87,6 +87,7 @@ namespace ArmaTakMap
 
             // v0.9.15: right-click (or long press) on a hostile offers the 9-line.
             _map.ContextItems = ev => WithNavItem(ev, VideoContextItems(ev).Concat(NineLineContextItems(ev) ?? new List<(string Label, Action Run)>()).Concat(PluginContactItems(ev)).ToList());
+            InitTapMenu();
             Side.Back = GoUp;
             InitPageBack();
             Side.Close = ClosePanel;
@@ -324,6 +325,7 @@ namespace ArmaTakMap
             if (_builtPage != page) Side.Scroll = ScrollFor(page);
             string feature = Usage.PageFeature(page);
             if (feature != Usage.PageFeature(_builtPage)) CountUse(feature);
+            if (page != _builtPage) _map.CloseTapMenu();
             _builtPage = page;
             Side.Clear();
             switch (page)
@@ -1830,7 +1832,8 @@ namespace ArmaTakMap
             if (MissionUids.Remove(ev.Uid)) SaveMissionUids();
             _store.Remove(ev.Uid);
             SaveMarkers();
-            _map.Select(null);
+            // Deleted from the tap menu, another item's details stay open.
+            if (_map.SelectedUid == null || _map.SelectedUid == ev.Uid) _map.Select(null);
             _dirty = true;
         }
 

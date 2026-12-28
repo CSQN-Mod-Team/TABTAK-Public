@@ -18,6 +18,7 @@ static partial class Program
         var tabletWas = Directory.Exists(FieldTablet.ManifestDir) ? Snapshot(FieldTablet.ManifestDir) : new Dictionary<string, string>();
         string nameWas = Cfg.ChatName, soundWas = Cfg.MessageSound, readoutWas = Cfg.RangeBearingLabel, pointerWas = Cfg.Pointer, urlWas = Cfg.UpdateUrl;
         bool cleanWas = Cfg.DockedClean;
+        string tapWas = Cfg.TapOpens;
 
         void Resize(int w, int h) { Form.ClientSize = new Size(w, h); Pump(1200); Repaint(); }
         void Docked(int w, int h) { Form.MinimumSize = Size.Empty; DockWatch.HostOf = _ => new IntPtr(4343); Resize(1200, 700); Resize(w, h); }
@@ -93,7 +94,7 @@ static partial class Program
                 "# Own position port", "# Team and markers port", "# Extra ports", "Also listen to TAK SA multicast", "# Chat and markers go to",
                 "# Your name on chat and markers", "Save name", "Apply ports", "Choose top-bar tools", "Pan buttons", "Range & bearing readout",
                 "Bearings", "Map imagery scaling", "Name and symbols", "Icon packs", "Plugins", "Tablet pointer", "Message sound",
-                "Stay on me when docked", "Clear map when the R25 is docked", "Screens inside Arma", "Hold to point", "Auto-publish markers",
+                "Stay on me when docked", "Clear map when the R25 is docked", "Screens inside Arma", "Tap opens", "Hold to point", "Auto-publish markers",
                 "Anonymous usage data", "Share anonymous usage data", "Add to Field Tablet", "Check for updates…", "User manual",
                 "Button guide", "Open the log folder", "Report a bug…", "~ " + Settings.AppTitle + " (TABTAK.exe version", "~ Program: ",
                 "~ Settings file: ", "~ Log: ",
@@ -128,6 +129,15 @@ static partial class Program
             }
             Switch("settings", "Clear map when the R25 is docked", "DockedClean", () => Cfg.DockedClean);
             Choice("settings", "Message sound", 3, () => "MessageSound=" + Cfg.MessageSound);
+            Choice("set-map", "Tap opens", 2, () => "TapOpens=" + Cfg.TapOpens);
+            Open("set-map"); Shot("settings-map");
+            Check(area, "Tap opens is the first row of Map screen, above Hold to point, with a line that says what it does", () =>
+            {
+                List<string> Texts() => Map.Side.Items.OfType<TextItem>().Select(t => t.Text).ToList();
+                bool first = Rows()[0].Name == "Tap opens" && Rows()[1].Name == "Hold to point" && The("Tap opens").Value == Cfg.TapOpens;
+                Press("Tap opens:"); bool menu = Cfg.TapOpens == "menu" && Texts().Contains("A tap on something on the map opens buttons around it.");
+                Press("Tap opens:"); return first && menu && Cfg.TapOpens == "details" && Texts().Contains("A tap on something on the map opens its details page.");
+            });
             Switch("set-map", "Hold to point", "HoldToPoint", () => Cfg.HoldToPoint && Map.HoldToPoint);
             Choice("set-map", "Range & bearing readout", 2, () => "RangeBearingLabel=" + Cfg.RangeBearingLabel);
             Switch("set-map", "Pan buttons", "PanPad", () => Map.ShowPanPad);
@@ -211,7 +221,7 @@ static partial class Program
             }
             MainForm.ScreenMemory = memoryWas;
             Cfg.ChatName = nameWas; Cfg.MessageSound = soundWas; Cfg.RangeBearingLabel = Map.RbLabelPlace = readoutWas;
-            Cfg.Pointer = Map.PointerMode = pointerWas; Cfg.DockedClean = cleanWas; Cfg.UpdateUrl = urlWas; Cfg.Save();
+            Cfg.Pointer = Map.PointerMode = pointerWas; Cfg.DockedClean = cleanWas; Cfg.UpdateUrl = urlWas; Cfg.TapOpens = tapWas; Cfg.Save();
             Undocked(sizeWas.Width, sizeWas.Height); Map.Toast = null; Repaint();
         }
     }

@@ -3348,6 +3348,7 @@ static partial class Program
         Cfg.MapSync = false;       // the same for the map server sync (MapSyncChecks)
         Usage.Url = "http://127.0.0.1:9/v1/day";   // never the real server from a check
         Cfg.UsageData = "off";     // no question over the map (UsageChecks asks it)
+        Cfg.TapOpens = "details";  // the checks tap items for their details; TapMenuChecks uses the menu
         Check("chat", "chat is on by default", () => new Settings().Chat);
         Cfg.ChatHost = "127.0.0.1"; Cfg.ChatPort = ArmaTakChatPort; Cfg.Chat = true;
         StartArmaTakStub();
@@ -3409,6 +3410,10 @@ static partial class Program
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "takwarning") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); TakWarningChecks(); return; }
         // TABTAK_GATE_ONLY=routes runs just the route checks.
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "routes") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); RouteChecks(); return; }
+        // TABTAK_GATE_ONLY=setpages runs just the checks of the Settings pages.
+        if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "setpages") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); SettingsPagesChecks(); return; }
+        // TABTAK_GATE_ONLY=tapmenu runs just the checks of the tap menu.
+        if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "tapmenu") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); TapMenuChecks(); return; }
         // TABTAK_GATE_ONLY=uimap, uipanel: the small UI fixes of the map screen, and of the side panel.
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "uimap") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); UiMapChecks(); return; }
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "uipanel") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); UiPanelChecks(); return; }
@@ -3763,7 +3768,9 @@ static partial class Program
             "<url>http://127.0.0.1:18765/{$z}/{$x}/{$y}.png</url><backgroundColor>#000000</backgroundColor></customMapSource>");
         Map.CenterOn(39.853, 25.208); Map.View.Zoom = 14;
         Check("online maps", "customMapSource XML loads", () => (bool)Call(Form, "TryLoadImagery", xml, true));
-        Check("online maps", "tiles are downloaded and drawn", () => WaitFor(() => { Repaint(); return served > 0; }, 8000));
+        // A tile that failed is asked for again after 30 seconds: wait past that, and say what went wrong.
+        bool tilesCame = WaitFor(() => { Repaint(); return served > 0; }, 40000);
+        Check("online maps", "tiles are downloaded and drawn (" + string.Join("; ", Map.Layers.OfType<OnlineTileLayer>().Select(l => l.Describe())) + ")", () => tilesCame);
         Pump(1000); Capture("online-tiles");
         string cache = Path.Combine(Settings.UserDir, "tilecache", "Gate_Tiles");
         Check("online maps", "downloaded tiles are cached on disk for offline use", () => Directory.Exists(cache) && Directory.GetFiles(cache, "*", SearchOption.AllDirectories).Length > 0);
@@ -3877,6 +3884,7 @@ static partial class Program
         NavMeasureChecks();
         RouteChecks();   // routes: drawing, sending, following
         UiMapChecks(); UiPanelChecks(); SettingsPagesChecks();
+        TapMenuChecks();
         PlacedByChecks();
         RepaintChecks();
         ManualPositionChecks();
