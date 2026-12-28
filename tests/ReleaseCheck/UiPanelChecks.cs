@@ -37,10 +37,10 @@ static partial class Program
         Send(SelfPort, Ev("SELF-1", "a-f-G-U-C", lat0 - 0.002, lon0, "Me")); WaitFor(() => Store.Self != null);
         string Player(string uid, string name, double d, string endpoint) => Ev(uid, "a-f-G-U-C-I", lat0 + d, lon0 + 0.002, name)
             .Replace("<contact callsign=\"" + name + "\"/>", "<contact callsign=\"" + name + "\"" + (endpoint == null ? "" : " endpoint=\"" + endpoint + "\"") + "/>");
-        Send(TeamPort, Player("UI-ARMA", "Ui Arma", 0.000, "127.0.0.1:17013:tcp"));
-        Send(TeamPort, Player("UI-ATAK", "Ui Atak", 0.001, "192.168.1.20:4242:tcp"));
-        Send(TeamPort, Player("UI-SRV", "Ui Wintak", 0.002, "*:-1:stcp"));
-        Send(TeamPort, Player("UI-AI", "Ui Rifleman", 0.003, null));
+        Send(Cfg.TeamPort, Player("UI-ARMA", "Ui Arma", 0.000, "127.0.0.1:17013:tcp"));
+        Send(Cfg.TeamPort, Player("UI-ATAK", "Ui Atak", 0.001, "192.168.1.20:4242:tcp"));
+        Send(Cfg.TeamPort, Player("UI-SRV", "Ui Wintak", 0.002, "*:-1:stcp"));
+        Send(Cfg.TeamPort, Player("UI-AI", "Ui Rifleman", 0.003, null));
         WaitFor(() => new[] { "UI-ARMA", "UI-ATAK", "UI-SRV", "UI-AI" }.All(u => Get(u) != null));
 
         var made = new List<string>();

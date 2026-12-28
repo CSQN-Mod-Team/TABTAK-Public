@@ -41,12 +41,12 @@ static partial class Program
         void Undock() { DockWatch.HostOf = hostWas; Resize(1282, 575); Pump(600); Repaint(); }
         Point OnMap(double la, double lo) { Repaint(); var p = Map.View.ToScreen(la, lo); return new Point((int)p.X, (int)p.Y); }
         void ReadAll() { foreach (var c in ((IDictionary)Field(Store.Chat, "_unread")).Keys.Cast<string>().ToList()) Store.Chat.MarkRead(c); }
-        void Chat(string id, string text) => Send(TeamPort, GeoChatFrom("T-UIMAP", "Viper", id, text));
+        void Chat(string id, string text) => Send(Cfg.TeamPort, GeoChatFrom("T-UIMAP", "Viper", id, text));
         string alertUid = "UIMAP-9-1-1";
         void Alert(bool on, string who)
         {
             string now = T(DateTime.UtcNow);
-            Send(TeamPort, $"<event version=\"2.0\" uid=\"{alertUid}\" type=\"{(on ? "b-a-o-tbl" : "b-a-o-can")}\" how=\"h-g-i-g-o\" time=\"{now}\" start=\"{now}\" stale=\"{T(DateTime.UtcNow.AddSeconds(120))}\">" +
+            Send(Cfg.TeamPort, $"<event version=\"2.0\" uid=\"{alertUid}\" type=\"{(on ? "b-a-o-tbl" : "b-a-o-can")}\" how=\"h-g-i-g-o\" time=\"{now}\" start=\"{now}\" stale=\"{T(DateTime.UtcNow.AddSeconds(120))}\">" +
                            $"<point lat=\"{lat + 900 * mLat:0.000000}\" lon=\"{lon + 900 * mLon:0.000000}\" hae=\"0\" ce=\"9999999\" le=\"9999999\"/><detail><contact callsign=\"{who}-Alert\"/>" +
                            $"<emergency {(on ? "type=\"911 Alert\"" : "cancel=\"true\"")}>{who}</emergency></detail></event>");
             WaitFor(() => Store.Emergencies.Snapshot().Any(a => a.Uid == alertUid) == on);
@@ -90,7 +90,7 @@ static partial class Program
             Call(Form, "ClosePanel"); Pump(200);
 
             // A filter somebody forgot: the clear view says how much it hides.
-            Send(TeamPort, Ev("HIDDEN-1", "a-h-G-U-C", lat + 300 * mLat, lon + 300 * mLon, "Hidden"));
+            Send(Cfg.TeamPort, Ev("HIDDEN-1", "a-h-G-U-C", lat + 300 * mLat, lon + 300 * mLon, "Hidden"));
             WaitFor(() => Get("HIDDEN-1") != null);
             LayerFilter.Set("spi", false); Repaint();
             Check(area, "clear: a filter that hides nothing says nothing", () => Map.FilterHiddenCount == 0 && Map.FilterPillRect.IsEmpty);
@@ -252,7 +252,7 @@ static partial class Program
             void Put(string uid, int px, int py)
             {
                 Map.View.FromScreen(px, py, out double la, out double lo);
-                Send(TeamPort, Ev(uid, "a-h-G-U-C", la, lo, uid));
+                Send(Cfg.TeamPort, Ev(uid, "a-h-G-U-C", la, lo, uid));
                 WaitFor(() => Get(uid) != null); Repaint();
             }
             var e1 = new Point(Map.Width - 100, Map.Height / 2);
