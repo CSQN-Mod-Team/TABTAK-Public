@@ -15,6 +15,8 @@ namespace ArmaTakMap
         public string Name = "";
         /// <summary>The followed item is no longer on the map: Lat and Lon are where it was last.</summary>
         public bool Lost;
+        /// <summary>More to say after the time (following a route: what is left of it).</summary>
+        public string Extra = "";
     }
 
     /// <summary>
@@ -311,7 +313,7 @@ namespace ArmaTakMap
             if (me == null) return name + "   no own position";
             double d = GeoMath.Distance(me.Lat, me.Lon, n.Lat, n.Lon), b = GeoMath.Bearing(me.Lat, me.Lon, n.Lat, n.Lon);
             string eta = EtaText(d, me.Speed, me.ShowsHeading || me.Speed > 0.5 ? me.Course : double.NaN, b);
-            return name + "   " + RbText(d, b, me.Lat, me.Lon) + (eta != null ? "   " + eta : "") + (n.Lost ? "   (last seen)" : "");
+            return name + "   " + RbText(d, b, me.Lat, me.Lon) + (eta != null ? "   " + eta : "") + (n.Lost ? "   (last seen)" : "") + (string.IsNullOrEmpty(n.Extra) ? "" : "   " + n.Extra);
         }
 
         /// <summary>Lines from own position to each target, a ring on each, and an arrow at the edge for one that is off the map.</summary>
