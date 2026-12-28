@@ -17,11 +17,14 @@ static partial class Program
         });
 
         Send(SelfPort, Ev("SELF-1", "a-f-G-U-C", 39.853, 25.208, "Me")); WaitFor(() => Store.Self != null);
-        void Message(string id) => Send(TeamPort, GroupFrom("SND-1", "Sound 1", id, "Radio check", false, new[] { "SND-1", "Sound 1" }, new[] { "SELF-1", "Me" }));
+        // To All Chat Rooms, as another TABTAK writes it. Each call of Written is a new message.
+        string Written() => CotWriter.GeoChat("SND-1", "Sound 1", CotWriter.AllChatRooms, CotWriter.AllChatRooms, "Radio check", 39.853, 25.208, out _);
+        void Message(string xml = null) => Send(TeamPort, xml ?? Written());
+        string first = Written();
 
         if (Page != null) { Call(Form, "ClosePanel"); Pump(100); }
         int before = MessageSound.Played;
-        Message("snd-0"); Pump(2000);
+        Message(); Pump(2000);
         Check(area, "while off a message makes no sound", () => MessageSound.Played == before);
 
         Call(Form, "ShowPage", "settings"); Pump(200);
@@ -32,18 +35,18 @@ static partial class Program
         Call(Form, "ClosePanel"); Pump(100);
 
         before = MessageSound.Played;
-        Message("snd-1"); Message("snd-2"); Pump(2000);
+        Message(first); Message(); Pump(2000);
         Check(area, "two messages at once sound once", () => MessageSound.Played == before + 1 && MessageSound.LastPlayed == "vibrate");
-        Message("snd-1"); Pump(2000);
+        Message(first); Pump(2000);
         Check(area, "a message received twice does not sound again", () => MessageSound.Played == before + 1);
-        Call(Form, "ShowPage", "conv:GRP-ATAK"); Pump(200);
-        Message("snd-3"); WaitFor(() => MessageSound.Played == before + 2);
+        Call(Form, "ShowPage", "conv:" + CotWriter.AllChatRooms); Pump(200);
+        Message(); WaitFor(() => MessageSound.Played == before + 2);
         Check(area, "it sounds with that chat open too", () => MessageSound.Played == before + 2);
 
         Call(Form, "ShowPage", "settings"); Pump(200);
         Tap(PanelButton("Message sound: phone vibrate").Rect);
         Check(area, "the third tap turns it off without a sound", () => Cfg.MessageSound == "off" && MessageSound.Played == before + 2);
         Call(Form, "ClosePanel"); Pump(100);
-        Store.Chat.MarkRead("GRP-ATAK"); Map.Toast = null;
+        Store.Chat.MarkRead(CotWriter.AllChatRooms); Map.Toast = null;
     }
 }

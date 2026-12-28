@@ -342,7 +342,7 @@ namespace ArmaTakMap
             if (s.MagneticDate.Length > 0 && !TryMagneticDate(s.MagneticDate, out _)) s.MagneticDate = "";
             s.ApplyBearings();
             s.ChatHost = Str("ChatHost", s.ChatHost); s.ChatPort = I("ChatPort", s.ChatPort); s.ChatName = Str("ChatName", s.ChatName); s.Chat = B("Chat", s.Chat);
-            s.MessageSound = ArmaTakMap.MessageSound.Clean(Str("MessageSound", s.MessageSound));
+            s.MessageSound = Str("MessageSound", s.MessageSound).Trim().ToLowerInvariant();
             s.TakServer = B("TakServer", s.TakServer);
             s.TakHost = Str("TakHost", s.TakHost).Trim(); s.TakUser = Str("TakUser", s.TakUser).Trim(); s.TakPassword = Str("TakPassword", s.TakPassword);
             s.TakEnrollPort = I("TakEnrollPort", s.TakEnrollPort); s.TakStreamPort = I("TakStreamPort", s.TakStreamPort);

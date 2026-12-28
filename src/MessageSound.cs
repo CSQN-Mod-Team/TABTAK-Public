@@ -17,7 +17,7 @@ namespace ArmaTakMap
                 _settings.MessageSound = MessageSound.Next(_settings.MessageSound); _settings.Save();
                 MessageSound.Play(_settings.MessageSound);
                 ShowPage("settings");
-            }, _settings.MessageSound != MessageSound.Off);
+            }, MessageSound.Clean(_settings.MessageSound) != MessageSound.Off);
             Side.Text("Played when a chat message arrives. Tap to change and hear it.", Color.Gray, 12);
         }
     }
@@ -44,7 +44,7 @@ namespace ArmaTakMap
 
         public static string Label(string value) => value == Ping ? "Windows ping" : value == Vibrate ? "phone vibrate" : "off";
 
-        public static string Next(string value) => value == Off ? Ping : value == Ping ? Vibrate : Off;
+        public static string Next(string value) => Clean(value) == Off ? Ping : Clean(value) == Ping ? Vibrate : Off;
 
         /// <summary>A message arrived.</summary>
         public static void Received(string sound)
