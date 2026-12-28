@@ -32,6 +32,8 @@ namespace ArmaTakMap
         public int RingCount = 3;
         public static readonly int MeasureArgb = unchecked((int)0xFFE6B414);
 
+        /// <summary>A route (b-m-r), drawn like a polyline that never closes. Made with the Routes tool.</summary>
+        public const string RouteKind = "route";
         public string Kind = "circle";
         public readonly List<GeoPoint> Pts = new List<GeoPoint>();
         /// <summary>Free draw: following the pointer (between the first and second tap, or during a drag).</summary>
@@ -43,7 +45,7 @@ namespace ArmaTakMap
         public Action Changed;
 
         public void Reset() { Pts.Clear(); Following = false; Changed?.Invoke(); }
-        public void SetKind(string kind) { if (Kinds.Contains(kind) || MeasureKinds.Contains(kind)) Kind = kind; Reset(); }
+        public void SetKind(string kind) { if (Kinds.Contains(kind) || MeasureKinds.Contains(kind) || kind == RouteKind) Kind = kind; Reset(); }
 
         public string Hint
         {
@@ -63,6 +65,10 @@ namespace ArmaTakMap
                             n == 1 ? "Support by fire: tap the other end of the firing position." :
                             n == 2 ? "Support by fire: tap where the arrow from the first end points." :
                             "Support by fire: tap where the arrow from the second end points.";
+                    case RouteKind:
+                        return n == 0 ? "Route: tap the start point." :
+                            n == 1 ? "Route: tap the next point." :
+                            "Route: tap the next point. Tap the last point again to finish.";
                     case "polyline":
                         return n == 0 ? "Polyline: tap the first point." :
                             n == 1 ? "Polyline: tap the next point." :
@@ -73,7 +79,7 @@ namespace ArmaTakMap
             }
         }
 
-        public bool CanFinish => (Kind == "polyline" || Kind == "free") && Pts.Count >= 2;
+        public bool CanFinish => (Kind == "polyline" || Kind == "free" || Kind == RouteKind) && Pts.Count >= 2;
 
         /// <summary>A tap on the map. nearFirst/nearLast: the tap was on the first or last point (in pixels).</summary>
         public void Tap(double lat, double lon, bool nearFirst, bool nearLast)
@@ -97,6 +103,11 @@ namespace ArmaTakMap
                     if (Pts.Count == 1 && Metres(Pts[0], p) < 0.5) return;   // a double tap on the first end
                     Pts.Add(p);
                     if (Pts.Count == 4) Finish(); else Changed?.Invoke();
+                    break;
+                case RouteKind:
+                    if (Pts.Count >= 2 && nearLast) { Finish(); return; }
+                    if (Pts.Count >= 1 && nearLast) return;   // a double tap on the first point
+                    Pts.Add(p); Changed?.Invoke();
                     break;
                 case "polyline":
                     if (Pts.Count >= 3 && nearFirst) { Pts.Add(Pts[0]); Finish(); return; }
@@ -142,7 +153,7 @@ namespace ArmaTakMap
         public CotEvent Build(GeoPoint? cursor)
         {
             var pts = new List<GeoPoint>(Pts);
-            int need = Kind == SupportByFire ? 4 : Kind == "ellipse" ? 3 : Kind == "polyline" || Kind == "free" ? int.MaxValue : 2;
+            int need = Kind == SupportByFire ? 4 : Kind == "ellipse" ? 3 : Kind == "polyline" || Kind == "free" || Kind == RouteKind ? int.MaxValue : 2;
             if (cursor.HasValue && pts.Count > 0 && pts.Count < need && !(Kind == "free" && !Following)) pts.Add(cursor.Value);
             if (pts.Count < 2) return null;
             var now = DateTime.UtcNow;
@@ -155,6 +166,13 @@ namespace ArmaTakMap
                     double r = Math.Max(1, Metres(c, pts[1]));
                     ev.Type = "u-d-c-c"; ev.Lat = c.Lat; ev.Lon = c.Lon;
                     ev.HasEllipse = true; ev.EllipseMajor = ev.EllipseMinor = r; ev.EllipseAngle = 360;
+                    break;
+                }
+                case RouteKind:
+                {
+                    ev.Type = CotEvent.RouteType; ev.FillArgb = null;
+                    ev.Points.AddRange(pts);
+                    Routes.Renumber(ev);
                     break;
                 }
                 case "rbline":

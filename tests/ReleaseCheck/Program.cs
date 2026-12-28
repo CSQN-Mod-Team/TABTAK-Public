@@ -3408,6 +3408,8 @@ static partial class Program
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "takwarning") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); TakWarningChecks(); return; }
         // TABTAK_GATE_ONLY=lineofsight runs just the line of sight checks.
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "lineofsight") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); LineOfSightChecks(); return; }
+        // TABTAK_GATE_ONLY=routes runs just the route checks.
+        if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "routes") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); RouteChecks(); return; }
         // TABTAK_GATE_ONLY=navmeasure runs just the Navigate and measure checks.
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "navmeasure") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); NavMeasureChecks(); return; }
 
@@ -3516,7 +3518,7 @@ static partial class Program
 
         // --- Every tile in the menu.
         var tiles = Map.Side.Items.OfType<TilesItem>().First().Tiles.Select(t => t.Name).ToList();
-        Check("menu", "the menu and the top bar together have all 32 tools", () => tiles.Count + Buttons().Keys.Count(k => k.StartsWith("tool:")) == 32);
+        Check("menu", "the menu and the top bar together have all 33 tools", () => tiles.Count + Buttons().Keys.Count(k => k.StartsWith("tool:")) == 33);
         var pages = new Dictionary<string, string> { { "Maps", "basemap" }, { "Contacts", "contacts" }, { "Data packages", "packages" }, { "Network", "network" }, { "TAK Server", "takserver" }, { "Settings", "settings" }, { "Report a bug", "bugreport" } };
         foreach (var kv in pages)
         {
@@ -3872,6 +3874,7 @@ static partial class Program
         VehicleSymbolChecks();
         NavMeasureChecks();
         LineOfSightChecks();
+        RouteChecks();   // routes: drawing, sending, following
         PlacedByChecks();
         RepaintChecks();
         ManualPositionChecks();

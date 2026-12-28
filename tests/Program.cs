@@ -8,7 +8,7 @@ using System.Text;
 using System.Threading;
 using ArmaTakMap;
 
-static class T
+static partial class T
 {
     static int fails, passes;
     static void Check(bool ok, string what) { if (ok) passes++; else { fails++; Console.WriteLine("FAIL: " + what); } }
@@ -18,6 +18,8 @@ static class T
     static int Main(string[] args)
     {
         string data = args.Length > 0 ? args[0] : "data";
+
+        RouteTests();
 
         // --- MGRS (reference values from NGA/GeoTrans) ---
         Check(Mgrs.FromLatLon(38.8895, -77.0352) == "18S UJ 23486 06483", "MGRS Washington: " + Mgrs.FromLatLon(38.8895, -77.0352));

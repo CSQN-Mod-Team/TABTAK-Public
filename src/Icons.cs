@@ -204,6 +204,11 @@ namespace ArmaTakMap
                     g.DrawLine(p, P(r, 0.5f, 0.1f), P(r, 0.5f, 0.9f)); g.DrawLine(p, P(r, 0.1f, 0.5f), P(r, 0.9f, 0.5f));
                     g.DrawLine(p, P(r, 0.7f, 0.1f), P(r, 0.7f, 0.5f)); g.DrawLine(p, P(r, 0.5f, 0.3f), P(r, 0.9f, 0.3f));
                     break;
+                case "route": // a path through three points
+                    g.DrawLines(p, new[] { P(r, 0.18f, 0.82f), P(r, 0.38f, 0.38f), P(r, 0.64f, 0.62f), P(r, 0.82f, 0.18f) });
+                    foreach (var (x, y) in new[] { (0.18f, 0.82f), (0.82f, 0.18f) })
+                        g.FillEllipse(p.Brush, RectangleF.FromLTRB(r.X + r.Width * (x - 0.09f), r.Y + r.Height * (y - 0.09f), r.X + r.Width * (x + 0.09f), r.Y + r.Height * (y + 0.09f)));
+                    break;
                 case "measure": // v0.9.46 Measure: a ring with a spoke from its centre to an arrowhead on the edge
                     g.DrawEllipse(p, r.X + r.Width * 0.1f, r.Y + r.Height * 0.1f, r.Width * 0.8f, r.Height * 0.8f);
                     g.DrawLine(p, P(r, 0.5f, 0.5f), P(r, 0.78f, 0.22f));
