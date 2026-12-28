@@ -44,6 +44,7 @@ static partial class Program
         Check("routes", "it is drawn, with its ends named", () => Map.RouteLabels.Contains("SP") && Map.RouteLabels.Contains("RP"));
         shot.Dispose();
         Shot("route");
+        Keep("marker-route", LastSent("b-m-r"));   // ArmaTAK's own parser must take it
 
         // --- follow ---
         Me(0, -700);
