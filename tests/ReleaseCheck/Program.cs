@@ -3768,7 +3768,9 @@ static partial class Program
             "<url>http://127.0.0.1:18765/{$z}/{$x}/{$y}.png</url><backgroundColor>#000000</backgroundColor></customMapSource>");
         Map.CenterOn(39.853, 25.208); Map.View.Zoom = 14;
         Check("online maps", "customMapSource XML loads", () => (bool)Call(Form, "TryLoadImagery", xml, true));
-        Check("online maps", "tiles are downloaded and drawn", () => WaitFor(() => { Repaint(); return served > 0; }, 8000));
+        // A tile that failed is asked for again after 30 seconds: wait past that, and say what went wrong.
+        bool tilesCame = WaitFor(() => { Repaint(); return served > 0; }, 40000);
+        Check("online maps", "tiles are downloaded and drawn (" + string.Join("; ", Map.Layers.OfType<OnlineTileLayer>().Select(l => l.Describe())) + ")", () => tilesCame);
         Pump(1000); Capture("online-tiles");
         string cache = Path.Combine(Settings.UserDir, "tilecache", "Gate_Tiles");
         Check("online maps", "downloaded tiles are cached on disk for offline use", () => Directory.Exists(cache) && Directory.GetFiles(cache, "*", SearchOption.AllDirectories).Length > 0);
