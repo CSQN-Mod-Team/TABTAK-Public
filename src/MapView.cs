@@ -421,6 +421,7 @@ namespace ArmaTakMap
             if (gameTypes && !_sideDrag) Side.Focused = null;   // the tablet gives the keyboard back to Arma: show it
             _videoDown = !_sideDrag && OnVideo(e.Location); _videoDrag = false;
             _down = _last = e.Location; _dragging = false; _mouseDown = true; _downUtc = DateTime.UtcNow;
+            _tapClosed = false;
             _holdButton = e.Button; if (HoldToPoint && !OnPopup(e.Location)) HoldWatch(true);
             TapHover();
             base.OnMouseDown(e);
@@ -757,6 +758,7 @@ namespace ArmaTakMap
                 return;
             }
             var near = NearestAt(p);
+            if (_tapClosed && near == null && MeasureAt(p) == null && RouteAt(p) == null) return;
             if (near == null && PluginTap != null && PluginTap(p, View, _dpi)) return;
             if (OpenTapMenu(p)) return;
             string pick = (near ?? MeasureAt(p) ?? RouteAt(p))?.Uid;
@@ -921,6 +923,7 @@ namespace ArmaTakMap
         {
             var g = pe.Graphics;
             if (PaintVideoOnly(g, pe.ClipRectangle)) return;
+            _selfBoxRect = RectangleF.Empty;   // set again only where the box is drawn
             _paintedMap = true;
             View.Width = VW; View.Height = Height;
             if (!CacheBase || Side.Open) g.Clear(Bg); // the cached basemap covers the whole map area

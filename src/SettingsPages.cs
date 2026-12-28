@@ -60,6 +60,11 @@ namespace ArmaTakMap
         void BuildMapScreenPage()
         {
             Side.Title = "Map screen";
+            ChoiceRow("Tap opens", _settings.TapOpens == "details" ? "details" : "menu", () =>
+                _settings.TapOpens = _settings.TapOpens == "details" ? "menu" : "details");
+            Hint(_settings.TapOpens == "details"
+                ? "A tap on something on the map opens its details page."
+                : "A tap on something on the map opens buttons around it.");
             SwitchRow("Hold to point", _settings.HoldToPoint, v => _settings.HoldToPoint = _map.HoldToPoint = v);
             Hint(_settings.HoldToPoint
                 ? "Hold on an empty spot: everyone sees a pointer there until you let go. Right-click opens the menu for that spot."

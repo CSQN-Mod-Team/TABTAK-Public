@@ -116,7 +116,13 @@ namespace ArmaTakMap
 
         bool NearCentre(Point p) => Math.Abs(p.X - TapCentre.X) <= S(18) && Math.Abs(p.Y - TapCentre.Y) <= S(18);
 
-        /// <summary>A click while the menu is up. True when the menu used it: a tap elsewhere only closes it.</summary>
+        /// <summary>The click being handled closed the menu: on the bare map it does nothing more.</summary>
+        bool _tapClosed;
+
+        /// <summary>
+        /// A click while the menu is up. True when the menu used it. A tap elsewhere closes it and goes on to what is
+        /// there: a button, a banner, another item (HandleClick leaves the bare map alone).
+        /// </summary>
         bool TapMenuClick(Point p, bool left)
         {
             if (_tap == null) return false;
@@ -124,8 +130,11 @@ namespace ArmaTakMap
             if (!left) { CloseTapMenu(); return false; }
             var choice = TapChoices.FirstOrDefault(c => c.Rect.Contains(p));
             var slot = TapSlots.FirstOrDefault(s => s.Rect.Contains(p)).Slot;
-            bool centre = slot == null && state.Uid != null && NearCentre(p);
+            bool centre = slot == null && state.Uid != null && NearCentre(p) && !_buttons.Any(b => b.rect.Contains(p));
             var at = TapCentre;
+            bool elsewhere = choice.Uid == null && slot == null && !centre;
+            // The ring follows its item through a zoom, so it can stay.
+            if (elsewhere && state.Uid != null && _buttons.Any(b => (b.id == "in" || b.id == "out") && b.rect.Contains(p))) return false;
             CloseTapMenu();
             if (PlaceAt != null || Drawing != null) return false;
             if (choice.Uid != null)
@@ -136,6 +145,7 @@ namespace ArmaTakMap
             else if (slot?.Id == "more") OpenTapList(state, at);
             else if (slot != null) slot.Run();
             else if (centre) state.Items.Ring.First(s => s.Id == "details").Run();
+            else { _tapClosed = true; return false; }
             return true;
         }
 
@@ -218,11 +228,11 @@ namespace ArmaTakMap
                 double course = me == null ? double.NaN : me.Event.Course % 360;
                 bool labelLeft = course > 0 && course < 180;
                 var labelled = own.IsEmpty ? own : RectangleF.FromLTRB(own.Left - (labelLeft ? S(80) : 0), own.Top, own.Right + (labelLeft ? 0 : S(80)), own.Bottom);
-                TapRow = Height < S(260) || VW < S(260) || !PlaceRing(at, labelled, pill, rects, out box);
+                TapRow = Height < S(260) || VW < S(260) || !PlaceRing(at, own, labelled, pill, rects, out box);
                 if (TapRow)
                 {
                     // In the row the pill tries the side without your callsign first.
-                    PlaceRow(own, labelLeft, pill, rects, out box);
+                    PlaceRow(own, new RectangleF(at.X - S(14), at.Y - S(14), S(28), S(28)), labelLeft, pill, rects, out box);
                 }
 
                 if (!TapRow)
@@ -316,8 +326,11 @@ namespace ArmaTakMap
             return off;
         }
 
-        /// <summary>The ring round the item, or as near to it as it fits. False when there is no such place.</summary>
-        bool PlaceRing(PointF at, RectangleF own, SizeF pill, RectangleF[] rects, out RectangleF box)
+        /// <summary>
+        /// The ring round the item, or as near to it as it fits: clear of your own position where such a place is within
+        /// reach. False when there is no place at all.
+        /// </summary>
+        bool PlaceRing(PointF at, RectangleF me, RectangleF labelled, SizeF pill, RectangleF[] rects, out RectangleF box)
         {
             var off = TapKeepOff();
             var map = new RectangleF(S(3), S(3), VW - S(6), Height - S(6));
@@ -327,6 +340,7 @@ namespace ArmaTakMap
             var start = new PointF(Math.Max(0, Math.Min(VW, at.X)), Math.Max(0, Math.Min(Height, at.Y)));
             box = RectangleF.Empty;
             bool Free(RectangleF r) => map.Contains(r) && !off.Any(o => o.IntersectsWith(r)) && !r.IntersectsWith(item);
+            foreach (bool clearOfMe in new[] { true, false })
             for (float far = 0; far <= S(240); far += S(8))
                 for (int k = 0; k < (far == 0 ? 1 : 24); k++)
                 {
@@ -337,45 +351,56 @@ namespace ArmaTakMap
                     {
                         double s = -Math.PI / 2 + i * 2 * Math.PI / rects.Length;
                         rects[i] = new RectangleF(c.X + (float)Math.Cos(s) * radius - d / 2, c.Y + (float)Math.Sin(s) * radius - d / 2, d, d);
-                        ok = Free(rects[i]);
+                        ok = Free(rects[i]) && !(clearOfMe && rects[i].IntersectsWith(me));
                     }
                     if (!ok) continue;
                     float x = Math.Max(S(4), Math.Min(VW - pill.Width - S(4), c.X - pill.Width / 2));
                     float top = rects.Min(r => r.Y), bottom = rects.Max(r => r.Bottom);
                     // The pill goes below the ring; above it where only that leaves your own position free.
-                    var places = new[] { bottom + S(4), top - pill.Height - S(4) }.Select(y => new RectangleF(x, y, pill.Width, pill.Height)).Where(Free).ToList();
+                    var places = new[] { bottom + S(4), top - pill.Height - S(4) }.Select(y => new RectangleF(x, y, pill.Width, pill.Height)).Where(r => Free(r) && !(clearOfMe && r.IntersectsWith(me))).ToList();
                     if (places.Count == 0) continue;
-                    box = places.OrderBy(r => r.IntersectsWith(own)).First();
+                    box = places.OrderBy(r => r.IntersectsWith(labelled)).First();
                     _ringCentre = c;
                     return true;
                 }
             return false;
         }
 
-        /// <summary>One row above the bottom line, the pill above it, kept off your own position.</summary>
-        void PlaceRow(RectangleF own, bool rightFirst, SizeF pill, RectangleF[] rects, out RectangleF box)
+        /// <summary>
+        /// One row above the bottom line, the pill above it. The pill keeps off your own position and, where one of
+        /// its places allows that too, off the tapped item.
+        /// </summary>
+        void PlaceRow(RectangleF own, RectangleF item, bool rightFirst, SizeF pill, RectangleF[] rects, out RectangleF box)
         {
             int n = rects.Length;
             float gap = S(TapNarrow ? 4 : 8), d = Math.Min(S(TapSlotSize), (VW - S(8) - (n - 1) * gap) / n);
             float width = n * d + (n - 1) * gap, x = (VW - width) / 2;
             float line = CleanDocked ? CleanLineRect.Y : Height - S(34);
-            float y = line - d - S(2);
-            box = new RectangleF((VW - pill.Width) / 2, y - pill.Height - S(3), pill.Width, pill.Height);
-            bool down = false;
-            if (!own.IsEmpty && box.IntersectsWith(own))
+            float above = line - d - S(2), over = Height - d - S(4);
+
+            // The pill's places from left to right: in the middle, or to one side of you.
+            var across = new List<float> { (VW - pill.Width) / 2 };
+            if (!own.IsEmpty)
             {
-                // To one side of you; where neither has room, the menu goes down over the bottom line instead.
                 float left = own.Left - S(2) - pill.Width, right = own.Right + S(2);
-                bool fitsLeft = left >= S(4), fitsRight = right + pill.Width <= VW - S(4);
-                if (fitsRight && (rightFirst || !fitsLeft)) box.X = right;
-                else if (fitsLeft) box.X = left;
-                else down = true;
+                foreach (float side in rightFirst ? new[] { right, left } : new[] { left, right })
+                    if (side >= S(4) && side + pill.Width <= VW - S(4)) across.Add(side);
             }
-            if (down || !own.IsEmpty && new RectangleF(x, y, width, d).IntersectsWith(own))
+
+            float y = over;
+            box = RectangleF.Empty;
+            // Above the bottom line; over it only where there is no room for you above.
+            foreach (float row in new[] { above, over })
             {
-                y = Height - d - S(4);
-                box.Y = y - pill.Height - S(3);
+                if (!box.IsEmpty) break;
+                if (!own.IsEmpty && new RectangleF(x, row, width, d).IntersectsWith(own)) continue;
+                var places = across.SelectMany(px => new[] { S(3), 0f }.Select(air => new RectangleF(px, row - pill.Height - air, pill.Width, pill.Height)))
+                    .Where(r => own.IsEmpty || !r.IntersectsWith(own)).ToList();
+                if (places.Count == 0) continue;
+                box = places.OrderBy(r => r.IntersectsWith(item)).First();
+                y = row;
             }
+            if (box.IsEmpty) box = new RectangleF((VW - pill.Width) / 2, over - pill.Height - S(3), pill.Width, pill.Height);
             for (int i = 0; i < n; i++) rects[i] = new RectangleF(x + i * (d + gap), y, d, d);
         }
 

@@ -3410,6 +3410,8 @@ static partial class Program
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "takwarning") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); TakWarningChecks(); return; }
         // TABTAK_GATE_ONLY=routes runs just the route checks.
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "routes") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); RouteChecks(); return; }
+        // TABTAK_GATE_ONLY=setpages runs just the checks of the Settings pages.
+        if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "setpages") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); SettingsPagesChecks(); return; }
         // TABTAK_GATE_ONLY=tapmenu runs just the checks of the tap menu.
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "tapmenu") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); TapMenuChecks(); return; }
         // TABTAK_GATE_ONLY=uimap, uipanel: the small UI fixes of the map screen, and of the side panel.

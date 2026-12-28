@@ -134,10 +134,38 @@ static partial class Program
             // ---------- closing ----------
             Open("TAP-H");
             double z = Map.View.Zoom;
-            TapButton("in");
-            Check(area, "a tap elsewhere only closes it: the zoom button does nothing", () => !Map.TapMenuOpen && Map.View.Zoom == z);
-            Open("TAP-H"); Tap(new Point(w / 2 + 120, h / 2 + 150));
-            Check(area, "and so does a tap on the bare map", () => !Map.TapMenuOpen && Page == null);
+            TapButton("in"); Repaint();
+            Check(area, "zoom works with the first tap, and the ring stays on its item", () => Map.View.Zoom > z && Map.TapUid == "TAP-H" && Math.Abs(Map.TapCentre.X - At("TAP-H").X) < 2);
+            TapButton("out"); Map.CenterOn(lat, lon); Repaint();
+            Open("TAP-H"); Map.FollowSelf = false; TapButton("self"); Repaint();
+            Check(area, "another map button closes it and does its job with the same tap", () => !Map.TapMenuOpen && Map.FollowSelf);
+            Map.FollowSelf = false; Map.CenterOn(lat, lon); Repaint();
+            Open("TAP-H");
+            bool toasted = false;
+            Map.Toast = "A notice"; Map.ToastUntil = DateTime.UtcNow.AddSeconds(20); Map.ToastClicked = () => toasted = true; Repaint();
+            var notice = (RectangleF)Field(Map, "_toastRect");
+            Tap(new Point((int)(notice.X + notice.Width / 2), (int)(notice.Y + notice.Height / 2)));
+            Check(area, "so does a tap on a notice", () => toasted && !Map.TapMenuOpen);
+            string alertAt = T(DateTime.UtcNow);
+            Map.View.FromScreen(w / 2 + 300, h / 2 + 150, out double ela, out double elo);
+            Send(Cfg.TeamPort, $"<event version=\"2.0\" uid=\"TAP-SOS-9-1-1\" type=\"b-a-o-tbl\" how=\"h-g-i-g-o\" time=\"{alertAt}\" start=\"{alertAt}\" stale=\"{T(DateTime.UtcNow.AddSeconds(120))}\"><point lat=\"{ela:0.000000}\" lon=\"{elo:0.000000}\" hae=\"0\" ce=\"9999999\" le=\"9999999\"/><detail><link uid=\"TAP-SOS\" type=\"a-f-G-U-C\" relation=\"p-p\"/><contact callsign=\"Tap-Alert\"/><emergency type=\"911 Alert\">Tap</emergency></detail></event>");
+            WaitFor(() => { Repaint(); return Map.AlertBannerRects.Any(); });
+            Call(Form, "ClosePanel"); Pump(200); Map.FollowSelf = false; Map.CenterOn(lat, lon); Repaint();
+            Open("TAP-H");
+            var banner = Map.AlertBannerRects.First();
+            Tap(new Point((int)(banner.Dismiss.X + banner.Dismiss.Width / 2), (int)(banner.Dismiss.Y + banner.Dismiss.Height / 2))); Repaint();
+            Check(area, "and a tap on an alert banner", () => !Map.TapMenuOpen && !Map.AlertBannerRects.Any(b => b.Text == banner.Text));
+            alertAt = T(DateTime.UtcNow);
+            Send(Cfg.TeamPort, $"<event version=\"2.0\" uid=\"TAP-SOS-9-1-1\" type=\"b-a-o-can\" how=\"h-g-i-g-o\" time=\"{alertAt}\" start=\"{alertAt}\" stale=\"{T(DateTime.UtcNow.AddSeconds(120))}\"><point lat=\"{ela:0.000000}\" lon=\"{elo:0.000000}\" hae=\"0\" ce=\"9999999\" le=\"9999999\"/><detail><link uid=\"TAP-SOS\" type=\"a-f-G-U-C\" relation=\"p-p\"/><emergency cancel=\"true\">Tap</emergency></detail></event>");
+            Pump(500);
+            Put("TAP-O", w / 2 + 180, h / 2 + 60, "a-h-G-U-C-I", "Other");
+            Open("TAP-H"); Tap(At("TAP-O"));
+            Check(area, "a tap on another item opens its ring at once", () => Map.TapUid == "TAP-O" && Page == null);
+            Store.Remove("TAP-O"); Map.CloseTapMenu();
+            Call(Form, "ClosePanel"); Pump(100);
+            Map.Select("TAP-H"); Call(Form, "ClosePanel"); Pump(100);
+            Open("TAP-H"); var chosen = Map.SelectedUid; Tap(new Point(w / 2 + 120, h / 2 + 150));
+            Check(area, "a tap on the bare map only closes it", () => !Map.TapMenuOpen && Page == null && Map.SelectedUid == chosen);
             Open("TAP-H"); Key(Keys.Escape);
             Check(area, "Esc closes it", () => !Map.TapMenuOpen);
             Open("TAP-H"); ShowPageNow("contacts"); Repaint();
@@ -232,6 +260,38 @@ static partial class Program
             else Check(area, "an item under the top bar can be reached", () => false);
             Map.CloseTapMenu();
 
+            // ---------- near your own position ----------
+            RectangleF Me28() { var p = Map.View.ToScreen(Get("SELF-1").Event.Lat, Get("SELF-1").Event.Lon); float k = Map.DpiScale; return new RectangleF(p.X - 14 * k, p.Y - 14 * k, 28 * k, 28 * k); }
+            var near = At("SELF-1");
+            var covered = new List<string>();
+            foreach (var (dx, dy) in new[] { (62, 0), (-62, 0), (0, 62), (0, -62), (36, 50), (-50, -36), (40, -40) })
+            {
+                Put("TAP-NEAR", near.X + dx, near.Y + dy, "a-h-G-U-C-I", "Near");
+                Open("TAP-NEAR");
+                if (Map.TapUid != "TAP-NEAR" || Map.TapSlots.Any(s => s.Rect.IntersectsWith(Me28())) || Map.TapPillRect.IntersectsWith(Me28())) covered.Add(dx + "," + dy);
+                Map.CloseTapMenu(); Store.Remove("TAP-NEAR");
+            }
+            Check(area, "round an item near you, no slot covers your own position" + (covered.Count > 0 ? ": " + string.Join(" ", covered) : ""), () => covered.Count == 0);
+
+            // ---------- a route ----------
+            var start = DateTime.UtcNow;
+            string Leg(string n, int x, int y) { Map.View.FromScreen(x, y, out double la, out double lo); return $"<link uid=\"{n}\" callsign=\"{n}\" type=\"b-m-p-w\" point=\"{la:0.000000},{lo:0.000000},0\" relation=\"c\"/>"; }
+            Send(Cfg.TeamPort, $"<event version=\"2.0\" uid=\"TAP-RT\" type=\"b-m-r\" how=\"h-e\" time=\"{T(start)}\" start=\"{T(start)}\" stale=\"{T(start.AddHours(1))}\"><point lat=\"0.0\" lon=\"0.0\" hae=\"9999999.0\" ce=\"9999999.0\" le=\"9999999.0\"/><detail>"
+                + Leg("Alpha", w / 2 - 200, h / 2 + 180) + Leg("Bravo", w / 2 + 200, h / 2 + 180) + "<contact callsign=\"Route Tap\"/></detail></event>");
+            made.Add("TAP-RT");
+            WaitFor(() => Get("TAP-RT") != null); Repaint();
+            var onRoute = new Point(w / 2 + 60, h / 2 + 180);
+            Tap(onRoute);
+            Check(area, "a route's ring has Follow route (" + Said() + ")", () => Map.TapUid == "TAP-RT" && Names().Contains("Follow route"));
+            Choose("Follow route");
+            Check(area, "which follows it", () => Map.FollowedRoute == "TAP-RT" && !Map.TapMenuOpen);
+            Call(Form, "ClosePanel"); Pump(200); Map.FollowSelf = false; Map.CenterOn(lat, lon); Repaint();
+            Tap(onRoute);
+            Check(area, "then the slot stops following (" + Said() + ")", () => Names().Contains("Stop following"));
+            Choose("Stop following");
+            Check(area, "and does", () => Map.FollowedRoute == null);
+            Store.Remove("TAP-RT"); Call(Form, "ClosePanel"); Pump(200);
+
             // ---------- lines and shapes ----------
             Map.View.FromScreen(w / 2 - 420, h / 2 + 90, out double ra, out double ro);
             Send(Cfg.TeamPort, Ev("TAP-RB", "u-rb-a", ra, ro, "Line 1", "<range value=\"600\"/><bearing value=\"90\"/>")); made.Add("TAP-RB");
@@ -280,6 +340,14 @@ static partial class Program
             Check(area, "docked R25: one row along the bottom (" + Said() + ")", () => Map.CleanDocked && OneRow() && Map.TapSlots[0].Rect.Bottom > Map.Height - 50 && Inside() && OffButtons());
             Check(area, "no Centre while held on yourself", () => !Names().Contains("Centre on map") && Names().Length == 4);
             Check(area, "your own position stays free", OwnFree);
+            Check(area, "the pill keeps off the tapped item (" + Map.TapPillText + ")", () => { var p = At("TAP-H"); return !Map.TapPillRect.IntersectsWith(new RectangleF(p.X - 14, p.Y - 14, 28, 28)); });
+            // The item where the pill to the side of you would lie.
+            var me0 = At("SELF-1");
+            Put("TAP-B", me0.X + 140, (int)Map.TapPillRect.Y + 8, "a-h-G-U-C-I", "Beside");
+            Open("TAP-B");
+            Check(area, "also where its first place would be on the item", () => { var p = At("TAP-B"); return Map.TapUid == "TAP-B" && !Map.TapPillRect.IntersectsWith(new RectangleF(p.X - 14, p.Y - 14, 28, 28)) && OwnFree(); });
+            Shot("tapmenu-470-beside");
+            Store.Remove("TAP-B"); Open("TAP-H");
             Check(area, "full-size slots", () => Math.Abs(Map.TapSlots[0].Rect.Width - 44 * Map.DpiScale) < 1);
             Shot("tapmenu-470-hostile");
             Open("TAP-P");
@@ -309,6 +377,13 @@ static partial class Program
             Check(area, "an item at the top of the R25", () => Map.TapUid == "TAP-T" && OneRow() && Inside() && OwnFree());
             Shot("tapmenu-470-top");
             Map.CloseTapMenu(); Store.Remove("TAP-T");
+
+            // ---------- the own-position box's place ----------
+            RectangleF SelfBox() => (RectangleF)Field(Map, "_selfBoxRect");
+            Cfg.DockedClean = false; Pump(1200); Repaint();
+            bool drawn = !SelfBox().IsEmpty;
+            Cfg.DockedClean = true; Pump(1200); Repaint();
+            Check(area, "the own-position box's place is forgotten where the box is no longer drawn", () => drawn && Map.CleanDocked && SelfBox().IsEmpty);
 
             // ---------- beside a panel: 170 px of map ----------
             ShowPageNow("contacts"); Repaint();
