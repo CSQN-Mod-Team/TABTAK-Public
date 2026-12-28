@@ -1424,7 +1424,7 @@ static partial class Program
             () => tgt != null && ip != null && cp != null && SentIndex(ipUid, "b-m-p-c-ip") < SentIndex(tUid, "a-h-G") && SentIndex(cpUid, "b-m-p-c-cp") < SentIndex(tUid, "a-h-G"));
         Check("9-line", $"the target names its IP and egress by uid, as TAK does (line_1_uid {Attr(tgt, "nineline", "line_1_uid")}, line_9_uid {Attr(tgt, "nineline", "line_9_uid")})",
             () => Attr(tgt, "nineline", "line_1_uid") == ipUid && Attr(tgt, "nineline", "line_9_uid") == cpUid && Attr(tgt, "nineline", "line_1") == "IP 1" && Attr(tgt, "nineline", "line_9") == "Egress 1");
-        Check("9-line", $"line 2 is magnetic (045°T - {decl:0.0}° = {45 - decl:0.0}°M; sent {l2:0.0}) and line 3 in metres ({l3:0} m)", () => Math.Abs(l2 - (45 - decl)) < 0.6 && Math.Abs(l3 - 4000) < 25);
+        Check("9-line", $"line 2 is magnetic (045°T - {decl:0.0}° = {45 - decl:0.0}°M; sent {l2:0.0}) and line 3 in NM for fixed wing ({l3:0.00} NM)", () => Math.Abs(l2 - (45 - decl)) < 0.6 && Math.Abs(l3 - 4000 / 1852.0) < 0.015);
         Check("9-line", "type of control, mark, laser code, pull, block, FAH, danger close as typed",
             () => Attr(tgt, "nineline", "cas_toc") == "1" && Attr(tgt, "nineline", "line_7") == "2" && Attr(tgt, "nineline", "line_7_code") == "1688" && Attr(tgt, "nineline", "line_9_pull") == "R Pull"
                   && Attr(tgt, "nineline", "line_9_blockL") == "12000" && Attr(tgt, "nineline", "line_9_blockH") == "15000" && Attr(tgt, "nineline", "hasFAH") == "true" && Attr(tgt, "nineline", "line_dci") == "JD");

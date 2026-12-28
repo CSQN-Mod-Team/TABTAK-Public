@@ -15,8 +15,8 @@ namespace ArmaTakMap
     /// (src/ninelines.rs, tests from captured TAK 9-lines) and fills the JTAC's BCE 9-line page; TAK
     /// users see a 9-line they can open; plain ATAK/WinTAK users see the target, IP and egress as markers.
     ///
-    /// Headings (line 2, egress heading) are degrees magnetic, line 3 and the egress distance are metres when measured
-    /// from a point, and a keyhole IP's line 3 is km for rotary wing, NM for fixed wing, as TAK writes them.
+    /// Headings (line 2, egress heading) are degrees magnetic, line 3 and the egress distance are km for rotary wing
+    /// and NM for fixed wing, as TAK writes them, from a point or a keyhole. TABTAK up to 0.12 sent metres from a point.
     /// </summary>
     public class NineLine
     {
@@ -56,7 +56,7 @@ namespace ArmaTakMap
         public string Moc = "BOT";
         /// <summary>Line 1: the IP/BP name, and the uid of its b-m-p-c-ip point ("" for a keyhole: "Keyhole A".."D").</summary>
         public string IpName = "IP 1", IpUid = "";
-        /// <summary>Lines 2 and 3 as sent: magnetic heading IP -> target, distance (metres from a point; km/NM for a keyhole).</summary>
+        /// <summary>Lines 2 and 3 as sent: magnetic heading IP -> target, distance (km for rotary wing, NM for fixed wing).</summary>
         public string Line2 = "", Line3 = "";
         /// <summary>Line 5.</summary>
         public string Description = "";
@@ -65,7 +65,7 @@ namespace ArmaTakMap
         public string LaserCode = "";
         /// <summary>Line 8: the nearest friendly's uid (closestUID).</summary>
         public string ClosestUid = "";
-        /// <summary>Line 9: egress name and the uid of its b-m-p-c-cp point ("" for a keyhole), magnetic heading and metres from the target.</summary>
+        /// <summary>Line 9: egress name and the uid of its b-m-p-c-cp point ("" for a keyhole), magnetic heading and distance from the target (km for rotary wing, NM for fixed wing).</summary>
         public string EgressName = "Egress 1", EgressUid = "", EgressHeading = "", EgressDistance = "";
         /// <summary>"L Pull", "R Pull" or "".</summary>
         public string Pull = "";
@@ -106,6 +106,9 @@ namespace ArmaTakMap
         public bool IsKeyholeEgress => KeyholeIndex(EgressName) >= 0 && string.IsNullOrEmpty(EgressUid);
         public bool Rotary => string.Equals(MunitionCategory, "Rotary", StringComparison.OrdinalIgnoreCase);
 
+        /// <summary>A distance in metres in the unit of lines 3 and 9: km for rotary wing, NM for fixed wing.</summary>
+        double FromMetres(double m) => m / (Rotary ? 1000 : 1852);
+
         public NineLine Clone()
         {
             var c = (NineLine)MemberwiseClone();
@@ -143,7 +146,7 @@ namespace ArmaTakMap
             if (ip is GeoPoint i)
             {
                 Line2 = F(Magnetic.ToMagnetic(GeoMath.Bearing(i.Lat, i.Lon, tLat, tLon), tLat, tLon, when));
-                Line3 = F(GeoMath.Distance(i.Lat, i.Lon, tLat, tLon));
+                Line3 = F(FromMetres(GeoMath.Distance(i.Lat, i.Lon, tLat, tLon)));
             }
             else
             {
@@ -156,7 +159,7 @@ namespace ArmaTakMap
             if (egress is GeoPoint e)
             {
                 EgressHeading = F(Math.Round(Magnetic.ToMagnetic(GeoMath.Bearing(tLat, tLon, e.Lat, e.Lon), tLat, tLon, when)), "0.0");
-                EgressDistance = F(GeoMath.Distance(tLat, tLon, e.Lat, e.Lon));
+                EgressDistance = F(FromMetres(GeoMath.Distance(tLat, tLon, e.Lat, e.Lon)));
             }
             else { EgressHeading = ""; EgressDistance = ""; }
         }
@@ -228,6 +231,13 @@ namespace ArmaTakMap
                 n.MunitionCategory = (string)weapon.Value.c.Attribute("name") ?? "";
             }
             else { n.Munition = ""; n.MunitionCategory = ""; n.MunitionDescription = ""; }
+            // TABTAK up to 0.12 sent metres from a point. A run-in is never 100 km or NM, so 100 and up are metres.
+            if (detail.Element("__tabtak") != null)
+            {
+                string Fix(string s) => D(s) >= 100 ? F(n.FromMetres(D(s))) : s;
+                if (!n.IsKeyholeIp) n.Line3 = Fix(n.Line3);
+                n.EgressDistance = Fix(n.EgressDistance);
+            }
             n.TargetWeapons = detail.Element("targetMunitions")?.Descendants("weapon").Select(w => ((string)w.Attribute("name") ?? "").Split('[')[0].Trim())
                 .Where(s => s.Length > 0).ToList() ?? new List<string>();
             n.CreatorUid = (string)detail.Element("creator")?.Attribute("uid") ?? "";
@@ -274,12 +284,14 @@ namespace ArmaTakMap
 
         static double D(string s) => double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out double v) ? v : double.NaN;
 
-        /// <summary>Line 3 as words: metres from a point, km (rotary) or NM for a keyhole.</summary>
-        public string DistanceText()
+        /// <summary>Line 3 as words, in km (rotary wing) or NM (fixed wing).</summary>
+        public string DistanceText() => DistanceText(Line3);
+        public string EgressDistanceText() => DistanceText(EgressDistance);
+
+        string DistanceText(string line)
         {
-            double v = D(Line3);
+            double v = D(line);
             if (double.IsNaN(v)) return "-";
-            if (v >= 100) return GeoMath.FormatDistance(v) + $" ({v / 1852:0.0} NM)";
             return Rotary ? $"{v:0.0} km" : $"{v:0.0} NM";
         }
 

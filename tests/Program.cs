@@ -632,6 +632,7 @@ static partial class T
         var c9 = cap.NineLine;
         Check(c9 != null && c9.Toc == 2 && c9.Moc == "BOT" && c9.IpName == "Park" && c9.IpUid == "a32c5218-8d22-4a95-ac32-d1907fbe8727", "TAK 9-line: game plan and line 1");
         Check(c9 != null && c9.Line2.StartsWith("35.88") && c9.Line3.StartsWith("4692.86") && c9.Mark == 2 && c9.LaserCode == "1511", "TAK 9-line: lines 2, 3, 7");
+        Check(c9 != null && c9.DistanceText() == "4692.9 NM", "TAK 9-line: line 3 from a point is NM, however far: " + c9?.DistanceText());
         Check(c9 != null && c9.EgressName == "Pumphouse" && c9.EgressHeading == "322.0" && c9.Pull == "R Pull" && c9.UseBlock && c9.BlockLow == 12000 && c9.BlockHigh == 15000, "TAK 9-line: egress");
         Check(c9 != null && c9.Munition == "GBU-12" && c9.MunitionCount == 10 && c9.MunitionCategory == "GBU" && c9.Threats.Count == 1 && c9.CreatorCallsign == "ZU1" && !c9.HasFah && c9.FahOffset == 25, "TAK 9-line: munition, threat, creator, FAH");
         var capLines = c9 == null ? new System.Collections.Generic.List<string>() : c9.Lines(cap, u => null);
@@ -648,8 +649,12 @@ static partial class T
         var egPt = new GeoPoint(tLat + 3000 * m1, tLon);
         built.Compute(tLat, tLon, ipPt, egPt, 0, wmmDay);
         double l2 = double.Parse(built.Line2, System.Globalization.CultureInfo.InvariantCulture), l3 = double.Parse(built.Line3, System.Globalization.CultureInfo.InvariantCulture);
-        Check(Near(l2, 45 - 5.019, 0.3) && Near(l3, 4000, 15), $"line 2 is the magnetic heading IP -> target ({built.Line2}, wanted ~{45 - 5.019:0.0}) and line 3 metres ({built.Line3})");
-        Check(built.EgressHeading == "355.0" && Near(double.Parse(built.EgressDistance, System.Globalization.CultureInfo.InvariantCulture), 3000, 10), $"egress heading magnetic ({built.EgressHeading}) and distance ({built.EgressDistance})");
+        Check(Near(l2, 45 - 5.019, 0.3) && Near(l3, 4, 0.015), $"line 2 is the magnetic heading IP -> target ({built.Line2}, wanted ~{45 - 5.019:0.0}) and line 3 km for rotary wing ({built.Line3})");
+        Check(built.EgressHeading == "355.0" && Near(double.Parse(built.EgressDistance, System.Globalization.CultureInfo.InvariantCulture), 3, 0.01), $"egress heading magnetic ({built.EgressHeading}) and distance in km for rotary wing ({built.EgressDistance})");
+        var fixedWing = built.Clone(); fixedWing.Munition = "GBU-12"; fixedWing.MunitionCategory = "GBU";
+        fixedWing.Compute(tLat, tLon, ipPt, egPt, 0, wmmDay);
+        Check(Near(double.Parse(fixedWing.Line3, System.Globalization.CultureInfo.InvariantCulture), 4000 / 1852.0, 0.01) && Near(double.Parse(fixedWing.EgressDistance, System.Globalization.CultureInfo.InvariantCulture), 3000 / 1852.0, 0.01)
+              && fixedWing.DistanceText() == "2.2 NM" && built.DistanceText() == "4.0 km", $"fixed wing: line 3 and egress in NM, as TAK writes them ({fixedWing.Line3}, {fixedWing.EgressDistance})");
         var kh = built.Clone(); kh.IpName = "Keyhole C"; kh.IpUid = "";
         kh.Compute(tLat, tLon, null, egPt, 8, wmmDay);
         Check(kh.Line2 == "0.0" && kh.Line3 == "8.0" && kh.DistanceText() == "8.0 km", $"Keyhole C: heading 0.0, 8.0 km for rotary wing, as TAK writes it ({kh.Line2}, {kh.Line3})");
@@ -663,6 +668,17 @@ static partial class T
         Check(back9.NineLine != null && back9.NineLine.Line2 == built.Line2 && back9.NineLine.Dci == "RH" && back9.NineLine.FahWidth == 40 && back9.NineLine.HasFah && back9.NineLine.LaserCode == "1688"
               && back9.NineLine.Munition == "2.75\" Flechette (M255)" && back9.NineLine.MunitionCount == 6 && back9.NineLine.BlockHigh == 10000 && Near(back9.Hae, tev.Hae, 0.06) && back9.Callsign == "TGT.08.034500",
               "the 9-line reads back unchanged (it is how mymarkers.cot keeps it)");
+        // TABTAK up to 0.12 sent metres from a point; those marks are still on servers and in mymarkers.cot.
+        string old9 = x9.Replace($"line_3=\"{built.Line3}\"", "line_3=\"4000.0\"").Replace($"line_9_distance=\"{built.EgressDistance}\"", "line_9_distance=\"3000.0\"");
+        var o9 = CotParser.Parse(old9)[0].NineLine;
+        Check(old9 != x9 && o9.Line3 == "4.0" && o9.EgressDistance == "3.0", $"an older TABTAK's metres are read as km for rotary wing ({o9.Line3}, {o9.EgressDistance})");
+        var o9f = CotParser.Parse(old9.Replace("category name=\"Rotary\"", "category name=\"GBU\""))[0].NineLine;
+        Check(o9f.DistanceText() == "2.2 NM", "and as NM for fixed wing: " + o9f.DistanceText());
+        string near9 = x9.Replace($"line_3=\"{built.Line3}\"", "line_3=\"400.0\"").Replace($"line_9_distance=\"{built.EgressDistance}\"", "line_9_distance=\"300.0\"");
+        var n9 = CotParser.Parse(near9)[0].NineLine;
+        Check(near9 != x9 && n9.Line3 == "0.4" && n9.EgressDistance == "0.3", $"an older TABTAK's short distances are metres too ({n9.Line3}, {n9.EgressDistance})");
+        var tak9 = CotParser.Parse(old9.Replace("<__tabtak/>", ""))[0].NineLine;
+        Check(tak9.Line3 == "4000.0", "another program's line 3 is never converted: " + tak9.Line3);
         var bl = back9.NineLine.Lines(back9, u => u == "ANDROID-me" ? new CotEvent { Uid = u, Callsign = "Hammer 1", Lat = tLat - 500 * m1, Lon = tLon } : null);
         Check(bl[4] == "4  Elevation: 2,953 ft MSL" && bl[8].StartsWith("8  Friendlies: Hammer 1, 175°M ") && bl[9].Contains("L Pull") && bl[9].Contains("block 8,000-10,000 ft"), "9-line lines: " + string.Join(" / ", bl));
         Check(CotWriter.For(new CotEvent { Uid = "m", Type = "b-m-p-s-m", Lat = 1, Lon = 1 }).IndexOf("<nineline") < 0, "plain markers carry no 9-line");
