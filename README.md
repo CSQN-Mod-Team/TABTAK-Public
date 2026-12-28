@@ -28,6 +28,10 @@ A small Windows Cursor-on-Target (CoT) map client for Arma 3. It listens for the
 - Radios: a Harris KDU-style panel for ACRE2 radios and an MPU-5 / Wave Relay remote (see THIRD-PARTY-NOTICES.md).
 - Maps come from a plugin or your own files. A plugin's map server is kept in step by itself (Maps → Map server), and
   a tool keeps the same maps in one data package on a TAK Server for ATAK and WinTAK users.
+- In the source since 0.12.0, coming in the next release: a **Routes** tool (draw, share and follow routes), the TAK
+  Server's ExCheck **Checklists**, **My symbol** and team dot colours by callsign, type labels and role symbols for
+  vehicles (the callsign symbols and vehicle types need ArmaTAK newer than 1.8.0), a chat **Message sound**, and
+  playback of video streams that have a read login.
 - Layer filter, plugins for other modders (see `sdk/`; a plugin can also bring maps, elevation and a TAK Server account; drag its zip onto TABTAK to install it), ATAK-format icon packs, Report a bug, and updates from inside the app.
 
 ## Privacy
@@ -106,7 +110,7 @@ Each release on the releases page has it as `TABTAK-<version>-no-updater.zip`, b
    EUD** in ArmaTAK's ACE menu moves the feed to a phone; **Disconnect from EUD** brings it back.
    With an older ArmaTAK, use **ACE self-interaction > ArmaTAK > Connect to tablet map**, or
    **Connect to EUD** with address `127.0.0.1`, GNSS port `4349` and CoT port `4242`.
-4. Your marker (blue with a red ring) appears, then your team, their vehicles, UAVs and the map
+4. Your marker (a blue arrow showing your course; in 0.12.0 a blue dot with a red ring) appears, then your team, their vehicles, UAVs and the map
    markers you can see.
 
 To test without Arma: `python tools/send_test_cot.py` plays a squad, a vehicle, a helicopter,
@@ -116,7 +120,7 @@ markers and drawings near 39.85 N 25.20 E.
 
 | ArmaTAK sends | The map draws |
 | --- | --- |
-| Own position on the GNSS port (CoT, or NMEA when EUD type is WinTAK) | Blue dot with red ring and heading |
+| Own position on the GNSS port (CoT, or NMEA when EUD type is WinTAK) | Blue arrow showing your course, grey when the position is old (0.12.0: blue dot with red ring and heading) |
 | Team members `a-f-G-U-C-I`, vehicles, aircraft, UAVs | 2525-style frames (friendly/hostile/neutral/unknown) with infantry, armour, APC, helicopter, fixed-wing, UAV glyphs, heading and callsign |
 | Map markers `b-m-p-s-m`, `a-h-G`, `a-f-G` | Spot markers and contacts |
 | Ellipses `u-d-c-e`, rectangles `u-d-r`, lines `u-d-f`, routes `b-m-r` | Shapes in the sender's colours |
@@ -145,9 +149,11 @@ not panels built from ordinary Windows buttons.
 - **Side menu:** shows the tools that aren't on the top bar, or that a narrow window has no room for there.
   **Edit top bar…** (or Settings → Choose top-bar tools) lets you tap tools onto or off the top bar.
   The choice is saved.
-- **Tools:** Maps (online sources, imagery, elevation), Contacts, Labels, Trails, Elevation,
-  Data packages, Show all, Network (ports and packet counts), Settings, Field Tablet, Clear contacts and
-  Pan buttons.
+- **Tools:** Maps (online sources, imagery, elevation), Contacts, Videos, Chat, Drop marker, Shapes, Measure,
+  Navigate to, Digital pointer, 9-line, MEDEVAC, Range & bearing, MGRS grid, GARS grid, Go to, Labels, Trails,
+  Layer filter, Data packages, Elevation, Show all, Network (ports and packet counts), TAK Server, Settings,
+  Report a bug, Radios, Emergency, Field Tablet, Clear contacts and Pan buttons. Routes and Checklists come with
+  the next release.
 - **Left side:** north indicator, **locate** (follow me; tap again to stop), zoom **+ / −**, and
   an optional pan pad. The tablet overlay may not pass mouse drags through to a hosted Windows
   app while Arma has focus, so the pan pad is on by default.

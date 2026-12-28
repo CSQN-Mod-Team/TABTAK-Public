@@ -39,7 +39,7 @@ TABTAK brings no map server, account or terrain heights. A plugin can (`provides
 | Routes | `Route` (CoT and following), `RouteUi` (the tool and pages), `MapRoute` (drawing) |
 | Heights | `TerrainElevation`, `CombinedElevation`, `Geoid` |
 | Coordinates and grids | `Geo`, `MgrsGrid`, `GarsGrid`, `Magnetic` |
-| Symbols | `Symbols`, `TacticalGraphics`, `TeamDots`, `Iconsets`, `ArmaIcons` |
+| Symbols | `Symbols`, `UnitSymbol`, `UnitSymbolDraw`, `VehicleLabel`, `VehicleSigns`, `TacticalGraphics`, `TeamDots`, `Iconsets`, `ArmaIcons` |
 | In-game tablet and screens | `TabletHost`, `DockWatch`, `GameScreen` |
 | Plugins | `Plugins/` |
 | Updates, and the copy inside a mod | `UpdateCheck`, `UpdateFetch`, `UpdateSign`, `Updater`, `Bundle`, `WhatsNew` |
