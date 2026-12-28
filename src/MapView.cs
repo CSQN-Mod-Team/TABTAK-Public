@@ -1737,7 +1737,7 @@ namespace ArmaTakMap
                 g.DrawLine(pen, p.X, p.Y, p.X + (float)(Math.Sin(r) * len), p.Y - (float)(Math.Cos(r) * len));
         }
 
-        /// <summary>Players as ATAK draws them: a dot of their team colour with the role in it (Settings > Player symbols).</summary>
+        /// <summary>Players as ATAK draws them: a dot of their team colour with the role in it (Settings > Name and symbols).</summary>
         public bool ShowTeamDots;
         /// <summary>Our own position as its 2525C symbol.</summary>
         public bool ShowOwnSymbol;
