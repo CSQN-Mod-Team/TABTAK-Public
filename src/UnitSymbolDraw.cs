@@ -1,3 +1,4 @@
+using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 
@@ -6,23 +7,23 @@ namespace ArmaTakMap
     public partial class MapView
     {
         /// <summary>
-        /// The words of a symbol (UnitSymbol) over its frame: "SOF" or "CSAR" inside it, and for "HQ" the 2525C
+        /// The words of a symbol (UnitSymbol) over its frame: "SOF" or "CSAR" in it, and for "HQ" the 2525C
         /// headquarters staff down from its lower left corner. The frame stays on the position, not the staff's foot.
         /// </summary>
         void DrawSymbolWords(Graphics g, CotEvent e, RectangleF dest, int alpha)
         {
-            if (e.SymbolWords.Length == 0) return;
+            string word = UnitSymbol.Word(e);
+            if (e.SymbolWords.Length == 0 && word == "") return;
             var frame = RectangleF.Inflate(dest, -dest.Width * 0.06f, -dest.Height * 0.06f);
             if (UnitSymbol.Has(e.SymbolWords, "HQ")) DrawStaff(g, frame, alpha);
-            bool csar = UnitSymbol.Has(e.SymbolWords, "CSAR");
-            if (!csar && !UnitSymbol.Has(e.SymbolWords, "SOF")) return;
-            using (var font = new Font("Segoe UI", frame.Height * (csar ? 0.36f : 0.31f), FontStyle.Bold, GraphicsUnit.Pixel))
+            if (word == "" && !UnitSymbol.Has(e.SymbolWords, "SOF")) return;
+            using (var font = new Font("Segoe UI", Math.Min(frame.Height, frame.Width / 1.5f) * (word == "SOF" ? 0.52f : word == "CSAR" ? 0.46f : 0.31f), FontStyle.Bold, GraphicsUnit.Pixel))
             using (var ink = new SolidBrush(Color.FromArgb(alpha, 10, 10, 10)))
             using (var centred = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap | StringFormatFlags.NoClip })
             {
                 void Put(string text, float x, float y) => g.DrawString(text, font, ink, frame.Left + frame.Width * x, frame.Top + frame.Height * y, centred);
-                // CSAR's frame is empty, so both words go on it; reconnaissance has "SOF" beside its line, lower right.
-                if (csar) { Put("SOF", 0.5f, 0.3f); Put("CSAR", 0.5f, 0.72f); }
+                // A word that is the whole symbol goes in the middle; reconnaissance has "SOF" beside its line, lower right.
+                if (word != "") Put(word, 0.5f, 0.51f);
                 else Put("SOF", 0.68f, 0.73f);
             }
         }

@@ -42,9 +42,21 @@ namespace ArmaTakMap
 
         public static bool Has(string words, string word) => (words ?? "").Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries).Contains(word);
 
-        /// <summary>The type to draw: combat search and rescue is an empty friendly frame with "SOF" over "CSAR". It
-        /// is sent as Medical, so that a TAK client which knows no words still shows something right.</summary>
-        public static string DrawType(CotEvent e) => Has(e.SymbolWords, "CSAR") ? "a-f-G-U" : e.Type;
+        /// <summary>The word that is the whole symbol, on an empty frame: "SOF" for an SOF unit on the ground (2525C has
+        /// it on an infantry cross) and "CSAR", which is sent as Medical so that a TAK client which knows no words
+        /// still shows something right. "" for every other symbol. A 2525C code is more exact than the type.</summary>
+        public static string Word(CotEvent e)
+        {
+            if (e.ManualFix) return "";
+            if (Has(e.SymbolWords, "CSAR")) return "CSAR";
+            string code = e.Sidc ?? "";
+            bool sof = code.Length >= 10 ? code[0] == 'S' && code[2] == 'F' && code.Substring(4, 6) == "G-----"
+                : e.Type.Length == 7 && e.Type.StartsWith("a-", StringComparison.Ordinal) && e.Type.EndsWith("-F-G", StringComparison.Ordinal);
+            return sof ? "SOF" : "";
+        }
+
+        /// <summary>The type to draw: an empty frame of its side for a symbol that is a word.</summary>
+        public static string DrawType(CotEvent e) => Word(e) != "" ? $"a-{e.Affiliation}-G-U" : e.Type;
 
         /// <summary>A person with a symbol of their own goes without a team colour: TAK would draw a dot instead.</summary>
         public static bool IsOwnSymbol(CotEvent e) =>
