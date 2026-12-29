@@ -3380,6 +3380,7 @@ static partial class Program
         // TABTAK_GATE_ONLY=manual runs just the manual position checks.
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "manual") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); ManualPositionChecks(); return; }
         // TABTAK_GATE_ONLY=docked runs just the docked tablet checks.
+        if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "zoomkeys") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); ZoomKeysChecks(); return; }
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "docked") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); DockedChecks(); return; }
         // TABTAK_GATE_ONLY=tablethost runs just the checks of what TABTAK does inside the Field Tablet's windows.
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "tablethost") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); TabletHostChecks(); return; }
@@ -3889,6 +3890,7 @@ static partial class Program
         RepaintChecks();
         ManualPositionChecks();
         DockedChecks();
+        ZoomKeysChecks();
         TabletHostChecks();
         BundleChecks();
         ButtonChecks();

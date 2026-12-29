@@ -2279,6 +2279,7 @@ namespace ArmaTakMap
             if (InArma != _loggedInArma) { _loggedInArma = InArma; AppLog.Info(_loggedInArma ? "In an Arma mission (own position arriving from ArmaTAK)." : "Not in an Arma mission (no own position from ArmaTAK for 60 s)."); }
             if (_store.Expire()) _dirty = true;
             DockTick();
+            ZoomKeysTick();
             EmergencyTick();
             TakHealthTick();
             UsageTick();

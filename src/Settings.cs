@@ -159,6 +159,8 @@ namespace ArmaTakMap
         public bool DockedFollow = true;
         /// <summary>While the R25 phone is docked the map is cleared of everything but what it takes to read it.</summary>
         public bool DockedClean = true;
+        /// <summary>The keys that zoom the map, as named by Keys; "None" for no key.</summary>
+        public string ZoomInKey = "PageUp", ZoomOutKey = "PageDown";
         /// <summary>A tap on an item on the map opens the tap menu ("menu") or its details ("details").</summary>
         public string TapOpens = "menu";
         /// <summary>The map on tablet screens inside Arma (GameScreen.cs); needs an ArmaTAK version that shows them.</summary>
@@ -359,6 +361,7 @@ namespace ArmaTakMap
             s.HoldToPoint = B("HoldToPoint", s.HoldToPoint);
             s.DockedFollow = B("DockedFollow", s.DockedFollow);
             s.DockedClean = B("DockedClean", s.DockedClean);
+            s.ZoomInKey = Str("ZoomInKey", s.ZoomInKey).Trim(); s.ZoomOutKey = Str("ZoomOutKey", s.ZoomOutKey).Trim();
             s.TapOpens = Str("TapOpens", s.TapOpens).Trim().ToLowerInvariant() == "details" ? "details" : "menu";
             s.GameScreen = B("GameScreen", s.GameScreen);
             s.TabletEntryNote = B("TabletEntryNote", s.TabletEntryNote);
@@ -548,6 +551,9 @@ namespace ArmaTakMap
                     "HoldToPoint=" + (HoldToPoint ? "true" : "false"),
                     "DockedFollow=" + (DockedFollow ? "true" : "false"),
                     "DockedClean=" + (DockedClean ? "true" : "false"),
+                    "# The keys that zoom the map, also in the tablet while you play (PageUp, PageDown, N, F9, None ...)",
+                    "ZoomInKey=" + ZoomInKey,
+                    "ZoomOutKey=" + ZoomOutKey,
                     "# A tap on an item on the map opens: menu (buttons round the item) or details (its page)",
                     "TapOpens=" + TapOpens,
                     "# Show the map on tablet screens inside Arma (needs an ArmaTAK version that shows them)",

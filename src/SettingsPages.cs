@@ -72,6 +72,7 @@ namespace ArmaTakMap
             ChoiceRow("Range & bearing readout", _map.RbLabelPlace == "cursor" ? "by the cursor" : "bottom left", () =>
                 _settings.RangeBearingLabel = _map.RbLabelPlace = _map.RbLabelPlace == "cursor" ? "corner" : "cursor");
             SwitchRow("Pan buttons", _map.ShowPanPad, v => _settings.PanPad = _map.ShowPanPad = v);
+            AddZoomKeyRows();
             LinkRow("Bearings", Bearings.UseMagnetic ? "magnetic (°M)" : "true (°T)", "bearings");
             LinkRow("Map imagery scaling", ImageryScaling.Current + "x", "imageryscaling");
             LinkRow("Icon packs", IconPacksSummary(), "iconpacks");
