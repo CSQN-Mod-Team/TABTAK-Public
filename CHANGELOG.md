@@ -51,6 +51,8 @@ What changed in each TABTAK version, newest first. Downloads are on the
 - Colours are shown as colours when you pick one. Callsigns on the map are larger and clearer.
 - A page you open no longer jumps back to the one you left when a message or checklist update arrives at that moment.
 - A video stream that has a read login now shows as streaming and plays in TABTAK. The login is not shown, logged or put in a bug report, and other video players are not given it.
+- **Removed items go at once.** Markers and shapes taken out of a Data Sync mission, such as a plan taken out of the BLUFOR mission, now leave your map as they are removed. Before, it could take most of a minute.
+- **SOF and CSAR symbols.** SOF and SOF HQ now show the word SOF without the infantry cross, and SOF CSAR shows just CSAR.
 
 ## 0.12.0 (2026-12-28)
 
