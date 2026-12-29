@@ -1,9 +1,9 @@
 {
-  "version": "0.12.0",
+  "version": "0.13.0",
   "url": "https://github.com/Roborob1234/TABTAK-Public/releases",
-  "notes": "New: the Videos tool lists every stream that is being sent right now. Tap one to watch it. The menu no longer repeats the tools that are on the top bar. When the window is too narrow for the bar to show one, it is in the menu instead. Names on a map no longer shrink while you zoom in, and Settings > Map imagery scaling makes them larger or sharper. Zoom to imagery works on online maps. The user manual covers everything up to this version again.",
-  "download": "https://github.com/Roborob1234/TABTAK-Public/releases/download/v0.12.0/TABTAK-0.12.0-public.zip",
-  "size": 12171677,
-  "sha256": "e17dca7b413f21ca8a5697259f23b0d5b23cc21080d72f8687d6e6cd04f14700",
-  "signature": "eJ5U9l8ciQoZCn1oeU6l6ubSIhXGpSs5COysJsj8WtKYulhcQV26EKm1+C7b4cZTixqdW5i8Ac4K3KhtQV+kkGdjEMJZHPRO4t/U6wAsExWwltUajD4AxRhEaq/uGgsRHEbfPOrVmEc7CKYVCevz7jzQ1XMSS+Ayamz8q173GTU6BOdiZuKNthq46+V0z2qafS58N3h3P8cw5iC7rCyt6Phq9vUqCK79duXwCYcG8T+hejpzEwCZ68HtC21iUPx1zAOS0UKE8uYewUE1lcRUaY4r3UKm7cIZQ+tttis2z7cX7LSyYoBGR2h6BZRL4q8SBfp4HgEEp05WzXa83YU+701TQfGg8uuaGFk+Iy9D/Wo+WOJLucqyOvdFsY0vxT8Lz4FBvc0pz8cgbABqwktvK4BrwxRr3MCrgklOoWoSmz/GZuqpt3fQG2syOlV9+bVZi9+ztw4zOilGoHMvgZv8ZpHhYhFo7HgSYrY5x2YBY5Y1SzFcm3xzdQewCsE1vCdk"
+  "notes": "Everybody should update: older versions can draw a passenger's trail to 0,0 and send 9-line distances in metres. New: a tap on the map opens buttons around the item. Routes to draw, share and follow. The TAK Server's checklists. A sound for chat messages. Settings is shorter, and nothing you set has changed. On the docked R25 the map is clear. With ArmaTAK 1.9.0: symbols and colours by callsign, vehicle types, and passengers merge into their vehicle.",
+  "download": "https://github.com/Roborob1234/TABTAK-Public/releases/download/v0.13.0/TABTAK-0.13.0-public.zip",
+  "size": 12293055,
+  "sha256": "8fd79466b3fa5aa1b9b943c3905a1381aa5c3f46e11a5fd9ab5d4d6daac4d2eb",
+  "signature": "kGoVnwCnpH6/1wNkWr5tFz6tlPVWeAm56QIWYygLdbpLMvnATCMI315Yt3HwPdjJgwu/iaBCE/5WsruZC9QRRS7MQFIxpp1kiv7uBiNOQnaynXewLgFlms4+L1xyPy/1EoJYPV4bZ79XGjR5RjbTr4FqBTlMHqShWu0LFDITO0TfiO47tUrUs98A/al04IkvhjJHi56G1hQpjJcD9UTBXuRfPIYP1uSwy1xi1xZxbJMPCTBHqvH8s8xwcrIL7mKTuHr9aDLhuuBV9eye988iY6ntWLsAkuyuXhDvjMrBBRhv1xV5IM+aG4V9gAT+ZlPU3vp6olM3eePXOuWv6EsbMB+9DPr42UJH5GeZkhIa+1OkOYaa/f0vXdpi7m0GNmJfvNyTcP3fPIGH0tWE6c9I/1tP+jCtGqJTKNYWodr3WjLXPvKNsmLeV5M/ofes5PvQs47WgkoNeNVA89krLGKNDC66RpNuzH3uPkTBgRlHSAy8BMAloLEkoYnpN+g6CKda"
 }

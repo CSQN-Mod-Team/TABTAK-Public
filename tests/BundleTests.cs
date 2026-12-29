@@ -220,7 +220,7 @@ static class BundleTests
             bool win = Path.DirectorySeparatorChar == '\\';
             if (run == "sleep") run = win ? "ping -n 20 127.0.0.1 >nul" : "exec sleep 20";
             var p = Process.Start(new ProcessStartInfo(win ? "cmd.exe" : "/bin/sh", win ? "/c \"" + run + "\"" : "-c \"" + run + "\"") { UseShellExecute = false });
-            if (kind == "slow") slow.Add(Process.GetProcessById(p.Id));
+            if (kind == "slow" && tried) slow.Add(Process.GetProcessById(p.Id));   // the others end at once and may be gone already
             return p;
         }
         int? Start(string here, int waitMs = 20000, params string[] args)

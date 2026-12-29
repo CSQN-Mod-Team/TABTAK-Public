@@ -61,9 +61,25 @@ code { font: 9.5pt "DejaVu Sans Mono", monospace; background: #f1f1f1; padding: 
 <tr><td class="n">7</td><td class="b">Own position box</td><td>Your callsign, MGRS, altitude in ft MSL, course and speed from the GNSS feed. It shows <i>NO GPS</i> when nothing has arrived for 10 seconds, with a <b>Set my position</b> button above it (see <i>No GPS: set your position by hand</i>).</td></tr>
 <tr><td class="n">8</td><td class="b">Top bar tools</td><td>Your pinned tools (see the next page). A green-filled icon means that tool or its panel is on.</td></tr>
 <tr><td class="n">9</td><td class="b">≡ Menu</td><td>Opens the side menu with all the other tools: those that are not on the top bar, or that it has no room for.</td></tr>
-<tr><td class="n">10</td><td class="b">The map</td><td>Tap a contact, marker or drawing to open its details. Tap empty map or press <code>Esc</code> to clear the selection.</td></tr>
+<tr><td class="n">10</td><td class="b">The map</td><td>Tap a contact, marker or drawing for a ring of buttons around it, see <i>The tap menu</i>. Tap empty map or press <code>Esc</code> to clear the selection.</td></tr>
 </table>
 <p>Contacts are drawn with MIL-STD-2525C symbols, the same family ATAK uses: a blue rectangle for friendly, a red diamond for hostile, a green square for neutral and a yellow quatrefoil for unknown, with the unit or vehicle icon inside (infantry cross, armour, helicopter, aircraft, UAV and so on). Air contacts get the dome-shaped frame, equipment the round one. Heights everywhere are in feet above mean sea level (ft MSL); distances stay in metres and kilometres.</p>
+
+<h2>The tap menu</h2>
+<p>A tap on something on the map opens round buttons around it. On a small map, such as the docked R25, they are one row along the bottom. A line under them gives its name, range, bearing and age. Where several things lie on each other, pick from the list first.</p>
+<table>
+<tr><th>Button</th><th>What it does</th></tr>
+<tr><td class="b">Details</td><td>Opens its page.</td></tr>
+<tr><td class="b">Navigate to</td><td>Leads you there; <b>Stop navigating</b> ends it. On a route: <b>Follow route</b> and <b>Stop following</b>.</td></tr>
+<tr><td class="b">Watch video</td><td>Plays its video feed, when it has one.</td></tr>
+<tr><td class="b">Message</td><td>Opens a chat with that person.</td></tr>
+<tr><td class="b">9-line</td><td>Starts a CAS 9-line on it.</td></tr>
+<tr><td class="b">Measure from here</td><td>Opens <i>Measure</i> with this as the start. The line you make goes to everyone.</td></tr>
+<tr><td class="b">Centre on map</td><td>Moves the map to it.</td></tr>
+<tr><td class="b">Delete</td><td>Red, on your own marks. Asks first.</td></tr>
+<tr><td class="b">More</td><td>Everything else you can do with it, as a list. A right-click or a long press opens that list at once.</td></tr>
+</table>
+<p>Settings &gt; Map screen &gt; <b>Tap opens</b> set to <i>details</i> makes a tap open the page at once, as before v0.13.0.</p>
 
 <h2>Tools</h2>
 <p>Every tool is either on the top bar or in the ≡ menu. You choose which ones go on the top bar. The default top bar is Maps, Contacts, Chat, Drop marker, Shapes, Range &amp; bearing, MGRS grid, Labels, Trails, Show all, Network and the red Emergency button (last, next to ≡).</p>
@@ -78,6 +94,8 @@ code { font: 9.5pt "DejaVu Sans Mono", monospace; background: #f1f1f1; padding: 
 <tr><td class="b">Shapes</td><td>Draws a circle, rectangle, ellipse, polyline, free drawing or support by fire position with taps, and sends it to the Arma map. Starts with the last shape you drew. See <i>Shapes</i>.</td></tr>
 <tr><td class="b">Measure</td><td>Pins a range and bearing line, range rings or a bullseye to the map and sends it to everyone, as ATAK and WinTAK do. See <i>Measure</i>.</td></tr>
 <tr><td class="b">Navigate to</td><td>Leads you to a contact, a marker or a point: a dashed line, bearing, range and time, and an arrow at the edge of the map while it is out of view. See <i>Navigate to</i>.</td></tr>
+<tr><td class="b">Routes</td><td>Draws a route with taps and sends it to your side. Follow it, or one somebody else sent, point by point, forwards or backwards. See <i>Routes</i>.</td></tr>
+<tr><td class="b">Checklists</td><td>The TAK Server's ExCheck checklists, shared with everyone in your groups. Needs a TAK Server connection. See <i>Checklists</i>.</td></tr>
 <tr><td class="b">Digital pointer</td><td>"Look here": the next tap puts a pointer on everyone's map. Tap the tool again to take it down. See <i>Digital pointer</i>.</td></tr>
 <tr><td class="b">9-line</td><td>Builds a CAS 9-line on the map and sends it the way TAK does, so ArmaTAK fills your BCE 9-line page and TAK users can open it. See <i>CAS 9-line</i>.</td></tr>
 <tr><td class="b">Range &amp; bearing</td><td>While on, draws a thin amber line from your own position to the cursor (or the tablet pointer), with bearing and range, e.g. "R&amp;B 090°T  1.00 km" (degrees true, or magnetic like "085°M" when Settings &gt; Map screen &gt; Bearings is set to magnetic), shown bottom left above the grid readout (or beside the cursor: Settings &gt; Map screen &gt; Range &amp; bearing readout). On or off is remembered between sessions.</td></tr>
@@ -289,13 +307,33 @@ code { font: 9.5pt "DejaVu Sans Mono", monospace; background: #f1f1f1; padding: 
 <div class="fig"><img src="{{SHOTS}}/navigate-details-crop.png"></div>
 <div><p><b>Navigate to</b> leads you to something. Start it in any of these ways:</p>
 <ul>
-<li>Tap a contact, marker, shape or alert and press <b>Navigate to</b> on its page.</li>
-<li>Hold a finger on it (right-click with a mouse) and pick <b>Navigate to</b>. Holding on an empty spot offers <b>Navigate to here</b>.</li>
+<li>Tap a contact, marker, shape or alert and press <b>Navigate to</b> beside it, or on its page.</li>
+<li>Holding on an empty spot offers <b>Navigate to here</b>.</li>
 <li>≡ menu &gt; <b>Navigate to</b> &gt; <b>Pick a point on the map…</b>, or <b>The Go to mark</b> after a Go to.</li>
 <li><b>Navigate to</b> on an emergency alert in the alert list.</li>
 </ul>
 <p>A dashed cyan line runs from you to the target, which gets a cyan ring. A pill at the bottom of the map reads its name, bearing and range from you, and the time to get there at the speed you are closing on it (no time while you stand still or head away). Tap the pill to centre on the target, or its <b>✕</b> to stop. While the target is off the map, an arrow at the edge points the way with the same reading.</p>
 <p>A contact is followed as it moves; if it drops off the map the last place it was seen is kept and marked "(last seen)". A range and bearing line leads to its far end. Up to 4 targets at once. Navigation is on your map only: nothing is sent, and it ends when TABTAK closes.</p></div></div>
+
+<h2>Routes</h2>
+<p>≡ menu &gt; <b>Routes</b> lists the routes on your map. ATAK and WinTAK read them as routes, and you see theirs.</p>
+<ul>
+<li><b>New route</b>: tap the map once for each point, then the last point again, or press <b>Finish and send</b>. <b>Undo last point</b> takes one back.</li>
+<li>Your own route's page names, moves and removes points, and adds more at the end. Every change goes to everyone.</li>
+<li><b>Follow route</b> leads you from point to point and goes on to the next one when you get there. <b>Follow backwards</b> starts at the other end. <b>Previous point</b>, <b>Next point</b> and <b>Go to this point next</b> change where you are in it; <b>Stop following</b> ends it.</li>
+</ul>
+
+<h2>Checklists</h2>
+<div class="two">
+<div class="fig"><img src="{{SHOTS}}/checklists-crop.png"></div>
+<div><p>The checklists of the TAK Server (ExCheck), shared with everyone in your groups. You need a TAK Server connection.</p>
+<ul>
+<li>Pick a template and press <b>Start checklist</b>. Everyone in your groups sees it and can tick tasks off or add a note.</li>
+<li>A checklist with columns is shown as a table. A time in an NLT column is read as US Eastern time, and its row turns red once it has passed.</li>
+<li><b>Add a template from a file…</b> takes a spreadsheet saved as CSV (its first row names the columns) or a text file with one task on each line.</li>
+<li><b>End this checklist…</b> deletes it for everyone, with its ticks. The server keeps no copy.</li>
+<li>A Zeus account can read checklists, but not start or tick them.</li>
+</ul></div></div>
 
 <h2>Digital pointer</h2>
 <div class="fig"><img src="{{SHOTS}}/digital-pointer-crop.png"></div>
