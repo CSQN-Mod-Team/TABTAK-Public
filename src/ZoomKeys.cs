@@ -13,8 +13,8 @@ namespace ArmaTakMap
         public const Keys DefaultIn = Keys.PageUp, DefaultOut = Keys.PageDown;
 
         // The release checks swap these for stand-ins.
-        public static Func<int, bool> IsDown = vk => (GetAsyncKeyState(vk) & 0x8000) != 0;
-        public static Func<IntPtr, bool> Visible = IsWindowVisible;
+        public static Func<int, bool> IsDown = vk => { try { return (GetAsyncKeyState(vk) & 0x8000) != 0; } catch { return false; } };
+        public static Func<IntPtr, bool> Visible = h => { try { return IsWindowVisible(h); } catch { return false; } };
 
         bool _armed, _in, _out;
 
