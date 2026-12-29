@@ -122,6 +122,7 @@ namespace ArmaTakMap
         volatile string _registeredUid;
         /// <summary>When the next look at the missions is due. Kept across reconnects: what it saw of the unit counts.</summary>
         readonly MissionPace _pace = new MissionPace();
+        readonly MissionRemovals _removals = new MissionRemovals();
         readonly Random _jitter = new Random(Guid.NewGuid().GetHashCode());
         /// <summary>Marks sent live while the first look at the missions was still to come, to be stored once we have
         /// joined: in the order placed, one per uid.</summary>
@@ -363,7 +364,7 @@ namespace ArmaTakMap
                     foreach (var ev in CotParser.Parse(xml))
                     {
                         if (ev.Type == "t-x-c-t" || ev.Type == "t-x-c-t-r") continue;   // pings
-                        if (ev.Type.StartsWith("t-x-m-", StringComparison.Ordinal)) { _pace.Changed(DateTime.UtcNow); continue; } // a Data Sync mission changed
+                        if (ev.Type.StartsWith("t-x-m-", StringComparison.Ordinal)) { _pace.Changed(DateTime.UtcNow); _removals.Changed(ev, _store); continue; } // a Data Sync mission changed
                         if (ev.Type.StartsWith("y-a-", StringComparison.Ordinal)) continue;                        // ArmaTAK-private, never from a server
                         // Another user's position report: how many there are sets how far apart we all load.
                         if (!string.IsNullOrEmpty(ev.Endpoint) && ev.Type.StartsWith("a-", StringComparison.Ordinal) && ev.Uid != _registeredUid && ev.Uid != ClientUid()) _pace.Heard(ev.Uid);
@@ -432,6 +433,7 @@ namespace ArmaTakMap
                 // Short steps: the time it is due moves as others are heard.
                 if (!_pace.Due(DateTime.UtcNow)) { _missionPoke.WaitOne(500); continue; }
                 _pace.LookStarted(DateTime.UtcNow);
+                _removals.LookStarted();
                 bool ok = false;
                 string registered = _registeredUid;
                 try
@@ -468,7 +470,7 @@ namespace ArmaTakMap
                             Send(CotWriter.Delete(e.Uid, e.Type));
                             try { DeleteFromMission(p, name, e.Uid); } catch { }   // tried again with the next look
                         }
-                        _store.ApplyMission(name, events);
+                        _removals.Apply(name, events, _store);
                         items += events.Count;
                     }
                     lock (_subscribed)
