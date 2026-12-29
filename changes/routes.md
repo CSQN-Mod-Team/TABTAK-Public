@@ -1,3 +1,0 @@
-<!-- kind: feature -->
-<!-- files: src/Route.cs, src/RouteUi.cs, src/MapRoute.cs, src/Cot.cs, src/Outbound.cs, src/Shapes.cs, src/MapView.cs, src/MapMeasure.cs, src/NavMeasureUi.cs, src/MainForm.cs, src/Icons.cs, src/Usage.cs, tests/RouteTests.cs, tests/Program.cs, tests/Tests.csproj, tests/ReleaseCheck/RouteChecks.cs, tests/ReleaseCheck/Program.cs, tabtest/tests/Tests.csproj, tabtest/tests/UiCheck/UiCheck.csproj, docs/ARCHITECTURE.md -->
-- **Routes.** A new tool: draw a route with taps and it goes to your side (ATAK and WinTAK read it as a route). Follow it, or one somebody else sent, point by point, forwards or backwards. Move, name, add or remove points on your own routes.

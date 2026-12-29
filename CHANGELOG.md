@@ -3,6 +3,55 @@
 What changed in each TABTAK version, newest first. Downloads are on the
 [Releases page](https://github.com/CSQN-Mod-Team/TABTAK-Public/releases). Add a section here with every version bump.
 
+## 0.13.0 (2026-12-29)
+
+- **Everybody should update.** Older versions can draw a passenger's trail to 0,0, and send 9-line distances in metres.
+- **Dot colours by callsign.** With ArmaTAK 1.9.0, team dots take their colour from the callsign (Alpha, Bravo,
+  Charlie, Delta, Juliet, TACP and the troop HQs), and people with a symbol of their own show as dots too.
+- **Unit symbols.** With ArmaTAK 1.9.0, people on foot get a symbol from their callsign: TACP, SOF, SOF
+  reconnaissance, SOF CSAR and troop headquarters.
+- **My symbol.** Settings > Name and symbols: pick your own symbol instead of the one your callsign gives.
+- **Vehicles.** With ArmaTAK 1.9.0 you merge into the vehicle you get in: it is one symbol, its commander's.
+  Passengers stay on the Contacts list and can be messaged; in someone else's vehicle your TABTAK tells the TAK
+  Server you are there without saying where.
+- **Docked tablet.** The buttons on the map screen are 10% smaller while the tablet or R25 is docked; they are as easy to hit as before.
+- **Checklists.** A new tool for the TAK Server's ExCheck checklists, shared with everyone in your groups: start one from a template, tick tasks off, add notes and end it. A checklist with columns is shown as a table, and a template can be added from a spreadsheet saved as CSV (its first row names the columns) or from a text file with one task on each line.
+- A Zeus account can read checklists but not start or tick them, because what it saved would reach every side.
+- A time in an NLT column is read as US Eastern time: the row turns red once it has passed.
+- The checklist keeps to the right half of the screen; on a docked phone it shows the code word and time, and a tap opens the rest.
+- **Message sounds.** Settings > Message sound makes TABTAK play the Windows notification sound or a phone vibrate buzz when a chat message arrives. It is off until you choose one.
+- **Routes.** A new tool: draw a route with taps and it goes to your side (ATAK and WinTAK read it as a route). Follow it, or one somebody else sent, point by point, forwards or backwards. Move, name, add or remove points on your own routes.
+- **Shorter Settings.** Settings is now one short page that shows your choices, with the rest on pages by subject. Ports are under Connection to Arma, your name is on Name and symbols, and updates and help are on Help and about. Nothing you set has changed.
+- **Pan buttons and the tablet pointer** are saved as soon as you change them. Before, they were lost if TABTAK didn't close normally.
+- **Tap menu.** A tap on something on the map now opens a ring of buttons around it instead of its details page: Details,
+  Navigate to, Video, Message or 9-line, Measure from here, Centre on map, and More. Your own marks have a red Delete,
+  which asks first. A line under the ring gives name, range, bearing and age.
+- Where several things lie on each other, you pick from a short list first. On a small map, such as the docked R25, the
+  buttons are one row along the bottom.
+- A tap elsewhere closes the menu and also does its own job there: a map button, a banner or another item.
+- A right-click or long press still opens the text list. **Settings > Map screen > "Tap opens"** set to "details" brings
+  back the old way.
+- **Vehicle symbols.** With ArmaTAK 1.9.0, helicopters and ground vehicles get the symbol of their role (attack, cargo,
+  medevac, tank, armoured car, anti-aircraft and so on) with a short type label under it, such as MH47 or HMMWV.
+  Self-propelled mortars and rocket launchers carry the self-propelled mark, the 2S6 shows both its AA gun and its
+  missiles, and the MH-6, MH-60 and MH-47 are marked light, medium and heavy. Your own goes on to the TAK Server, so other
+  TABTAK users see it. Older versions of TABTAK show the symbol of the role without the label.
+- **Easier on the TAK Server.** After a server restart, or when a whole unit joins, copies of TABTAK now reconnect and load Data Sync one after another instead of all at once. A mark you place in the meantime still goes out at once and into the mission.
+- **Who placed it.** Markers, shapes and measurements made in TABTAK now say "From <your callsign>" instead of "From TABTAK".
+- **9-line distances.** Line 3 and the egress distance from a point on the map now go out in NM, or km for rotary-wing
+  munitions, as TAK sends them. They went out in metres before, so ArmaTAK and DCS read a 5 km run-in as 5,000 NM.
+- **Docked small, the top bar keeps the tools you need.** Maps, Contacts, Chat, Drop marker and Emergency stay; Labels, Trails and Network make room. New messages show on the menu button when Chat has no room.
+- **Docked on the R25 the map is clear**: only the menu, zoom, scale and one line with your grid, course and speed stay on it. The tools are in the menu, which shows new messages with a red number. Settings can bring the buttons back.
+- **Alerts and messages no longer cover your own position** when TABTAK is docked small, and the position box there no longer repeats your grid.
+- **A tapped item stays in sight** when its panel opens. When the map is locked to you, an arrow at the edge points to it.
+- **Your own marker is an arrow that shows your course**, and turns grey with the age of your position when GPS is lost.
+- Deleting something for everybody, and clearing the contacts, now ask first.
+- "Message a player" lists players only, not AI units.
+- The back arrow goes one level up instead of always to the menu.
+- Colours are shown as colours when you pick one. Callsigns on the map are larger and clearer.
+- A page you open no longer jumps back to the one you left when a message or checklist update arrives at that moment.
+- A video stream that has a read login now shows as streaming and plays in TABTAK. The login is not shown, logged or put in a bug report, and other video players are not given it.
+
 ## 0.12.0 (2026-12-28)
 
 - **Videos.** The new **Videos** tool lists every stream that is being sent right now, from the video feeds on the map.

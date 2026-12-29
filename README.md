@@ -1,4 +1,4 @@
-# TABTAK (v0.12.0)
+# TABTAK (v0.13.0)
 
 A small Windows Cursor-on-Target (CoT) map client for Arma 3. It listens for the CoT that the
 **ArmaTAK** mod sends and draws it on a map, and it runs as an app inside **Rabbit Field Tablet**.
@@ -28,10 +28,9 @@ A small Windows Cursor-on-Target (CoT) map client for Arma 3. It listens for the
 - Radios: a Harris KDU-style panel for ACRE2 radios and an MPU-5 / Wave Relay remote (see THIRD-PARTY-NOTICES.md).
 - Maps come from a plugin or your own files. A plugin's map server is kept in step by itself (Maps → Map server), and
   a tool keeps the same maps in one data package on a TAK Server for ATAK and WinTAK users.
-- In the source since 0.12.0, coming in the next release: a **Routes** tool (draw, share and follow routes), the TAK
-  Server's ExCheck **Checklists**, **My symbol** and team dot colours by callsign, type labels and role symbols for
-  vehicles (the callsign symbols and vehicle types need ArmaTAK newer than 1.8.0), a chat **Message sound**, and
-  playback of video streams that have a read login.
+- **Routes** (draw, share and follow them) and the TAK Server's ExCheck **Checklists**.
+- **My symbol**, team dot colours by callsign, and role symbols with a type label for vehicles (these need ArmaTAK
+  1.9.0), and a chat **Message sound**.
 - Layer filter, plugins for other modders (see `sdk/`; a plugin can also bring maps, elevation and a TAK Server account; drag its zip onto TABTAK to install it), ATAK-format icon packs, Report a bug, and updates from inside the app.
 
 ## Privacy
@@ -150,10 +149,9 @@ not panels built from ordinary Windows buttons.
   **Edit top bar…** (or Settings → Map screen → Choose top-bar tools) lets you tap tools onto or off the top bar.
   The choice is saved.
 - **Tools:** Maps (online sources, imagery, elevation), Contacts, Videos, Chat, Drop marker, Shapes, Measure,
-  Navigate to, Digital pointer, 9-line, MEDEVAC, Range & bearing, MGRS grid, GARS grid, Go to, Labels, Trails,
+  Navigate to, Routes, Checklists, Digital pointer, 9-line, MEDEVAC, Range & bearing, MGRS grid, GARS grid, Go to, Labels, Trails,
   Layer filter, Data packages, Elevation, Show all, Network (ports and packet counts), TAK Server, Settings,
-  Report a bug, Radios, Emergency, Field Tablet, Clear contacts and Pan buttons. Routes and Checklists come with
-  the next release.
+  Report a bug, Radios, Emergency, Field Tablet, Clear contacts and Pan buttons.
 - **Left side:** north indicator, **locate** (follow me; tap again to stop), zoom **+ / −**, and
   an optional pan pad. The tablet overlay may not pass mouse drags through to a hosted Windows
   app while Arma has focus, so the pan pad is on by default.
@@ -162,7 +160,8 @@ not panels built from ordinary Windows buttons.
 - **Bottom right:** your own callsign, grid reference, height and speed. "NO GPS" means ArmaTAK
   hasn't sent your position for 10 seconds. **Set my position** then lets you tap or type where you are. That
   manual position ends when GPS arrives, when you cancel it or when TABTAK closes.
-- **Details:** tap a contact to open its details in the side panel.
+- **Tap menu:** tap something on the map for buttons around it: Details, Navigate to, Message, Measure from here and
+  more. Settings → Map screen → Tap opens goes straight to the details instead.
 
 Keyboard: drag or arrow keys pan, wheel or +/- zoom, double-click zooms in, **F7** centres on you,
 **Esc** closes the details.
