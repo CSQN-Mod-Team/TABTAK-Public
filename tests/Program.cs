@@ -999,6 +999,7 @@ static partial class T
         ScrubTests.Run(Check);
         MissionPaceTests.Run(Check);
         UnitSymbolTests.Run(Check);
+        MissionRemovalTests.Run(Check);
         try { TakStandIn.Run(Check); }
         catch (Exception ex) { Check(false, "TAK Server stand-in: " + ex); }
     }

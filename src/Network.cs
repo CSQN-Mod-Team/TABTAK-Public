@@ -563,6 +563,21 @@ namespace ArmaTakMap
             Changed?.Invoke();
         }
 
+        /// <summary>Items the server says were taken out of a mission. Ours stay, and so does a user or unit reporting live.</summary>
+        public void RemoveFromMission(string mission, IEnumerable<string> uids)
+        {
+            string pkg = "mission:" + mission;
+            bool any = false;
+            lock (_lock)
+            {
+                foreach (var uid in uids)
+                    if (_tracks.TryGetValue(uid, out var t) && (t.Package == pkg || t.Package == null && t.Source == FeedRole.Team && !t.Event.IsLive))
+                        any |= _tracks.Remove(uid);
+                if (any) Version++;
+            }
+            if (any) Changed?.Invoke();
+        }
+
         public void Remove(string uid)
         {
             lock (_lock) { _tracks.Remove(uid); _dcs.Remove(uid); Version++; }
