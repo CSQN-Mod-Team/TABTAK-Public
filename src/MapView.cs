@@ -371,6 +371,13 @@ namespace ArmaTakMap
 
         // ---------- input ----------
 
+        /// <summary>The keys that zoom, as set on the Map screen page (ZoomKeys.cs).</summary>
+        public Keys ZoomInKey = ZoomKeys.DefaultIn, ZoomOutKey = ZoomKeys.DefaultOut;
+        /// <summary>True while the zoom keys are watched rather than typed to the map.</summary>
+        public Func<bool> KeysWatched;
+        /// <summary>Set while a new key is being asked for; true when it took the key.</summary>
+        public Func<Keys, bool> KeyWanted;
+
         protected override bool IsInputKey(Keys keyData)
             => keyData == Keys.Left || keyData == Keys.Right || keyData == Keys.Up || keyData == Keys.Down || base.IsInputKey(keyData);
 
@@ -387,7 +394,14 @@ namespace ArmaTakMap
 
         protected override void OnKeyDown(KeyEventArgs e)
         {
+            if (KeyWanted != null && KeyWanted(e.KeyData)) { e.Handled = true; return; }
             if (Side.Open && Side.Focused != null) { base.OnKeyDown(e); return; } // typing goes to the field
+            if (e.KeyData != Keys.None && (e.KeyData == ZoomInKey || e.KeyData == ZoomOutKey))
+            {
+                // Watched keys (MainForm, ZoomKeys.cs) have zoomed already.
+                if (KeysWatched?.Invoke() != true) ZoomBy(e.KeyData == ZoomInKey ? 1 : -1);
+                e.Handled = true; return;
+            }
 
             int step = Math.Max(VW, Height) / 6;
             switch (e.KeyCode)
@@ -396,8 +410,8 @@ namespace ArmaTakMap
                 case Keys.Right: FollowSelf = false; Pan(step, 0); break;
                 case Keys.Up: FollowSelf = false; Pan(0, -step); break;
                 case Keys.Down: FollowSelf = false; Pan(0, step); break;
-                case Keys.Add: case Keys.Oemplus: case Keys.PageUp: ZoomBy(1); break;
-                case Keys.Subtract: case Keys.OemMinus: case Keys.PageDown: ZoomBy(-1); break;
+                case Keys.Add: case Keys.Oemplus: ZoomBy(1); break;
+                case Keys.Subtract: case Keys.OemMinus: ZoomBy(-1); break;
                 case Keys.F7: CenterOnSelf(); break;
                 case Keys.Escape:
                     if (_tap != null) CloseTapMenu();
