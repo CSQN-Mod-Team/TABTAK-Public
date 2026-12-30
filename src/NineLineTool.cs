@@ -95,13 +95,13 @@ namespace ArmaTakMap
                 else if (what == "ip")
                 {
                     _nlIp = new GeoPoint(lat, lon);
-                    if (_nl.IsKeyholeIp || _nl.IpName.Length == 0) _nl.IpName = "IP " + _nl.Title.Split(' ').Last();
+                    if (_nl.IsKeyholeIp || _nl.IsOverheadIp || _nl.IpName.Length == 0) _nl.IpName = "IP " + _nl.Title.Split(' ').Last();
                     _nl.IpUid = "";
                 }
                 else
                 {
                     _nlEgress = new GeoPoint(lat, lon);
-                    if (_nl.IsKeyholeEgress || _nl.EgressName.Length == 0) _nl.EgressName = "Egress " + _nl.Title.Split(' ').Last();
+                    if (_nl.IsKeyholeEgress || _nl.IsOverheadEgress || _nl.EgressName.Length == 0) _nl.EgressName = "Egress " + _nl.Title.Split(' ').Last();
                     _nl.EgressUid = "";
                 }
                 _nlNote = null;
@@ -126,27 +126,34 @@ namespace ArmaTakMap
             Side.Button("Munition: " + (string.IsNullOrEmpty(n.Munition) ? "none" : n.Munition + (n.MunitionCount > 1 ? " x" + n.MunitionCount : "")) + " …", () => ShowPage("nineline-munition"));
 
             Side.Heading("1  IP / BP");
-            string ipText = n.IsKeyholeIp ? $"{n.IpName}: {(n.Rotary ? _nlKeyholeKm.ToString("0.#", CultureInfo.InvariantCulture) + " km" : _nlKeyholeKm.ToString("0.#", CultureInfo.InvariantCulture) + " NM")} {"north east south west".Split(' ')[NineLine.KeyholeIndex(n.IpName)]} of the target"
+            string ipText = n.IsOverheadIp ? "Lines 1-3: " + NineLine.OverheadIp
+                : n.IsKeyholeIp ? $"{n.IpName}: {(n.Rotary ? _nlKeyholeKm.ToString("0.#", CultureInfo.InvariantCulture) + " km" : _nlKeyholeKm.ToString("0.#", CultureInfo.InvariantCulture) + " NM")} {"north east south west".Split(' ')[NineLine.KeyholeIndex(n.IpName)]} of the target"
                 : _nlIp is GeoPoint ip ? $"{n.IpName}: {Mgrs.FromLatLon(ip.Lat, ip.Lon)}" : "Not set: place it on the map or use a keyhole.";
             Side.Text(ipText, Color.Gainsboro, 13);
-            Side.Button(_nlIp != null && !n.IsKeyholeIp ? "Move IP on map" : "Place IP on map", () => PickForNineLine("ip"), _nlIp == null && !n.IsKeyholeIp);
+            Side.Button(_nlIp != null && !n.IsKeyholeIp && !n.IsOverheadIp ? "Move IP on map" : "Place IP on map", () => PickForNineLine("ip"), _nlIp == null && !n.IsKeyholeIp && !n.IsOverheadIp);
             foreach (var k in NineLine.KeyholeLetters)
             {
                 string kk = "Keyhole " + k;
                 Side.Button(kk, () => { n.IpName = kk; n.IpUid = ""; ShowPageNow("nineline"); }, n.IsKeyholeIp && n.IpName.EndsWith(" " + k), half: true);
             }
+            Side.Button(NineLine.OverheadIp, () =>
+            {
+                // Tapped again it goes back to the IP, if one was placed.
+                n.IpName = n.IsOverheadIp ? "IP " + n.Title.Split(' ').Last() : NineLine.OverheadIp;
+                n.IpUid = ""; ShowPageNow("nineline");
+            }, n.IsOverheadIp);
             if (n.IsKeyholeIp)
             {
                 Side.Text(n.Rotary ? "Keyhole distance, km (rotary wing)" : "Keyhole distance, NM (fixed wing)", Color.Silver, 12);
                 var kd = Side.Add(new FieldItem { Value = _nlKeyholeKm.ToString("0.#", CultureInfo.InvariantCulture), Numeric = true });
                 kd.Changed = () => { if (double.TryParse(kd.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double v) && v > 0 && v < 200) _nlKeyholeKm = v; };
             }
-            else if (_nlIp != null)
+            else if (_nlIp != null && !n.IsOverheadIp)
             {
                 var name = Side.Add(new FieldItem { Value = n.IpName, FreeText = true });
-                name.Changed = () => { if (name.Value.Trim().Length > 0 && NineLine.KeyholeIndex(name.Value) < 0) n.IpName = name.Value.Trim(); };
+                name.Changed = () => { if (name.Value.Trim().Length > 0 && NineLine.KeyholeIndex(name.Value) < 0 && !string.Equals(name.Value.Trim(), NineLine.OverheadIp, StringComparison.OrdinalIgnoreCase)) n.IpName = name.Value.Trim(); };
             }
-            Side.Text($"2  Heading {(n.Line2.Length > 0 ? Deg(D(n.Line2)) + "M" : "-")}      3  Distance {n.DistanceText()}", Color.Gainsboro, 13);
+            if (!n.IsOverheadIp) Side.Text($"2  Heading {(n.Line2.Length > 0 ? Deg(D(n.Line2)) + "M" : "-")}      3  Distance {n.DistanceText()}", Color.Gainsboro, 13);
 
             Side.Heading("4 / 6  Target");
             if (double.IsNaN(_nlLat)) Side.Text("Not set.", Color.Gainsboro, 13);
@@ -173,15 +180,21 @@ namespace ArmaTakMap
                 : $"Nearest friendly: {fr.DisplayName}, {Deg(Magnetic.ToMagnetic(GeoMath.Bearing(_nlLat, _nlLon, fr.Lat, fr.Lon), _nlLat, _nlLon))}M {GeoMath.FormatDistance(GeoMath.Distance(_nlLat, _nlLon, fr.Lat, fr.Lon))} from the target", Color.Gainsboro, 13);
 
             Side.Heading("9  Egress");
-            string egText = n.IsKeyholeEgress ? $"{n.EgressName} ({"north east south west".Split(' ')[NineLine.KeyholeIndex(n.EgressName)]} of the target)"
+            string egText = n.IsOverheadEgress ? NineLine.OverheadEgress
+                : n.IsKeyholeEgress ? $"{n.EgressName} ({"north east south west".Split(' ')[NineLine.KeyholeIndex(n.EgressName)]} of the target)"
                 : _nlEgress is GeoPoint eg ? $"{n.EgressName}: {Mgrs.FromLatLon(eg.Lat, eg.Lon)}, {Deg(D(n.EgressHeading))}M {n.EgressDistanceText()}" : "Not set: place it on the map or use a keyhole.";
             Side.Text(egText, Color.Gainsboro, 13);
-            Side.Button(_nlEgress != null && !n.IsKeyholeEgress ? "Move egress on map" : "Place egress on map", () => PickForNineLine("egress"), _nlEgress == null && !n.IsKeyholeEgress);
+            Side.Button(_nlEgress != null && !n.IsKeyholeEgress && !n.IsOverheadEgress ? "Move egress on map" : "Place egress on map", () => PickForNineLine("egress"), _nlEgress == null && !n.IsKeyholeEgress && !n.IsOverheadEgress);
             foreach (var k in NineLine.KeyholeLetters)
             {
                 string kk = "Keyhole " + k;
                 Side.Button("Egress " + kk, () => { n.EgressName = kk; n.EgressUid = ""; ShowPageNow("nineline"); }, n.IsKeyholeEgress && n.EgressName.EndsWith(" " + k), half: true);
             }
+            Side.Button("Egress " + NineLine.OverheadEgress, () =>
+            {
+                n.EgressName = n.IsOverheadEgress ? "Egress " + n.Title.Split(' ').Last() : NineLine.OverheadEgress;
+                n.EgressUid = ""; ShowPageNow("nineline");
+            }, n.IsOverheadEgress);
             foreach (var pull in new[] { "L Pull", "R Pull" })
             {
                 string pp = pull;
@@ -309,9 +322,9 @@ namespace ArmaTakMap
         {
             var n = _nl;
             if (double.IsNaN(_nlLat)) return "Place the target first.";
-            if (!n.IsKeyholeIp && _nlIp == null) return "Set line 1: place the IP or pick a keyhole.";
+            if (!n.IsKeyholeIp && !n.IsOverheadIp && _nlIp == null) return "Set line 1: place the IP, pick a keyhole or pick From the overhead.";
             if (n.IsKeyholeIp && !(_nlKeyholeKm > 0)) return "Give the keyhole distance.";
-            if (!n.IsKeyholeEgress && _nlEgress == null) return "Set line 9: place the egress point or pick a keyhole.";
+            if (!n.IsKeyholeEgress && !n.IsOverheadEgress && _nlEgress == null) return "Set line 9: place the egress point, pick a keyhole or pick Egress Overhead.";
             if (n.LaserCode.Length > 0 && !NineLine.ValidLaserCode(n.LaserCode)) return "Laser code " + n.LaserCode + " is not valid: 4 digits, 1111-1788, digits 3 and 4 from 1 to 8.";
             if (n.UseBlock && (n.BlockLow <= 0 || n.BlockHigh <= n.BlockLow)) return "The altitude block needs a low and a higher high.";
             return null;
@@ -338,13 +351,13 @@ namespace ArmaTakMap
                 Remarks = n.Title + " " + name, Time = DateTime.UtcNow, Stale = DateTime.UtcNow + CotWriter.MarkLife,
                 DestUid = n.DestUid, DestCallsign = n.DestCallsign,
             };
-            if (!n.IsKeyholeIp && _nlIp is GeoPoint ip)
+            if (!n.IsKeyholeIp && !n.IsOverheadIp && _nlIp is GeoPoint ip)
             {
                 n.IpUid = id + "-ip";
                 ok &= PublishMarker(Point("-ip", "b-m-p-c-ip", n.IpName, ip, unchecked((int)0xFFFFFF00)));
             }
             else n.IpUid = "";
-            if (!n.IsKeyholeEgress && _nlEgress is GeoPoint eg)
+            if (!n.IsKeyholeEgress && !n.IsOverheadEgress && _nlEgress is GeoPoint eg)
             {
                 n.EgressUid = id + "-cp";
                 ok &= PublishMarker(Point("-cp", "b-m-p-c-cp", n.EgressName, eg, unchecked((int)0xFF00FFFF)));

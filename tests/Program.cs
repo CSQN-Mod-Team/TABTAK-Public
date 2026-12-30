@@ -658,6 +658,12 @@ static partial class T
         var kh = built.Clone(); kh.IpName = "Keyhole C"; kh.IpUid = "";
         kh.Compute(tLat, tLon, null, egPt, 8, wmmDay);
         Check(kh.Line2 == "0.0" && kh.Line3 == "8.0" && kh.DistanceText() == "8.0 km", $"Keyhole C: heading 0.0, 8.0 km for rotary wing, as TAK writes it ({kh.Line2}, {kh.Line3})");
+        var oh = built.Clone(); oh.IpName = NineLine.OverheadIp; oh.IpUid = ""; oh.EgressName = NineLine.OverheadEgress; oh.EgressUid = "";
+        oh.Compute(tLat, tLon, ipPt, egPt, 8, wmmDay);
+        var ohLines = oh.Lines(new CotEvent { Uid = "t", Lat = tLat, Lon = tLon, Hae = double.NaN }, u => null);
+        Check(oh.IsOverheadIp && oh.IsOverheadEgress && oh.Line2 == "" && oh.Line3 == "" && oh.EgressHeading == "" && oh.EgressDistance == ""
+              && ohLines[1] == "1-3  From the overhead" && ohLines[2].StartsWith("4  Elevation") && ohLines.Any(l => l.StartsWith("9  Egress: Overhead, L Pull")),
+              "from the overhead: no heading or distance, egress Overhead: " + string.Join(" / ", ohLines));
         var tev = new CotEvent { Uid = "TABTAK-9l-test", Type = "a-h-G", Lat = tLat, Lon = tLon, Hae = 900 + Geoid.Undulation(tLat, tLon), Callsign = "TGT.08.034500", NineLine = built };
         built.IpUid = "TABTAK-9l-test-ip"; built.EgressUid = "TABTAK-9l-test-cp";
         string x9 = CotWriter.For(tev);
