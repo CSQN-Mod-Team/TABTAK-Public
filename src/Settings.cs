@@ -42,6 +42,8 @@ namespace ArmaTakMap
         public string RangeBearingLabel = "corner";
         /// <summary>v0.9.22: bearings and headings shown "true" (default) or "magnetic" (DCS's WMM model, see Magnetic).</summary>
         public string Bearings = "true";
+        /// <summary>The unit azimuths are shown in: "degrees" (default) or "mils" (NATO, 6400).</summary>
+        public string AzimuthUnit = "degrees";
         /// <summary>v0.9.22: date for magnetic declination, YYYY-MM-DD (e.g. the DCS mission date); empty = today.</summary>
         public string MagneticDate = "";
 
@@ -50,10 +52,11 @@ namespace ArmaTakMap
                 System.Globalization.DateTimeStyles.AssumeUniversal | System.Globalization.DateTimeStyles.AdjustToUniversal, out d)
                && d.Year >= 1900 && d.Year <= 2100;
 
-        /// <summary>Puts Bearings and MagneticDate into effect.</summary>
+        /// <summary>Puts Bearings, AzimuthUnit and MagneticDate into effect.</summary>
         public void ApplyBearings()
         {
             ArmaTakMap.Bearings.UseMagnetic = Bearings == "magnetic";
+            ArmaTakMap.Bearings.UseMils = AzimuthUnit == "mils";
             Magnetic.ModelDate = TryMagneticDate(MagneticDate, out var d) ? d.AddHours(12) : (DateTime?)null;
         }
         /// <summary>World basemap (Natural Earth) behind the imagery, and the imagery's coverage outline.</summary>
@@ -350,6 +353,7 @@ namespace ArmaTakMap
             if (!GridColours.Contains(s.GridColour)) s.GridColour = "white";
             s.RangeBearingLabel = Str("RangeBearingLabel", s.RangeBearingLabel).Trim().ToLowerInvariant() == "cursor" ? "cursor" : "corner";
             s.Bearings = Str("Bearings", s.Bearings).Trim().ToLowerInvariant() == "magnetic" ? "magnetic" : "true";
+            s.AzimuthUnit = Str("AzimuthUnit", s.AzimuthUnit).Trim().ToLowerInvariant() == "mils" ? "mils" : "degrees";
             s.MagneticDate = Str("MagneticDate", s.MagneticDate).Trim();
             if (s.MagneticDate.Length > 0 && !TryMagneticDate(s.MagneticDate, out _)) s.MagneticDate = "";
             s.ApplyBearings();
@@ -486,6 +490,8 @@ namespace ArmaTakMap
                     "RangeBearingLabel=" + RangeBearingLabel,
                     "# Bearings and headings: true or magnetic (NOAA WMM picked by date, the same way DCS World does)",
                     "Bearings=" + Bearings,
+                    "# Azimuths shown in: degrees or mils (NATO, 6400)",
+                    "AzimuthUnit=" + AzimuthUnit,
                     "# Date for magnetic declination, YYYY-MM-DD (e.g. the DCS mission date); empty = today",
                     "MagneticDate=" + MagneticDate,
                     "# Terrain last reported by ArmaTAK (Arma worldName). TerrainMaps=true lists only the maps made for it.",
