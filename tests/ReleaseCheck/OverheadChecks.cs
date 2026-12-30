@@ -37,7 +37,8 @@ static partial class Program
         Tap(ExactButton("From the overhead").Rect); Pump(200);
         Tap(ExactButton("Egress Overhead").Rect); Pump(200);
         Check(area, "tapping them again takes them off", () => !Text(t => t == "Lines 1-3: From the overhead") && !Text(t => t == "Overhead"));
-        Tap(PanelButton("New 9-line").Rect); Pump(200);
+        // Take the 9-line off the map again: the later checks count and name what is on it.
+        if (tgt != null && Get(Attr(tgt, "event", "uid")) is { } sent) { Call(Form, "DeleteNineLine", sent.Event); Pump(300); }
         Call(Form, "ClosePanel"); Pump(100);
     }
 }
