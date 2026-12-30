@@ -18,12 +18,120 @@ namespace ArmaTakMap
         static readonly Regex AutoName = new Regex(@"^(SP|RP|CP[0-9]+)?$", RegexOptions.CultureInvariant);
 
         public const int MaxName = 40;
+        /// <summary>The name (in CotEvent.PointNames) of a point that only shapes the line along a road.</summary>
+        public const string Via = "\u0001";
+        /// <summary>A road route is thinned to this many points: ArmaTAK takes 500, and it must fit one UDP packet.</summary>
+        public const int MaxRoadPoints = 450;
+        /// <summary>A tapped point this close to a road is put on it.</summary>
+        public const double OnRoadWithin = 150;
+
+        public static bool IsVia(CotEvent r, int i) => i > 0 && i < r.Points.Count - 1 && i < r.PointNames.Count && r.PointNames[i] == Via;
+
+        /// <summary>Which points of the route are its own (not only there to shape a road): all of them, but for a road route.</summary>
+        public static List<int> Waypoints(CotEvent r) => Enumerable.Range(0, r.Points.Count).Where(i => !IsVia(r, i)).ToList();
+
+        /// <summary>Metres along the route between two of its points.</summary>
+        public static double Between(IList<GeoPoint> pts, int from, int to)
+        {
+            double d = 0;
+            for (int i = Math.Max(0, from) + 1; i <= to && i < pts.Count; i++)
+                d += GeoMath.Distance(pts[i - 1].Lat, pts[i - 1].Lon, pts[i].Lat, pts[i].Lon);
+            return d;
+        }
+
+        /// <summary>
+        /// Lays a route through the waypoints along the roads: a leg with no way by road stays a straight line.
+        /// names go with waypoints (null: SP, CP1 ... RP). Returns how many legs are straight. road: the way by
+        /// road between two spots, or null.
+        /// </summary>
+        public static int Lay(CotEvent r, IList<GeoPoint> waypoints, IList<string> names, Func<GeoPoint, GeoPoint, List<GeoPoint>> road)
+        {
+            int straight = 0;
+            var legs = new List<List<GeoPoint>>();
+            for (int i = 1; i < waypoints.Count; i++)
+            {
+                var leg = road?.Invoke(waypoints[i - 1], waypoints[i]);
+                if (leg == null) { straight++; leg = new List<GeoPoint>(); }
+                legs.Add(leg);
+            }
+            // A waypoint sits where its road leg starts (the last one: where it ends) when that is near the tap.
+            var at = waypoints.ToList();
+            for (int i = 0; i < at.Count; i++)
+            {
+                var leg = i < legs.Count ? legs[i] : legs.Count > 0 ? legs[i - 1] : null;
+                if (leg == null || leg.Count == 0) continue;
+                var p = i < legs.Count ? leg[0] : leg[leg.Count - 1];
+                if (GeoMath.Distance(p.Lat, p.Lon, at[i].Lat, at[i].Lon) <= OnRoadWithin) at[i] = p;
+            }
+            double tolerance = 3;
+            List<GeoPoint> pts; List<string> labels;
+            while (true)
+            {
+                pts = new List<GeoPoint>(); labels = new List<string>();
+                for (int i = 0; i < at.Count; i++)
+                {
+                    pts.Add(at[i]);
+                    labels.Add(names != null && i < names.Count ? names[i] : "");
+                    if (i >= legs.Count || legs[i].Count == 0) continue;
+                    var line = new List<GeoPoint> { at[i] };
+                    line.AddRange(legs[i]);
+                    line.Add(at[i + 1]);
+                    var kept = Simplify(line, tolerance);
+                    for (int k = 1; k < kept.Count - 1; k++) { pts.Add(kept[k]); labels.Add(Via); }
+                }
+                if (pts.Count <= MaxRoadPoints || tolerance > 2000) break;
+                tolerance *= 1.6;
+            }
+            r.Points.Clear(); r.Points.AddRange(pts);
+            r.PointNames.Clear(); r.PointNames.AddRange(labels);
+            r.ByRoad = true;
+            Renumber(r);
+            return straight;
+        }
+
+        /// <summary>Douglas-Peucker: the fewest of the points that stay within <paramref name="tolerance"/> metres of the line.
+        /// Points within a metre of the one before are dropped.</summary>
+        public static List<GeoPoint> Simplify(IList<GeoPoint> line, double tolerance)
+        {
+            var p = new List<GeoPoint>();
+            for (int i = 0; i < line.Count; i++)
+                if (p.Count == 0 || GeoMath.Distance(p[p.Count - 1].Lat, p[p.Count - 1].Lon, line[i].Lat, line[i].Lon) > 1) p.Add(line[i]);
+                else if (i == line.Count - 1) p[p.Count - 1] = line[i];
+            if (p.Count < 3) return p;
+            var keep = new bool[p.Count];
+            keep[0] = keep[p.Count - 1] = true;
+            var todo = new Stack<(int, int)>();
+            todo.Push((0, p.Count - 1));
+            while (todo.Count > 0)
+            {
+                var (a, b) = todo.Pop();
+                double far = tolerance; int at = -1;
+                for (int i = a + 1; i < b; i++)
+                {
+                    RouteFollow.Along(p[a], p[b], p[i].Lat, p[i].Lon, out double off);
+                    if (off > far) { far = off; at = i; }
+                }
+                if (at < 0) continue;
+                keep[at] = true; todo.Push((a, at)); todo.Push((at, b));
+            }
+            return p.Where((_, i) => keep[i]).ToList();
+        }
+
+        /// <summary>Seconds to drive so far at a speed in km/h.</summary>
+        public static double DriveSeconds(double metres, double kmh) => metres / (Math.Max(1, kmh) / 3.6);
+
+        public static string FormatTime(double seconds)
+        {
+            int min = (int)Math.Round(seconds / 60);
+            return min < 1 ? "<1 min" : min < 60 ? min + " min" : $"{min / 60} h {min % 60:00} min";
+        }
 
         /// <summary>What a point is called: its own name, else SP for the first, RP for the last, or its number.</summary>
         public static string Label(CotEvent r, int i)
         {
             string n = i >= 0 && i < r.PointNames.Count ? r.PointNames[i] : "";
-            if (!string.IsNullOrWhiteSpace(n)) return n;
+            if (IsVia(r, i)) return "";
+            if (!string.IsNullOrWhiteSpace(n) && n != Via) return n;
             return i == 0 ? "SP" : i == r.Points.Count - 1 ? "RP" : "Point " + (i + 1);
         }
 
@@ -35,6 +143,11 @@ namespace ArmaTakMap
             int cp = 0;
             for (int i = 0; i < r.Points.Count; i++)
             {
+                if (r.PointNames[i] == Via)
+                {
+                    if (i > 0 && i < r.Points.Count - 1) continue;
+                    r.PointNames[i] = "";
+                }
                 if (!AutoName.IsMatch(r.PointNames[i] ?? "")) continue;
                 r.PointNames[i] = i == 0 ? "SP" : i == r.Points.Count - 1 ? "RP" : "CP" + (++cp);
             }
@@ -64,10 +177,13 @@ namespace ArmaTakMap
             sb.Append($"<event version=\"2.0\" uid=\"{X(r.Uid)}\" type=\"{CotEvent.RouteType}\" time=\"{T(now)}\" start=\"{T(now)}\" stale=\"{T(now + life)}\" how=\"h-e\">");
             sb.Append($"<point lat=\"{N(r.Lat)}\" lon=\"{N(r.Lon)}\" hae=\"9999999.0\" ce=\"9999999.0\" le=\"9999999.0\"/><detail>");
             for (int i = 0; i < r.Points.Count; i++)
-                sb.Append($"<link uid=\"{X(r.Uid)}-{i + 1}\" callsign=\"{X(Label(r, i))}\" type=\"b-m-p-w\" point=\"{N(r.Points[i].Lat)},{N(r.Points[i].Lon)}\" remarks=\"\" relation=\"c\"/>");
+                if (IsVia(r, i))
+                    sb.Append($"<link uid=\"{X(r.Uid)}-{i + 1}\" callsign=\"\" type=\"b-m-p-c\" point=\"{N(r.Points[i].Lat)},{N(r.Points[i].Lon)}\" relation=\"c\"/>");
+                else
+                    sb.Append($"<link uid=\"{X(r.Uid)}-{i + 1}\" callsign=\"{X(Label(r, i))}\" type=\"b-m-p-w\" point=\"{N(r.Points[i].Lat)},{N(r.Points[i].Lon)}\" remarks=\"\" relation=\"c\"/>");
             sb.Append($"<link_attr planningmethod=\"Infil\" color=\"{colour}\" method=\"Driving\" prefix=\"CP\" style=\"0\" type=\"Vehicle\" stroke=\"{weight}\" direction=\"Infil\" routetype=\"Primary\" order=\"Ascending Check Points\"/>");
             sb.Append($"<strokeColor value=\"{colour}\"/><strokeWeight value=\"{weight}\"/><color value=\"{colour}\"/><__routeinfo><__navcues/></__routeinfo>");
-            sb.Append($"<contact callsign=\"{X(r.Callsign)}\"/><remarks>{X(r.Remarks)}</remarks><archive/><labels_on value=\"false\"/><__tabtak/></detail></event>");
+            sb.Append($"<contact callsign=\"{X(r.Callsign)}\"/><remarks>{X(r.Remarks)}</remarks><archive/><labels_on value=\"false\"/>{(r.ByRoad ? "<__tabtak roads=\"true\"/>" : "<__tabtak/>")}</detail></event>");
             return sb.ToString();
         }
     }
@@ -117,17 +233,49 @@ namespace ArmaTakMap
         /// Moves on when the next point is reached: within reach of it, or gone past the end of the leg to it while
         /// still close (a corner cut, or a fast aircraft between two position reports).
         /// </summary>
-        public RouteStep Update(IList<GeoPoint> route, double lat, double lon, double speed)
+        public RouteStep Update(IList<GeoPoint> route, double lat, double lon, double speed, Func<int, bool> via = null)
         {
             var p = Ordered(route);
             if (p.Count == 0) return RouteStep.None;
             Step = Math.Max(0, Math.Min(Step, p.Count - 1));
+            if (via != null && via(Index(Step, p.Count)))
+            {
+                // Along a road: move on with you through the points that only shape it, as far as the next real one.
+                int to = NextStop(p.Count, via);
+                double best = Math.Max(60, Reach(speed)), ahead = 0;
+                int target = Step;
+                // The leg you are on and the next are always looked at, however long, and more while they are close.
+                for (int i = Math.Max(1, Step), first = i; i <= to && ahead < 700; i++)
+                {
+                    double along = Along(p[i - 1], p[i], lat, lon, out double off);
+                    if (off < best) { best = off; target = along >= 1 ? Math.Min(i + 1, to) : i; }
+                    if (i > first) ahead += GeoMath.Distance(p[i - 1].Lat, p[i - 1].Lon, p[i].Lat, p[i].Lon);
+                }
+                Step = Math.Max(Step, target);
+                if (Step != to) return RouteStep.None;
+            }
             double reach = Reach(speed), d = GeoMath.Distance(lat, lon, p[Step].Lat, p[Step].Lon);
             bool passed = Step > 0 && d < Math.Max(3 * reach, MaxReach) && Along(p[Step - 1], p[Step], lat, lon, out _) >= 1;
             if (d > reach && !passed) return RouteStep.None;
             if (Step == p.Count - 1) return RouteStep.Arrived;
             Step++;
             return RouteStep.Reached;
+        }
+
+        /// <summary>The step of the next point that is not only shaping a road (this one, when it is real).</summary>
+        public int NextStop(int count, Func<int, bool> via)
+        {
+            int s = Math.Max(0, Math.Min(Step, count - 1));
+            while (s < count - 1 && via(Index(s, count))) s++;
+            return s;
+        }
+
+        /// <summary>The step of the real point before the next one.</summary>
+        public int PreviousStop(int count, Func<int, bool> via)
+        {
+            int s = NextStop(count, via) - 1;
+            while (s > 0 && via(Index(s, count))) s--;
+            return Math.Max(0, s);
         }
 
         /// <summary>Metres still to go: to the next point, then along the rest of the route.</summary>

@@ -64,6 +64,10 @@ namespace ArmaTakMap
         public bool MgrsGrid = false;
         /// <summary>GARS grid lines instead of the MGRS ones.</summary>
         public bool GarsGrid = false;
+        /// <summary>New routes follow the terrain's roads.</summary>
+        public bool RouteByRoad = false;
+        /// <summary>The driving speed a route's ETA is worked out from, km/h.</summary>
+        public int RouteSpeed = 40;
         public string GridColour = "white";
         public string Toolbar = "basemap,contacts,chat,marker,shapes,rangebearing,mgrsgrid,labels,trails,fit,network,emergency";
         /// <summary>Tools left out of the Tools menu (Edit top bar > Hide tools).</summary>
@@ -340,6 +344,8 @@ namespace ArmaTakMap
             s.ImageryScaling = Str("ImageryScaling", s.ImageryScaling).Trim();
             s.MgrsGrid = B("MgrsGrid", s.MgrsGrid);
             s.GarsGrid = B("GarsGrid", s.GarsGrid);
+            s.RouteByRoad = B("RouteByRoad", s.RouteByRoad);
+            if (int.TryParse(Str("RouteSpeed", ""), out int routeSpeed)) s.RouteSpeed = Math.Max(5, Math.Min(200, routeSpeed));
             s.GridColour = Str("GridColour", s.GridColour).Trim().ToLowerInvariant();
             if (!GridColours.Contains(s.GridColour)) s.GridColour = "white";
             s.RangeBearingLabel = Str("RangeBearingLabel", s.RangeBearingLabel).Trim().ToLowerInvariant() == "cursor" ? "cursor" : "corner";
@@ -468,6 +474,9 @@ namespace ArmaTakMap
                     "# MGRS grid lines on the map (true/false) and their colour: white, black, yellow or cyan",
                     "MgrsGrid=" + MgrsGrid.ToString().ToLowerInvariant(),
                     "GarsGrid=" + GarsGrid.ToString().ToLowerInvariant(),
+                    "# Routes: whether new ones follow the roads, and the driving speed (km/h) for their ETA",
+                    "RouteByRoad=" + (RouteByRoad ? "true" : "false"),
+                    "RouteSpeed=" + RouteSpeed,
                     "GridColour=" + GridColour,
                     "# Pointer drawn by the map inside the tablet (its own pointer is hidden behind Windows apps): auto, on or off",
                     "Pointer=" + Pointer,
