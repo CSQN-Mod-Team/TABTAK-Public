@@ -159,6 +159,11 @@ namespace ArmaTakMap
     public static class Bearings
     {
         public static bool UseMagnetic;
+        /// <summary>Azimuths shown in NATO mils (6400 to the circle) rather than degrees. What is sent stays degrees.</summary>
+        public static bool UseMils;
+
+        /// <summary>Degrees as whole NATO mils, 0 to 6399.</summary>
+        public static int ToMils(double degrees) => ((int)Math.Round(degrees * 6400.0 / 360.0) % 6400 + 6400) % 6400;
 
         /// <summary>A true bearing at a place as shown: magnetic when the setting says so.</summary>
         public static double Shown(double trueBearing, double lat, double lon)
@@ -166,10 +171,11 @@ namespace ArmaTakMap
 
         public static string Suffix => UseMagnetic ? "M" : "T";
 
-        /// <summary>"090°T" or "087°M"; "---°" when the bearing is unknown.</summary>
+        /// <summary>"090°T" or "087°M", in mils "1600 mils T"; "---°" or "---- mils" when the bearing is unknown.</summary>
         public static string Format(double trueBearing, double lat, double lon)
         {
-            if (double.IsNaN(trueBearing)) return "---°";
+            if (double.IsNaN(trueBearing)) return UseMils ? "---- mils" : "---°";
+            if (UseMils) return ToMils(Shown(trueBearing, lat, lon)).ToString("0000") + " mils " + Suffix;
             int deg = (int)Math.Round(Shown(trueBearing, lat, lon)) % 360;
             return deg.ToString("000") + "°" + Suffix;
         }
@@ -178,7 +184,8 @@ namespace ArmaTakMap
         public static string DeclinationText(double lat, double lon)
         {
             double d = Magnetic.Declination(lat, lon);
-            return Math.Abs(d).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + "° " + (d >= 0 ? "E" : "W");
+            string size = UseMils ? ToMils(Math.Abs(d)) + " mils " : Math.Abs(d).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + "° ";
+            return size + (d >= 0 ? "E" : "W");
         }
     }
 }
