@@ -29,10 +29,18 @@ tr { page-break-inside: avoid; }
 </style></head><body>
 
 <div class="cover"><img src="{{ICON}}"><div><h1>TABTAK Plugin SDK</h1>
-<div class="sub">Guide for SDK {{SDKVERSION}} · plugin API 1 · TABTAK {{TABTAK}} and later · {{DATE}}</div></div></div>
+<div class="sub">Guide for SDK {{SDKVERSION}} · plugin API 1 · written for TABTAK {{TABTAK}} · {{DATE}}</div></div></div>
 
 <p>TABTAK plugins add to TABTAK's screen the way ATAK plugins add to ATAK: tiles in the ≡ menu, pages in the side panel, things drawn on the map, entries in the right-click menu and buttons on a marker's details page. You don't need TABTAK's source code to write one. This SDK is free under the MIT licence: use it, change it and share your plugins however you like. TABTAK itself stays closed.</p>
 
+<h3>Which TABTAK a player needs</h3>
+<table>
+<tr><th>If your plugin uses</th><th>TABTAK</th></tr>
+<tr><td>a program with tiles, pages, layers, menus, markers and chat (plugin API 1)</td><td>0.9.28 or later</td></tr>
+<tr><td><code>provides</code>: maps, elevation, a map server certificate or a TAK Server account</td><td>0.9.39 or later</td></tr>
+<tr><td><code>default_map</code>, and installing by dragging the zip onto TABTAK</td><td>0.9.50 or later</td></tr>
+<tr><td>chat groups</td><td>0.9.51 or later</td></tr>
+</table>
 <h2>1. How a plugin works</h2>
 <div class="diagram">
 <div class="box"><b>Your plugin</b><br>a program: .exe, .py, .cmd<br>(C#, Python, anything)</div>
@@ -57,7 +65,7 @@ tr { page-break-inside: avoid; }
 <p>With the player's permission it can also see your position, see everything on the map, read and send chat, send markers to ArmaTAK and the TAK Server, and move the map.</p>
 
 <h2>2. The plugin folder</h2>
-<p>Each plugin is one folder under <code>Plugins</code> beside <code>TABTAK.exe</code> (usually <code>C:\TABTAK\Plugins\&lt;your plugin&gt;</code>). The folder holds your program and a <code>plugin.json</code>:</p>
+<p>Each plugin is one folder under <code>Plugins</code> beside <code>TABTAK.exe</code> (<code>Plugins\&lt;your plugin&gt;</code>; <code>PluginFolder=</code> in <code>settings.ini</code> puts it elsewhere). The folder holds your program and a <code>plugin.json</code>:</p>
 <pre><code>{
   "id": "range-rings",
   "name": "Range rings",
@@ -108,7 +116,7 @@ tr { page-break-inside: avoid; }
 <h2>4. Your first plugin in Python</h2>
 <p>You need Python 3.8 or later from python.org (it installs the <code>py</code> launcher). No other packages.</p>
 <ol>
-<li>Make a folder <code>C:\TABTAK\Plugins\hello</code>.</li>
+<li>Make a folder <code>Plugins\hello</code> beside <code>TABTAK.exe</code>.</li>
 <li>Copy <code>python\tabtak_plugin.py</code> from the SDK into it.</li>
 <li>Add <code>plugin.json</code>:
 <pre><code>{"id": "hello", "name": "Hello", "version": "1.0", "run": "main.py", "api": 1, "permissions": ["position"]}</code></pre></li>
@@ -216,7 +224,8 @@ static class Program
 <p>With <code>position</code>, a <code>self</code> event arrives whenever the player moves (at most once a second). With <code>contacts</code>, call <code>subscribe_contacts(types)</code> and you get a <code>contact</code> event for everything on the map (optionally only some CoT types) whenever it changes, and <code>contact.removed</code> when it goes. With <code>chat.read</code> incoming chat arrives as <code>chat</code> events. A <code>view</code> event says where the map is looking.</p>
 
 <h3>Markers and chat out</h3>
-<p>With <code>cot.send</code>, <code>send_marker(lat, lon, callsign, type, remarks, color)</code> puts a marker on the player's map and sends it to ArmaTAK (and to the TAK Server when TABTAK is connected to one), like a marker the player placed. It comes back with a <code>sent</code> event carrying its uid; <code>delete_sent(uid)</code> removes it. For full control, <code>send_cot(xml)</code> sends your own CoT event, under the same rules. With <code>chat.send</code>, <code>send_chat(text, to)</code> / <code>SendChat</code> sends a chat message as the player.</p>
+<p>With <code>cot.send</code>, <code>send_marker(lat, lon, callsign, type, remarks, color)</code> puts a marker on the player's map and sends it to ArmaTAK (and to the TAK Server when TABTAK is connected to one), like a marker the player placed. It comes back with a <code>sent</code> event carrying its uid; <code>delete_sent(uid)</code> removes it. For full control, <code>send_cot(xml)</code> sends your own CoT event, under the same rules. With <code>chat.send</code>, <code>send_chat(text, to)</code> / <code>SendChat</code> sends a chat message as the player. <code>to</code> is a contact's uid or a chat group's id; leave it out for All Chat Rooms. To answer a <code>chat</code> event, use its <code>conversation</code> as <code>to</code>.</p>
+<p>A player can hide a plugin's tile with <b>Edit top bar &gt; Hide tools</b>, like any other tool, so don't count on the tile being visible.</p>
 
 <h3>Keeping data</h3>
 <p>Keep your files in the folder named by <code>TABTAK_PLUGIN_DATA</code> (<code>p.data_dir</code> in Python, <code>tak.DataDir</code> in C#), not in the plugin folder: anything written to the plugin folder changes its fingerprint and turns the plugin off.</p>
@@ -248,9 +257,14 @@ static class Program
 </div></div>
 <div class="note"><b>Anyone who has the plugin has the keys.</b> The password is in <code>plugin.json</code>, so it protects nothing by itself. Use an ordinary TAK account made for the plugin (never an admin's or your own) and a separate certificate for maps, give the zip only to people who may use it, and never put it in a public repository. If it gets out, revoke the certificates and give out new ones. The example's <code>README.md</code> has the details.</div>
 
+<h3>Opening on your map</h3>
+<p>From TABTAK 0.9.50, a plugin with <code>map_sources</code> can name the map TABTAK opens on, and the Arma terrains it covers (their <code>worldName</code>s). It goes beside <code>provides</code>, not inside it, so that older versions ignore it:</p>
+<pre><code>"default_map": { "file": "Mission_Sat.xml", "terrains": ["altis", "stratis"] }</code></pre>
 <h2>9. Shipping your plugin</h2>
 <ul>
-<li>Zip the plugin folder. Players unzip it into <code>Plugins</code>, press <b>Reload plugins</b> and turn it on.</li>
+<li>Zip the plugin folder: one plugin per zip, with <code>plugin.json</code> at the top, in a folder, or in <code>Plugins\&lt;folder&gt;</code>.</li>
+<li>Players drag the zip onto TABTAK's window (0.9.50 or later), which installs it, and press <b>Turn on</b>. On an older version, or inside the Field Tablet, they unzip it into <code>Plugins</code> and press <b>Reload plugins</b>.</li>
+<li>To update, keep the <code>id</code>, raise <code>version</code> and send the new zip. Dropping it on TABTAK replaces the installed copy, and the player turns it on again.</li>
 <li>Tell players what it does and which permissions it asks for, and why.</li>
 <li>If a unit uses an approved list, give them the fingerprint from your plugin's page in TABTAK (it is the same on every PC for the same files).</li>
 <li>For a Python plugin, players need Python 3.8+ installed. For no dependencies at all, ship an .exe (C#, or Python built with a bundler).</li>
