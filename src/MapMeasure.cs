@@ -32,6 +32,16 @@ namespace ArmaTakMap
         public static float LineWidth(double strokeWeight)
             => 2.5f * (float)(double.IsNaN(strokeWeight) ? 3.0 : Math.Max(1.0, Math.Min(10.0, strokeWeight))) / 3f;
 
+        /// <summary>Stops a measurement that is waiting for a tap (Measure from here, or the Measure tool), as
+        /// pressing the tool again would. False when nothing is being measured: shape drawing is left alone.</summary>
+        bool CancelMeasure()
+        {
+            if (Drawing == null || !ShapeTool.MeasureKinds.Contains(Drawing.Kind)) return false;
+            DrawingEnded?.Invoke();
+            Invalidate();
+            return true;
+        }
+
         // ---------- range and bearing objects ----------
 
         /// <summary>What the last paint wrote on range and bearing objects (for the release check).</summary>

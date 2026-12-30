@@ -101,7 +101,9 @@ static partial class Program
             Open("TAP-H"); Choose("Measure from here");
             Check(area, "Measure from here starts a range and bearing line at the item", () => Map.Drawing != null && Map.Drawing.Kind == "rbline" && Map.Drawing.Pts.Count == 1
                 && Math.Abs(Map.Drawing.Pts[0].Lat - Get("TAP-H").Event.Lat) < 1e-6 && !Map.TapMenuOpen);
-            Call(Form, "EndMeasure"); Call(Form, "ClosePanel"); Pump(200);
+            var away = new Point(w / 2 - 250, h / 2 + 120);
+            MouseEv("OnMouseDown", MouseButtons.Right, away); MouseEv("OnMouseUp", MouseButtons.Right, away); Pump(200); Repaint();
+            Check(area, "a right-click cancels it: no line, no panel and no other menu", () => Map.Drawing == null && Page == null && Map.ContextMenu == null && !Map.TapMenuOpen);
             Open("TAP-H"); Choose("9-line");
             Check(area, "9-line starts one on the hostile", () => Page == "nineline");
             Call(Form, "ClosePanel"); Pump(200);

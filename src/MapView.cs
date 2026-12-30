@@ -661,6 +661,7 @@ namespace ArmaTakMap
                 var items = _ctxItems; CloseContextMenu();
                 if (i >= 0 && i < items.Count) items[i].Run();
             }
+            else if (click && !_sideDrag && e.Button == MouseButtons.Right && OverMap(e.Location) && !OnPopup(e.Location) && CancelMeasure()) { }
             else if (click && !_sideDrag && !OnPopup(e.Location) && TapMenuClick(e.Location, e.Button == MouseButtons.Left && (!longPress || OnTapMenu(e.Location)))) { }
             else if (click && !_sideDrag && !OnPopup(e.Location) && (e.Button == MouseButtons.Right || longPress) && OpenContextMenu(e.Location)) { }
             else if (click && e.Button == MouseButtons.Left)
