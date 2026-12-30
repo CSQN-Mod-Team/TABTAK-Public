@@ -1009,6 +1009,7 @@ static partial class T
         BundleTests.Run(Check);
         ExCheckTests.Run(Check);
         LineOfSightTests.Run(Check);
+        ViewshedTests.Run(Check);
         ScrubTests.Run(Check);
         MissionPaceTests.Run(Check);
         UnitSymbolTests.Run(Check);

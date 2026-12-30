@@ -88,7 +88,8 @@ namespace ArmaTakMap
             return r;
         }
 
-        static double Eye(LosPoint p, double ground)
+        /// <summary>The altitude looked from (or at): its own when it is in the air, else the ground plus its height.</summary>
+        internal static double Eye(LosPoint p, double ground)
             => !double.IsNaN(p.Altitude) && !(p.Altitude <= ground + AirborneMetres) ? p.Altitude + p.Above : ground + p.Above;
     }
 }

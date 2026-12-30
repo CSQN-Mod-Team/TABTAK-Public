@@ -40,6 +40,7 @@ TABTAK brings no map server, account or terrain heights. A plugin can (`provides
 | Tap menu | `TapMenu` (the ring, row and list, drawing and taps), `TapMenuUi` (which actions an item has) |
 | Heights | `TerrainElevation`, `CombinedElevation`, `Geoid` |
 | Line of sight | `LineOfSight` (the arithmetic), `LineOfSightUi` (the tool), `LineOfSightMap` (the line and the profile) |
+| Viewshed | `Viewshed` (the arithmetic), `ViewshedUi` (the tool), `ViewshedMap` (the shading) |
 | Coordinates and grids | `Geo`, `MgrsGrid`, `GarsGrid`, `Magnetic` |
 | Symbols | `Symbols`, `UnitSymbol`, `UnitSymbolDraw`, `VehicleLabel`, `VehicleSigns`, `TacticalGraphics`, `TeamDots`, `Iconsets`, `ArmaIcons` |
 | In-game tablet and screens | `TabletHost`, `DockWatch`, `ZoomKeys`, `GameScreen`, `ExitAsk` |
