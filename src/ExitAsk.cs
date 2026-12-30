@@ -12,6 +12,9 @@ namespace ArmaTakMap
         MapPopup _exitAsk;   // the question, while it is up
         bool _exitSure;      // Exit was pressed
 
+        /// <summary>The release checks swap this: their screen on Linux has no taskbar.</summary>
+        public static Action<Form> ToTaskbar = f => f.WindowState = FormWindowState.Minimized;
+
         /// <summary>True when closing has to wait for an answer. Closing once more while the question is up exits.</summary>
         bool HoldExit(CloseReason reason)
         {
@@ -48,7 +51,7 @@ namespace ArmaTakMap
             _map.Popup = _notice;
             _dirty = true; _map.Invalidate();
             // Out of the way, as the player wanted. In the tablet there is no taskbar to go to.
-            if (DockWatch.HostOf(Handle) == IntPtr.Zero) WindowState = FormWindowState.Minimized;
+            if (DockWatch.HostOf(Handle) == IntPtr.Zero) ToTaskbar(this);
         }
     }
 }

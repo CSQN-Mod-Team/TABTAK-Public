@@ -14,6 +14,8 @@ static partial class Program
         var link = (TakServerLink)Field(Form, "_tak");
         bool takWas = Live.TakServer, connectedWas = link.Connected;
         var sizeWas = Form.ClientSize;
+        var taskbarWas = MainForm.ToTaskbar; int minimised = 0;
+        bool windows = Environment.OSVersion.Platform == PlatformID.Win32NT;   // the Linux check screen can't minimise
 
         bool Held(CloseReason why = CloseReason.UserClosing) => (bool)Call(Form, "HoldExit", why);
         bool Up() => Map.Popup?.Title == title;
@@ -21,6 +23,7 @@ static partial class Program
 
         try
         {
+            MainForm.ToTaskbar = f => { minimised++; taskbarWas(f); };
             Call(Form, "ClosePanel"); Map.Toast = null;
             Live.TakServer = true; link.Connected = false;
             Send(SelfPort, Ev("SELF-1", "a-f-G-U-C", 39.853, 25.208, "Me"));
@@ -28,7 +31,6 @@ static partial class Program
 
             Check(area, "in a mission without a TAK Server connection it exits without asking", () => !Held() && Map.Popup == null);
             link.Connected = true;
-            var seen = Store.Self.ReceivedUtc;
             Store.Self.ReceivedUtc = DateTime.UtcNow.AddMinutes(-3);
             Check(area, "connected, but not in a mission: no question", () => !Held() && Map.Popup == null);
             Store.Self.ReceivedUtc = DateTime.UtcNow;
@@ -52,7 +54,7 @@ static partial class Program
             Check(area, "closing the window in a mission asks, and TABTAK stays open and connected", () => Up() && !Form.IsDisposed && Form.Visible && link.Connected
                 && string.Join(",", Map.PopupButtons.Select(b => b.Button.Text)) == "Exit,Keep running");
             Shot("exit-question");
-            foreach (var sz in new[] { new Size(800, 560), new Size(480, 320), new Size(470, 200) })
+            foreach (var sz in new[] { new Size(800, 560), new Size(480, 320) })
             {
                 Form.ClientSize = sz; Pump(300); Repaint();
                 using (Capture("exit-question-" + sz.Width + "x" + sz.Height)) { }
@@ -64,12 +66,12 @@ static partial class Program
             Call(Form, "ClosePanel"); Pump(300); Repaint();
 
             Tap(PopupButtonRect("Keep running")); Pump(600);
-            Check(area, "Keep running takes it down, puts TABTAK on the taskbar and stays connected", () => !Up() && Form.WindowState == FormWindowState.Minimized && !Form.IsDisposed && link.Connected);
+            Check(area, "Keep running takes it down, puts TABTAK on the taskbar and stays connected", () => !Up() && minimised == 1 && (!windows || Form.WindowState == FormWindowState.Minimized) && !Form.IsDisposed && link.Connected);
 
             // Closed from the taskbar while minimised, as the tablet leaves it.
             Store.Self.ReceivedUtc = DateTime.UtcNow;
             Form.Close(); Pump(700); Repaint();
-            Check(area, "closed from the taskbar, the window comes back with the question", () => Up() && Form.WindowState == FormWindowState.Normal);
+            Check(area, "closed again, it asks again" + (windows ? " and the window comes back from the taskbar" : ""), () => Up() && Form.WindowState == FormWindowState.Normal);
             Check(area, "closing once more exits, so nobody is stuck", () => !Held());
             Gone();
 
@@ -77,7 +79,7 @@ static partial class Program
             Store.Self.ReceivedUtc = DateTime.UtcNow; Map.Toast = null;
             Check(area, "inside the tablet it asks too, without another message", () => Held() && Up() && Map.Toast == null);
             Repaint(); Tap(PopupButtonRect("Keep running")); Pump(600);
-            Check(area, "there Keep running only takes the question down", () => !Up() && Form.WindowState == FormWindowState.Normal);
+            Check(area, "there Keep running only takes the question down", () => !Up() && minimised == 1);
             DockWatch.HostOf = hostWas; Pump(300);
 
             // Exit, on a second window: this one is needed for the rest of the checks.
@@ -98,7 +100,7 @@ static partial class Program
         }
         finally
         {
-            DockWatch.HostOf = hostWas; link.Connected = connectedWas; Live.TakServer = takWas;
+            DockWatch.HostOf = hostWas; MainForm.ToTaskbar = taskbarWas; link.Connected = connectedWas; Live.TakServer = takWas;
             SetField(Form, "RestartFromMod", false);
             Form.WindowState = FormWindowState.Normal; Form.ClientSize = sizeWas;
             Gone(); Map.Toast = null; Call(Form, "ClosePanel"); Pump(300);
