@@ -1,5 +1,9 @@
 {
   "version": "0.14.0",
   "url": "https://github.com/Roborob1234/TABTAK-Public/releases",
-  "notes": "New: routes along the Arma roads, with driving time and arrival. A 9-line can come from the overhead, and line 9 has Egress Overhead. Azimuths can be shown in mils. Page Up and Page Down zoom the map in the tablet while you play. TABTAK asks before it exits during a mission, and a right-click cancels a measurement. Fixed: a player's icon no longer flips between their own look and the mission's defaults, and a data package keeps its file when the TAK Server link drops while you publish it."
+  "notes": "New: routes along the Arma roads, with driving time and arrival. A 9-line can come from the overhead, and line 9 has Egress Overhead. Azimuths can be shown in mils. Page Up and Page Down zoom the map in the tablet while you play. TABTAK asks before it exits during a mission, and a right-click cancels a measurement. Fixed: a player's icon no longer flips between their own look and the mission's defaults, and a data package keeps its file when the TAK Server link drops while you publish it.",
+  "download": "https://github.com/Roborob1234/TABTAK-Public/releases/download/v0.14.0/TABTAK-0.14.0-public.zip",
+  "size": 12274012,
+  "sha256": "7a04fc76f7971c6467f97ca3b6a322eaccffb1c7a16c99d080b04219ec801bb5",
+  "signature": "Laiw565cs5hnObzKXILXhyYPP6FxjDXZahJn964hvnfnkJFWDqN5FRL9GCNdyok5uCgCTdKwZqG4n0jrUifZlX7NzCInjcMQA5BxRCoXBi5g1RTOYvRc+5dJ+CHwAWry0wJCTJjFwj7Xumta2DsXyTwvrcchoZWoFwlu/jbUN82SaJi0PF2BTnlISstaVhccVOJ+heE9zBJOwEzrMkXdMRqi05MVglX8zx8sEc0erPwLmHW7pL6FuL6jyfrnzsTnOIC4jWZ6XNc5aolLd+HAbqRWF++it1gT+q8Dqeo/WNYC+9FkkVh1alrUu7cCARMNFmhh7rhmVXuWEDTPyWwQW6Z89rTcseHt/od0/MVC01XaQFkvkYMFl6xVSePEtG68NGNAZBNE5Ubf7tazE6q72bFBQ+cLIFdnfxT0bDjX7f+cq3KPBQFxAMRWv1j4rUjZx+kb/joQDp1wh5EUV5Y8bIv8To+3rMjZnYeliSX8L1pZ8FVkxWHIGOi7eneCEg5R"
 }
