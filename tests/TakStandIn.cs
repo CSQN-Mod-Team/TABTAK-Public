@@ -205,7 +205,8 @@ string subscribedUid = null;
         File.WriteAllBytes(pkgFile, new byte[] { 0x50, 0x4b, 5, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 });
         var pkgEv = CotParser.Parse("<event version=\"2.0\" uid=\"pkg-item\" type=\"b-m-p-w\" how=\"h-g-i-g-o\" time=\"2020-01-01T00:00:00Z\" start=\"2020-01-01T00:00:00Z\" stale=\"2020-01-02T00:00:00Z\"><point lat=\"39.83\" lon=\"25.23\" hae=\"0\"/><detail><contact callsign=\"WP 1\"/><usericon iconsetpath=\"a/b/c.png\"/><marti><dest callsign=\"old\"/></marti></detail></event>")[0];
         string pubResult = null;
-        link.PublishPackage("ArmaTAK BLUFOR", pkgFile, new[] { TakFraming.PackageItemCot(pkgEv, DateTime.UtcNow) }, r => pubResult = r);
+        // The stand-in ends the stream once it has the item: the file goes over its own connection and still has to get there.
+        link.PublishPackage("ArmaTAK BLUFOR", pkgFile, new ThenDropped(TakFraming.PackageItemCot(pkgEv, DateTime.UtcNow), () => Wait(() => !link.Connected)), r => pubResult = r);
         deadline = DateTime.UtcNow.AddSeconds(15);
         while (DateTime.UtcNow < deadline && pubResult == null) Thread.Sleep(50);
         check(pubResult != null && pubResult.StartsWith("1 of 1 items into ArmaTAK BLUFOR") && pubResult.Contains("added to the mission"), "TAK Server: package published (" + pubResult + ")");
@@ -440,6 +441,14 @@ string subscribedUid = null;
     }
 
     /// <summary>The streaming side of TAK Server 5.9, as far as registration and addressing go.</summary>
+    /// <summary>One item to publish; whoever asks for the next one waits until the link is down.</summary>
+    sealed class ThenDropped : System.Collections.ObjectModel.Collection<string>, IEnumerable<string>
+    {
+        readonly Action _dropped;
+        public ThenDropped(string item, Action dropped) { Add(item); _dropped = dropped; }
+        IEnumerator<string> IEnumerable<string>.GetEnumerator() { yield return this[0]; _dropped(); }
+    }
+
     sealed class Relay : IDisposable
     {
         class Client { public TcpClient Tcp; public SslStream Ssl; public string Uid; }

@@ -3,6 +3,27 @@
 What changed in each TABTAK version, newest first. Downloads are on the
 [Releases page](https://github.com/CSQN-Mod-Team/TABTAK-Public/releases). Add a section here with every version bump.
 
+## 0.14.0 (2026-12-30)
+
+- **Driving routes.** While drawing a route, **Follow roads (driving)** lays it along the Arma roads between the points
+  you tap, and shows the distance, driving time and arrival at a speed you set with **Slower** and **Faster**. Every
+  route's page, the route list and the pill while following show the time too. The roads of a terrain come from your map
+  server, or from a `Roads` folder beside TABTAK.exe.
+- **9-line from the overhead.** Lines 1-3 can be **From the overhead**, with no IP, heading or distance, and line 9 has
+  an **Egress Overhead** choice.
+- **Azimuths in mils.** Settings > Map screen > Bearings shows azimuths in NATO mils (6400) if you choose them. Degrees
+  stays the default, and the 9-line stays in degrees.
+- **Zoom keys.** Page Up and Page Down zoom the map in the in-game tablet, docked or full size, while you keep playing.
+  Change either under Settings > Map screen.
+- **TABTAK asks before it exits during a mission.** Closing its window while your position goes to the TAK Server asks
+  first: **Keep running** puts it on the taskbar, **Exit** closes it.
+- **Right-click cancels a measurement.** While "Measure from here" or the Measure tool is waiting for a tap, a
+  right-click on the map stops it.
+- Fixed: a player's icon no longer flips between their own TABTAK settings and the mission's defaults when your map
+  hears of them both ways.
+- Fixed: publishing a data package still adds its file to the mission when the TAK Server link drops halfway, and says
+  so when it can't. Before, the file was left out without a word.
+
 ## 0.13.0 (2026-12-29)
 
 - **Everybody should update.** Older versions can draw a passenger's trail to 0,0, and send 9-line distances in metres.
