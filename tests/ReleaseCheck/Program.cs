@@ -3405,7 +3405,7 @@ static partial class Program
         // TABTAK_GATE_ONLY=excheck runs just the checklist checks.
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "excheck") { Pump(1500); ExCheckChecks(); return; }
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "dots") { Pump(1500); TeamDotChecks(); return; }
-        if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "symbols") { Pump(1500); UnitSymbolChecks(); return; }
+        if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "symbols") { Pump(1500); UnitSymbolChecks(); OwnLookChecks(); return; }
         // TABTAK_GATE_ONLY=imagery runs just the checks that picking imagery keeps the view.
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "imagery") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); ImageryViewChecks(); return; }
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "scaling") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); ImageryScalingChecks(); return; }
@@ -3884,6 +3884,7 @@ static partial class Program
         ExCheckChecks();   // TAK Server checklists
         TeamDotChecks();
         UnitSymbolChecks();
+        OwnLookChecks();
         VehicleSymbolChecks();
         NavMeasureChecks();
         RouteChecks();   // routes: drawing, sending, following
