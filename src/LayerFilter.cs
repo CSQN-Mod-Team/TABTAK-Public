@@ -13,7 +13,7 @@ namespace ArmaTakMap
     /// forgotten filter.
     ///
     /// Every item on the map has exactly one kind (players, DCS aircraft, AI units, my marks, others' markers, drawings, Arma map
-    /// markers, other mods' markers, SPIs) and, when it has one, a side (friendly, hostile, neutral, unknown, from its
+    /// markers, other mods' markers, SPIs, TrackFusion tracks) and, when it has one, a side (friendly, hostile, neutral, unknown, from its
     /// CoT type or 2525C symbol). It is drawn only when both its kind and its side are shown. You yourself are always
     /// drawn, and so is whatever is selected (opening a contact from a list still shows it).
     /// </summary>
@@ -43,6 +43,7 @@ namespace ArmaTakMap
             new Layer("arma", "Arma map markers", KindGroup),
             new Layer("api", "Other mods' markers", KindGroup),
             new Layer("spi", "SPIs (laser spots)", KindGroup),
+            new Layer("fusion", "TrackFusion bearings and fixes", KindGroup),
             new Layer("trails", "Trails", OverlayGroup),
             new Layer("labels", "Labels", OverlayGroup),
         };
@@ -101,12 +102,20 @@ namespace ArmaTakMap
             }
         }
 
-        /// <summary>The kind of map item: players, dcs, units, mine, markers, drawings, arma, api, spi.</summary>
+        /// <summary>
+        /// Whether an item is from the TrackFusion server plugin (SIGINT bearings and fixes). Its marker and lines carry
+        /// &lt;__trackfusion&gt;; its error ellipses carry only the uid, "trackfusion.&lt;track&gt;.ellipse".
+        /// </summary>
+        public static bool IsFusion(CotEvent e)
+            => e.Detail?.Element("__trackfusion") != null || (e.Uid ?? "").StartsWith("trackfusion.", StringComparison.Ordinal);
+
+        /// <summary>The kind of map item: players, dcs, units, mine, markers, drawings, arma, api, spi, fusion.</summary>
         public static string KindOf(Track t, string ownPackage)
         {
             var e = t.Event;
             if (e.IsSpi || e.Type.StartsWith("b-m-p-s-p-loc", StringComparison.Ordinal)) return "spi";
             if (ownPackage != null && t.Package == ownPackage) return "mine";
+            if (IsFusion(e)) return "fusion";
             if (!string.IsNullOrEmpty(e.ApiSource)) return "api";
             if (e.IsDcsAircraft) return "dcs";
             if (e.IsLive) return string.IsNullOrEmpty(e.Endpoint) ? "units" : "players";
