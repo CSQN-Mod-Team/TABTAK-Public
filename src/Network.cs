@@ -212,6 +212,7 @@ namespace ArmaTakMap
         readonly object _lock = new object();
         readonly Dictionary<string, Track> _tracks = new Dictionary<string, Track>();
         readonly Dictionary<string, DcsReports> _dcs = new Dictionary<string, DcsReports>();   // both reports of each DCS aircraft
+        readonly OwnLook _ownLook = new OwnLook();   // a player's own look, beside what ArmaTAK says of them
         public string SelfUid { get; private set; }
         /// <summary>The terrain ArmaTAK says is loaded (Arma's worldName, lower case), or null until it says.</summary>
         public string World { get; private set; }
@@ -418,6 +419,7 @@ namespace ArmaTakMap
                     if (ev.Stale > DateTime.MinValue && ev.Time > DateTime.MinValue && ev.Stale > ev.Time)
                         life = ev.Stale - ev.Time;
                     if (life > TimeSpan.FromHours(24)) life = TimeSpan.FromHours(24);
+                    if (source == FeedRole.Team && ev.Uid != SelfUid) _ownLook.Apply(ev, fromServer, now, life, MaxTracks);
 
                     if (source == FeedRole.Team && ev.IsDcsAircraft)
                     {
