@@ -1,5 +1,7 @@
 # TABTAK Plugin SDK 1.2
 
+Plugin API 1. A plugin program works with TABTAK 0.9.28 or later; maps, elevation and accounts from a plugin need 0.9.39, `default_map` and drag-to-install 0.9.50, chat groups 0.9.51.
+
 Build your own additions to TABTAK's screen, the way ATAK plugins add to ATAK: menu tiles, side-panel pages, map layers, right-click entries and buttons on a marker's details page. You don't need TABTAK's source. The SDK is free under the MIT licence (see `LICENSE`); TABTAK itself stays closed.
 
 A TABTAK plugin is a small separate program. TABTAK starts it, talks to it over a private local connection, and draws everything it asks for inside TABTAK's own window, so it works on the Rabbit Field Tablet too.
