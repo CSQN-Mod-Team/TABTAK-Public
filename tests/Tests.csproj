@@ -32,6 +32,7 @@
     <Compile Include="../src/MissionRemovals.cs" />
     <Compile Include="../src/ExCheck.cs" />
     <Compile Include="../src/Route.cs" />
+    <Compile Include="../src/Roads.cs" />
     <Compile Include="../src/Plugins/Json.cs" />
     <Compile Include="../src/Settings.cs" />
     <Compile Include="../src/BugReport.cs" />

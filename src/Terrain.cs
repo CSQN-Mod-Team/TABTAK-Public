@@ -145,7 +145,9 @@ namespace ArmaTakMap
         public static bool IsDcs(Tileset t) => LayerOf(t.Path).EndsWith("DCS", StringComparison.OrdinalIgnoreCase);
 
         public class Catalog { public List<CatalogTerrain> Terrains = new List<CatalogTerrain>(); }
-        public class CatalogTerrain { public string World, Name; public List<CatalogSource> Sources = new List<CatalogSource>(); }
+        public class CatalogTerrain { public string World, Name; public List<CatalogSource> Sources = new List<CatalogSource>(); public CatalogRoads Roads; }
+        /// <summary>A terrain's road file on the map list: where it is and the area it covers (south, west, north, east).</summary>
+        public class CatalogRoads { public string Url, Base; public double[] Bounds; }
         /// <summary>A map source on the map list. Base is the URL of the map list it came from (its XML is relative to it).</summary>
         public class CatalogSource { public string Name, Xml, Base; }
 
@@ -188,6 +190,7 @@ namespace ArmaTakMap
                     var m = merged.Terrains.FirstOrDefault(x => string.Equals(x.World, t.World, StringComparison.OrdinalIgnoreCase));
                     if (m == null) { merged.Terrains.Add(t); continue; }
                     if (string.IsNullOrWhiteSpace(m.Name)) m.Name = t.Name;
+                    if (m.Roads == null) m.Roads = t.Roads;
                     foreach (var s in t.Sources)
                         if (!m.Sources.Any(x => string.Equals(x.Xml, s.Xml, StringComparison.OrdinalIgnoreCase) && x.Base == s.Base)) m.Sources.Add(s);
                 }
@@ -210,6 +213,9 @@ namespace ArmaTakMap
                 var t = new CatalogTerrain { World = CotParser.CleanWorld(world) == null ? null : world.Trim(), Name = Str(o, "name") };
                 if (o.TryGetValue("sources", out var ss) && ss is List<object> sl)
                     foreach (var so in sl.OfType<Dictionary<string, object>>()) t.Sources.Add(new CatalogSource { Name = Str(so, "name"), Xml = Str(so, "xml"), Base = baseUrl });
+                if (o.TryGetValue("roads", out var rs) && rs is Dictionary<string, object> rd && rd.TryGetValue("bounds", out var bs)
+                    && bs is List<object> bl && bl.Count == 4 && bl.All(v => v is double) && !string.IsNullOrEmpty(Str(rd, "url")))
+                    t.Roads = new CatalogRoads { Url = Str(rd, "url"), Base = baseUrl, Bounds = bl.Cast<double>().ToArray() };
                 if (!string.IsNullOrEmpty(t.World)) cat.Terrains.Add(t);
             }
             return cat;
@@ -293,6 +299,19 @@ namespace ArmaTakMap
             using (var resp = req.GetResponse())
             using (var s = resp.GetResponseStream())
                 return Encoding.UTF8.GetString(OnlineTileLayer.ReadCapped(s, 1 << 20));
+        }
+
+        /// <summary>Downloads a file of at most cap bytes (road files).</summary>
+        internal static byte[] GetBytes(string url, int cap)
+        {
+            ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
+            var req = (HttpWebRequest)WebRequest.Create(url);
+            req.UserAgent = "TABTAK/" + Settings.AppVersion + " (Arma 3 CoT map)";
+            req.Timeout = 30000;
+            ClientCert.Attach(req);
+            using (var resp = req.GetResponse())
+            using (var s = resp.GetResponseStream())
+                return OnlineTileLayer.ReadCapped(s, cap);
         }
 
         /// <summary>

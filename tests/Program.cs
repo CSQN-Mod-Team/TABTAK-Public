@@ -20,6 +20,7 @@ static partial class T
         string data = args.Length > 0 ? args[0] : "data";
 
         RouteTests();
+        RoadTests();
 
         // --- MGRS (reference values from NGA/GeoTrans) ---
         Check(Mgrs.FromLatLon(38.8895, -77.0352) == "18S UJ 23486 06483", "MGRS Washington: " + Mgrs.FromLatLon(38.8895, -77.0352));

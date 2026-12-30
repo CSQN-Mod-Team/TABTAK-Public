@@ -25,9 +25,10 @@ namespace ArmaTakMap
             _route.SetKind(ShapeTool.RouteKind);
             if (extend != null)
             {
-                _route.Pts.AddRange(extend.Points);
+                _route.Pts.AddRange(Routes.Waypoints(extend).Select(i => extend.Points[i]));
                 _route.Argb = extend.StrokeArgb ?? _route.Argb;
             }
+            UseRoads(extend == null ? _settings.RouteByRoad : extend.ByRoad);
             _route.Changed = () => { if (_page == "routes") ShowPageNow("routes"); _map.Invalidate(); };
             _route.Finished = RouteFinished;
             _map.Drawing = _route;
@@ -53,6 +54,8 @@ namespace ArmaTakMap
             if (old != null)
             {
                 old.Points.Clear(); old.Points.AddRange(ev.Points);
+                if (ev.ByRoad) { old.PointNames.Clear(); old.PointNames.AddRange(ev.PointNames); }
+                old.ByRoad = ev.ByRoad;
                 SendRoute(old);
                 _map.Select(old.Uid);
                 return;
@@ -78,6 +81,7 @@ namespace ArmaTakMap
             if (Routing)
             {
                 Side.Text(_route.Hint, Color.Gainsboro, 14);
+                AddRoadChoice();
                 if (_route.CanFinish) Side.Button(_extending == null ? "Finish and send" : "Save and send", () => _route.Finish(), true);
                 if (_route.Pts.Count > 0) Side.Button("Undo last point", () => _route.Undo(), half: true);
                 Side.Button("Cancel", EndRoute, half: true);
@@ -97,7 +101,8 @@ namespace ArmaTakMap
             foreach (var r in all)
             {
                 string uid = r.Uid;
-                Side.Button($"{r.DisplayName}  ·  {GeoMath.FormatDistance(Routes.Length(r.Points))}", () =>
+                double metres = Routes.Length(r.Points);
+                Side.Button($"{r.DisplayName}  ·  {GeoMath.FormatDistance(metres)}  ·  {Routes.FormatTime(Routes.DriveSeconds(metres, _settings.RouteSpeed))}", () =>
                 {
                     var now = Find(uid);
                     if (now == null) return;
@@ -122,15 +127,18 @@ namespace ArmaTakMap
             if (_routePointOf != uid) { _routePointOf = uid; _routePoint = -1; }
             if (_follow?.Uid == uid) AddFollowControls(false);   // Stop following is the button at the top
             else Side.Button("Follow backwards", () => StartFollow(uid, true));
-            Side.Heading($"{ev.Points.Count} points  ·  {GeoMath.FormatDistance(Routes.Length(ev.Points))}");
-            for (int i = 0; i < ev.Points.Count && i < 100; i++)
+            var stops = Routes.Waypoints(ev);
+            Side.Heading($"{stops.Count} points  ·  {GeoMath.FormatDistance(Routes.Length(ev.Points))}{(ev.ByRoad ? " by road" : "")}");
+            AddDriveTime(ev);
+            for (int w = 0; w < stops.Count && w < 100; w++)
             {
-                int at = i;
-                string leg = i == 0 ? "" : "  ·  " + MapView.RbText(
-                    GeoMath.Distance(ev.Points[i - 1].Lat, ev.Points[i - 1].Lon, ev.Points[i].Lat, ev.Points[i].Lon),
-                    GeoMath.Bearing(ev.Points[i - 1].Lat, ev.Points[i - 1].Lon, ev.Points[i].Lat, ev.Points[i].Lon),
-                    ev.Points[i - 1].Lat, ev.Points[i - 1].Lon);
-                Side.Button(Routes.Label(ev, i) + leg, () =>
+                int at = stops[w], before = w == 0 ? 0 : stops[w - 1];
+                // By road a leg is measured along it; a straight one has its bearing too.
+                string leg = w == 0 ? "" : "  ·  " + (at - before > 1 ? GeoMath.FormatDistance(Routes.Between(ev.Points, before, at)) : MapView.RbText(
+                    GeoMath.Distance(ev.Points[before].Lat, ev.Points[before].Lon, ev.Points[at].Lat, ev.Points[at].Lon),
+                    GeoMath.Bearing(ev.Points[before].Lat, ev.Points[before].Lon, ev.Points[at].Lat, ev.Points[at].Lon),
+                    ev.Points[before].Lat, ev.Points[before].Lon));
+                Side.Button(Routes.Label(ev, at) + leg, () =>
                 {
                     _routePoint = _routePoint == at ? -1 : at;
                     if (_routePoint == at) { _map.FollowSelf = false; _map.CenterOn(ev.Points[at].Lat, ev.Points[at].Lon); }
@@ -145,7 +153,9 @@ namespace ArmaTakMap
                     _map.PlaceAt = (lat, lon) =>
                     {
                         if (at >= ev.Points.Count) return;
-                        ev.Points[at] = new GeoPoint(lat, lon);
+                        if (ev.ByRoad) { if (!Relay(ev, at, new GeoPoint(lat, lon))) return; }
+                        else ev.Points[at] = new GeoPoint(lat, lon);
+                        _routePoint = -1;
                         SendRoute(ev); _map.Select(uid);
                     };
                     _map.Invalidate();
@@ -161,11 +171,15 @@ namespace ArmaTakMap
                 };
                 name.OnEnter = rename;
                 Side.Button("Name point", rename, half: true);
-                if (ev.Points.Count > 2) Side.Button("Remove point", () =>
+                if (stops.Count > 2) Side.Button("Remove point", () =>
                 {
-                    if (at >= ev.Points.Count || ev.Points.Count <= 2) return;
-                    ev.Points.RemoveAt(at);
-                    if (at < ev.PointNames.Count) ev.PointNames.RemoveAt(at);
+                    if (at >= ev.Points.Count || Routes.Waypoints(ev).Count <= 2) return;
+                    if (ev.ByRoad) { if (!Relay(ev, at, null)) return; }
+                    else
+                    {
+                        ev.Points.RemoveAt(at);
+                        if (at < ev.PointNames.Count) ev.PointNames.RemoveAt(at);
+                    }
                     _routePoint = -1;
                     SendRoute(ev); ShowPageNow("details");
                 }, half: true);
@@ -177,6 +191,8 @@ namespace ArmaTakMap
 
         RouteFollow _follow;
         NavTarget _followTarget;
+        /// <summary>The ETA line on the page that is open.</summary>
+        TextItem _followEta;
         /// <summary>The "Next: ..." line on the page that is open, kept up to date as points are reached.</summary>
         TextItem _followNext;
 
@@ -194,9 +210,9 @@ namespace ArmaTakMap
             if (r == null || !r.IsRoute) return;
             StopFollow();
             _follow = new RouteFollow { Uid = uid, Backwards = backwards };
-            if (point >= 0) _follow.Step = Math.Min(point, r.Points.Count - 1);
+            if (point >= 0) _follow.Step = _follow.Index(Math.Min(point, r.Points.Count - 1), r.Points.Count);
             else if (_store.Self?.Event is CotEvent me) _follow.Join(r.Points, me.Lat, me.Lon);
-            var p = r.Points[_follow.Index(_follow.Step, r.Points.Count)];
+            var p = r.Points[_follow.Index(_follow.NextStop(r.Points.Count, i => Routes.IsVia(r, i)), r.Points.Count)];
             _map.StartNav(null, p.Lat, p.Lon, r.DisplayName);
             _followTarget = _map.Nav[_map.Nav.Count - 1];
             _map.FollowedRoute = uid;
@@ -208,7 +224,7 @@ namespace ArmaTakMap
         {
             if (_follow == null) return;
             var target = _followTarget;
-            _follow = null; _followTarget = null;
+            _follow = null; _followTarget = null; _followEta = null;
             _map.FollowedRoute = null; _map.FollowedLeg = null;
             if (target != null) _map.StopNav(target);
             if (_page == "details" || _page == "routes") ShowPage(_page);
@@ -226,21 +242,29 @@ namespace ArmaTakMap
             var me = _store.Self?.Event;
             int count = r.Points.Count;
             _follow.Step = Math.Max(0, Math.Min(_follow.Step, count - 1));
+            Func<int, bool> via = x => Routes.IsVia(r, x);
             if (me != null)
             {
-                string reached = Routes.Label(r, _follow.Index(_follow.Step, count));
-                var step = _follow.Update(r.Points, me.Lat, me.Lon, me.Speed);
+                string reached = Routes.Label(r, _follow.Index(_follow.NextStop(count, via), count));
+                var step = _follow.Update(r.Points, me.Lat, me.Lon, me.Speed, via);
                 if (step == RouteStep.Arrived) { Toast($"{r.DisplayName}: {reached} reached. End of route."); StopFollow(); return; }
-                if (step == RouteStep.Reached) Toast($"{reached} reached. Next: {Routes.Label(r, _follow.Index(_follow.Step, count))}");
+                if (step == RouteStep.Reached) Toast($"{reached} reached. Next: {Routes.Label(r, _follow.Index(_follow.NextStop(count, via), count))}");
             }
-            int i = _follow.Index(_follow.Step, count), end = _follow.Index(count - 1, count);
+            int stop = _follow.NextStop(count, via);
+            int i = _follow.Index(stop, count), end = _follow.Index(count - 1, count);
             var next = r.Points[i];
             string extra = me == null || i == end ? "" : GeoMath.FormatDistance(_follow.Remaining(r.Points, me.Lat, me.Lon)) + " to " + Routes.Label(r, end);
-            var from = _follow.Step > 0 ? r.Points[_follow.Index(_follow.Step - 1, count)] : next;
+            double left = me == null ? Routes.Length(r.Points) : _follow.Remaining(r.Points, me.Lat, me.Lon);
+            double secs = Routes.DriveSeconds(left, _settings.RouteSpeed);
+            string eta = $"ETA {DateTime.Now.AddSeconds(secs):HH:mm} ({Routes.FormatTime(secs)})";
+            extra = extra.Length > 0 ? eta + " · " + extra : eta;
+            if (_followEta != null) _followEta.Text = eta + " at " + _settings.RouteSpeed + " km/h";
             _followTarget.Lat = next.Lat; _followTarget.Lon = next.Lon;
             _followTarget.Name = Routes.Label(r, i) + " · " + r.DisplayName;
             _followTarget.Extra = extra;
-            _map.FollowedLeg = _follow.Step > 0 ? new[] { from, next } : null;
+            // The whole way to the next point, along the road where there is one.
+            int prior = _follow.PreviousStop(count, via);
+            _map.FollowedLeg = stop > 0 ? Enumerable.Range(prior, stop - prior + 1).Select(k => r.Points[_follow.Index(k, count)]).ToArray() : null;
             if (_followNext != null) _followNext.Text = "Next: " + Routes.Label(r, i);
         }
 
@@ -248,7 +272,10 @@ namespace ArmaTakMap
         {
             var r = _follow == null ? null : Find(_follow.Uid);
             if (r == null) return;
-            _follow.Step = Math.Max(0, Math.Min(_follow.Step + by, r.Points.Count - 1));
+            Func<int, bool> via = x => Routes.IsVia(r, x);
+            int count = r.Points.Count;
+            if (by > 0) { _follow.Step = Math.Min(_follow.NextStop(count, via) + 1, count - 1); _follow.Step = _follow.NextStop(count, via); }
+            else _follow.Step = _follow.PreviousStop(count, via);
             FollowTick();
             _map.Invalidate();
             if (_page == "details" || _page == "routes") ShowPageNow(_page);
@@ -259,7 +286,8 @@ namespace ArmaTakMap
             var r = Find(_follow.Uid);
             if (r == null) return;
             Side.Heading("Following " + r.DisplayName + (_follow.Backwards ? " (backwards)" : ""));
-            _followNext = Side.Text("Next: " + Routes.Label(r, _follow.Index(Math.Min(_follow.Step, r.Points.Count - 1), r.Points.Count)), MapView.NavColor, 14);
+            _followNext = Side.Text("Next: " + Routes.Label(r, _follow.Index(_follow.NextStop(r.Points.Count, x => Routes.IsVia(r, x)), r.Points.Count)), MapView.NavColor, 14);
+            _followEta = Side.Text("", MapView.NavColor, 14);
             Side.Button("Previous point", () => SkipPoint(-1), half: true);
             Side.Button("Next point", () => SkipPoint(1), half: true);
             if (stop) Side.Button("Stop following", StopFollow);

@@ -44,6 +44,10 @@ namespace ArmaTakMap
         /// <summary>Called whenever the draft changes, so the panel can refresh.</summary>
         public Action Changed;
 
+        /// <summary>Routes that follow roads: where a tapped point goes, and the line laid between the points (with their names).</summary>
+        public Func<GeoPoint, GeoPoint> Snap;
+        public Action<CotEvent, IList<GeoPoint>> Lay;
+
         public void Reset() { Pts.Clear(); Following = false; Changed?.Invoke(); }
         public void SetKind(string kind) { if (Kinds.Contains(kind) || MeasureKinds.Contains(kind) || kind == RouteKind) Kind = kind; Reset(); }
 
@@ -105,6 +109,8 @@ namespace ArmaTakMap
                     if (Pts.Count == 4) Finish(); else Changed?.Invoke();
                     break;
                 case RouteKind:
+                    if (Snap != null) p = Snap(p);
+                    nearLast = nearLast || (Pts.Count > 0 && Metres(Pts[Pts.Count - 1], p) < 1);   // the same spot on the road
                     if (Pts.Count >= 2 && nearLast) { Finish(); return; }
                     if (Pts.Count >= 1 && nearLast) return;   // a double tap on the first point
                     Pts.Add(p); Changed?.Invoke();
@@ -171,8 +177,8 @@ namespace ArmaTakMap
                 case RouteKind:
                 {
                     ev.Type = CotEvent.RouteType; ev.FillArgb = null;
-                    ev.Points.AddRange(pts);
-                    Routes.Renumber(ev);
+                    if (Lay != null) Lay(ev, pts);
+                    else { ev.Points.AddRange(pts); Routes.Renumber(ev); }
                     break;
                 }
                 case "rbline":
