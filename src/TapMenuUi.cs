@@ -54,6 +54,8 @@ namespace ArmaTakMap
             foreach (var item in _map.ContextItems(ev))
             {
                 if (item.Label == "Details" || item.Label == "Show 9-line" || item.Label == nav?.Label) continue;
+                // These two are tools of their own; here they would give every item a More button.
+                if (item.Label == "Line of sight to here" || item.Label == "Viewshed from here") continue;
                 if (action == "video" && item.Label == "▶ Watch video") continue;
                 if (action == "nine" && item.Label == "9-line on this…") continue;
                 items.More.Add(item);

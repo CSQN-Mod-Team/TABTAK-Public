@@ -21,9 +21,6 @@ static partial class Program
         Send(Cfg.SelfPort, Ev("SELF-1", "a-f-G-U-C", lat0, lon0, "Me"));
         WaitFor(() => Store.Self != null && Math.Abs(Store.Self.Event.Lon - lon0) < 1e-5 && Math.Abs(Store.Self.Event.Lat - lat0) < 1e-5);
 
-        // Before shading: a spot that will be seen and one that will not, for the colours to be compared with.
-        var open = Map.View.ToScreen(lat0 + 100 * mLat, lon0 - 100 * mLon);
-        var behind = Map.View.ToScreen(lat0, lon0 + 350 * mLon);
         Color Pixel(Bitmap b, PointF p) => b.GetPixel((int)p.X, (int)p.Y);
 
         OpenMenu();
@@ -34,6 +31,9 @@ static partial class Program
         Check("viewshed", "open ground is seen, ground behind the ridge is not", () =>
             Map.Viewshed.Sample(lat0 + 100 * mLat, lon0 - 100 * mLon) == ViewshedResult.Seen
             && Map.Viewshed.Sample(lat0, lon0 + 350 * mLon) == ViewshedResult.Hidden);
+        // A spot that is seen and one that is not, both clear of the panel, which now covers the right of the window.
+        var open = Map.View.ToScreen(lat0 + 100 * mLat, lon0 - 100 * mLon);
+        var behind = Map.View.ToScreen(lat0 + 100 * mLat, lon0 + 350 * mLon);
         var shot = Capture("viewshed");
         Check("viewshed", "seen ground is shaded green on the map and hidden ground is left as it was", () =>
         {
