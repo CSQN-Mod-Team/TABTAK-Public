@@ -919,9 +919,14 @@ namespace ArmaTakMap
         {
             Side.Title = "Bearings";
             Side.Heading("Show bearings and headings in");
-            Side.Button((Bearings.UseMagnetic ? "○ " : "● ") + "True (°T)", () => { SetBearings(false); ShowPageNow("bearings"); }, !Bearings.UseMagnetic);
-            Side.Button((Bearings.UseMagnetic ? "● " : "○ ") + "Magnetic (°M), like the DCS cockpits", () => { SetBearings(true); ShowPageNow("bearings"); }, Bearings.UseMagnetic);
+            Side.Button((Bearings.UseMagnetic ? "○ " : "● ") + (Bearings.UseMils ? "True (mils T)" : "True (°T)"), () => { SetBearings(false); ShowPageNow("bearings"); }, !Bearings.UseMagnetic);
+            Side.Button((Bearings.UseMagnetic ? "● " : "○ ") + (Bearings.UseMils ? "Magnetic (mils M)" : "Magnetic (°M), like the DCS cockpits"), () => { SetBearings(true); ShowPageNow("bearings"); }, Bearings.UseMagnetic);
             Side.Text("Range & bearing, course on your own position and on contacts, and From me / Lased by on details pages. Arrows on the map still point along the true heading.", Color.Gray, 12);
+
+            Side.Heading("Show azimuths in");
+            Side.Button((Bearings.UseMils ? "○ " : "● ") + "Degrees (360)", () => { SetAzimuthUnit("degrees"); ShowPageNow("bearings"); }, !Bearings.UseMils);
+            Side.Button((Bearings.UseMils ? "● " : "○ ") + "Mils (6400, NATO)", () => { SetAzimuthUnit("mils"); ShowPageNow("bearings"); }, Bearings.UseMils);
+            Side.Text("The 9-line stays in degrees. Other TAK apps are sent degrees either way.", Color.Gray, 12);
 
             Side.Heading("Magnetic date (YYYY-MM-DD, empty = today)");
             var date = Side.Add(new FieldItem { Value = _settings.MagneticDate, FreeText = true, WidthFraction = 0.6f });
@@ -943,6 +948,13 @@ namespace ArmaTakMap
         void SetBearings(bool magnetic)
         {
             _settings.Bearings = magnetic ? "magnetic" : "true";
+            _settings.ApplyBearings(); _settings.Save();
+            _dirty = true; _map.Invalidate();
+        }
+
+        void SetAzimuthUnit(string unit)
+        {
+            _settings.AzimuthUnit = unit;
             _settings.ApplyBearings(); _settings.Save();
             _dirty = true; _map.Invalidate();
         }

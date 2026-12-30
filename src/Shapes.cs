@@ -201,7 +201,7 @@ namespace ArmaTakMap
                 {
                     double r = Math.Max(1, GeoMath.Distance(c.Lat, c.Lon, pts[1].Lat, pts[1].Lon));
                     ev.Type = CotEvent.BullseyeType; ev.Lat = c.Lat; ev.Lon = c.Lon; ev.FillArgb = null;
-                    ev.Bullseye = new Bullseye { Distance = Math.Round(r), BearingRef = Bearings.UseMagnetic ? "M" : "T" };
+                    ev.Bullseye = new Bullseye { Distance = Math.Round(r), BearingRef = Bearings.UseMagnetic ? "M" : "T", Mils = Bearings.UseMils };
                     break;
                 }
                 case "ellipse":
