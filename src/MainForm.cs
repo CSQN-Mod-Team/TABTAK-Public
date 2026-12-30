@@ -2558,6 +2558,7 @@ namespace ArmaTakMap
 
         void OnClosing(object sender, FormClosingEventArgs e)
         {
+            if (HoldExit(e.CloseReason)) { e.Cancel = true; return; }
             AppLog.Info("Window closing (" + e.CloseReason + ").");
             _timer.Stop();
             _gameScreen?.Dispose(); _gameScreen = null;

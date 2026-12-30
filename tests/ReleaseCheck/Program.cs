@@ -3382,6 +3382,8 @@ static partial class Program
         // TABTAK_GATE_ONLY=docked runs just the docked tablet checks.
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "zoomkeys") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); ZoomKeysChecks(); return; }
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "docked") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); DockedChecks(); return; }
+        // TABTAK_GATE_ONLY=exitask runs just the checks of the question before TABTAK exits.
+        if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "exitask") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); ExitAskChecks(); return; }
         // TABTAK_GATE_ONLY=tablethost runs just the checks of what TABTAK does inside the Field Tablet's windows.
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "tablethost") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); TabletHostChecks(); return; }
         // TABTAK_GATE_ONLY=gamescreen runs just the checks of the screens inside Arma.
@@ -3893,6 +3895,7 @@ static partial class Program
         ManualPositionChecks();
         DockedChecks();
         ZoomKeysChecks();
+        ExitAskChecks();
         TabletHostChecks();
         BundleChecks();
         ButtonChecks();
