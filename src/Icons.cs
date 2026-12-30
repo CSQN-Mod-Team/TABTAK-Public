@@ -218,6 +218,12 @@ namespace ArmaTakMap
                 case "navigate": // v0.9.46 Navigate to: a navigation arrowhead pointing up and right
                     g.DrawPolygon(p, new[] { P(r, 0.9f, 0.1f), P(r, 0.62f, 0.9f), P(r, 0.5f, 0.5f), P(r, 0.1f, 0.38f) });
                     break;
+                case "halo": // HALO/HAHO planner: a parachute with a jumper under it
+                    g.DrawArc(p, RectangleF.FromLTRB(r.X + r.Width * 0.08f, r.Y + r.Height * 0.08f, r.X + r.Width * 0.92f, r.Y + r.Height * 0.76f), 180, 180);
+                    g.DrawLines(p, new[] { P(r, 0.08f, 0.42f), P(r, 0.5f, 0.74f), P(r, 0.92f, 0.42f) });
+                    g.DrawLine(p, P(r, 0.08f, 0.42f), P(r, 0.92f, 0.42f));
+                    g.DrawLine(p, P(r, 0.5f, 0.74f), P(r, 0.5f, 0.94f));
+                    break;
                 case "pointer": // v0.9.46 Digital pointer: a finger-post arrow down onto a spot, with rings going out from it
                     g.DrawLine(p, P(r, 0.5f, 0.04f), P(r, 0.5f, 0.56f));
                     g.DrawLines(p, new[] { P(r, 0.3f, 0.36f), P(r, 0.5f, 0.58f), P(r, 0.7f, 0.36f) });

@@ -208,6 +208,7 @@ namespace ArmaTakMap
             T("routes", "Routes", "route", () => TogglePage("routes"), () => Routing || _follow != null || _page == "routes");
             T("measure", "Measure", "measure", ToggleMeasure, () => Measuring || _page == "measure");
             T("navigate", "Navigate to", "navigate", () => TogglePage("navigate"), () => _map.Nav.Count > 0 || _page == "navigate");
+            T("halo", "HALO/HAHO", "halo", ToggleHalo, () => _haloGuiding || _page == "halo");
             T("pointer", "Digital pointer", "pointer", TogglePointer, () => _dpOn);
             T("nineline", "9-line", "nineline", OpenNineLineTool, () => (_page ?? "").StartsWith("nineline", StringComparison.Ordinal));
             T("medevac", "MEDEVAC", "medevac", OpenMedevacTool, () => (_page ?? "").StartsWith("medevac", StringComparison.Ordinal));
@@ -364,6 +365,7 @@ namespace ArmaTakMap
                 case "measure": BuildMeasurePage(); break;
                 case "routes": BuildRoutesPage(); break;
                 case "navigate": BuildNavigatePage(); break;
+                case "halo": BuildHaloPage(); break;
                 case "mapsadvanced": BuildMapsAdvancedPage(); break;
                 case "mapsterrains": BuildOtherTerrainsPage(); break;
 #if !NO_UPDATER
@@ -2296,6 +2298,7 @@ namespace ArmaTakMap
             TakHealthTick();
             UsageTick();
             PointerTick();
+            HaloTick();
             ManualPositionTick();
             MedevacTick();
             PluginTick();

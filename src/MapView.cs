@@ -994,6 +994,7 @@ namespace ArmaTakMap
                 DrawTrack(g, t, now);
             var me = tracks.FirstOrDefault(t => t.Event.Uid == Store?.SelfUid);
             if (!NoNames) DrawNav(g, me, all);
+            if (!NoNames) DrawHalo(g, me);
             if (me != null) DrawSelf(g, me);
             DrawAlertMarks(g);
             if (GotoMark != null) DrawGotoMark(g);
