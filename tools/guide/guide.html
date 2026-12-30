@@ -98,7 +98,7 @@ code { font: 9.5pt "DejaVu Sans Mono", monospace; background: #f1f1f1; padding: 
 <tr><td class="b">Checklists</td><td>The TAK Server's ExCheck checklists, shared with everyone in your groups. Needs a TAK Server connection. See <i>Checklists</i>.</td></tr>
 <tr><td class="b">Digital pointer</td><td>"Look here": the next tap puts a pointer on everyone's map. Tap the tool again to take it down. See <i>Digital pointer</i>.</td></tr>
 <tr><td class="b">9-line</td><td>Builds a CAS 9-line on the map and sends it the way TAK does, so ArmaTAK fills your BCE 9-line page and TAK users can open it. See <i>CAS 9-line</i>.</td></tr>
-<tr><td class="b">Range &amp; bearing</td><td>While on, draws a thin amber line from your own position to the cursor (or the tablet pointer), with bearing and range, e.g. "R&amp;B 090°T  1.00 km" (degrees true, or magnetic like "085°M" when Settings &gt; Map screen &gt; Bearings is set to magnetic), shown bottom left above the grid readout (or beside the cursor: Settings &gt; Map screen &gt; Range &amp; bearing readout). On or off is remembered between sessions.</td></tr>
+<tr><td class="b">Range &amp; bearing</td><td>While on, draws a thin amber line from your own position to the cursor (or the tablet pointer), with bearing and range, e.g. "R&amp;B 090°T  1.00 km" (degrees true, or magnetic like "085°M" when Settings &gt; Map screen &gt; Bearings is set to magnetic, or in mils if you choose them there), shown bottom left above the grid readout (or beside the cursor: Settings &gt; Map screen &gt; Range &amp; bearing readout). On or off is remembered between sessions.</td></tr>
 <tr><td class="b">MGRS grid</td><td>Turns MGRS grid lines on or off: every 100 km, 10 km, 1 km or 100 m as you zoom, labelled at the edges. See <i>MGRS grid and Go to</i>. On or off is remembered.</td></tr>
 <tr><td class="b">GARS grid</td><td>Turns GARS grid lines on or off, in place of the MGRS ones. See <i>GARS grid</i>. On or off is remembered.</td></tr>
 <tr><td class="b">Go to</td><td>Type a grid, a lat/lon, a callsign or a marker name; the map goes there. See <i>MGRS grid and Go to</i>.</td></tr>
@@ -295,7 +295,7 @@ code { font: 9.5pt "DejaVu Sans Mono", monospace; background: #f1f1f1; padding: 
 <table>
 <tr><td class="b">R&amp;B line</td><td>An arrow from the first tap to the second, labelled with its bearing and length, e.g. "090°T  400 m". The label shows even with Labels off.</td></tr>
 <tr><td class="b">Range rings</td><td>Rings around the first tap, out to about the second, each labelled with its distance. The steps are rounded to even figures (150 m, 300 m, 450 m). <b>Rings: 3</b> changes how many (1 to 5).</td></tr>
-<tr><td class="b">Bullseye</td><td>A ring marked with bearings every 30° around a centre you name, for calls like "ROCK 240 for 3". Its bearings are true or magnetic as set under Settings &gt; Map screen &gt; Bearings when you make it.</td></tr>
+<tr><td class="b">Bullseye</td><td>A ring marked with bearings every 30° around a centre you name, for calls like "ROCK 240 for 3". Its bearings are true or magnetic, in degrees or mils, as set under Settings &gt; Map screen &gt; Bearings when you make it.</td></tr>
 <tr><td class="b">Start at my position</td><td>Makes the first tap for you, so one tap pins a line, rings or a bullseye from where you are.</td></tr>
 <tr><td class="b">Undo first tap</td><td>Takes the first tap back. <b>Stop</b> (or tapping Measure again) ends measuring.</td></tr>
 </table>
@@ -563,7 +563,7 @@ code { font: 9.5pt "DejaVu Sans Mono", monospace; background: #f1f1f1; padding: 
 <tr><td class="b">Hold to point</td><td>Off by default. On: press and hold on an empty spot of the map to show a digital pointer there on everyone's map until you let go. See <i>Digital pointer</i>.</td></tr>
 <tr><td class="b">Range &amp; bearing readout</td><td>Switches the range and bearing readout between bottom left (above the grid readout) and beside the cursor. Remembered.</td></tr>
 <tr><td class="b">Pan buttons</td><td>Shows or hides the pan buttons. Same as the Pan buttons tool.</td></tr>
-<tr><td class="b">Bearings</td><td>True (°T, the default) or magnetic (°M), see <i>Bearings: true or magnetic</i> below.</td></tr>
+<tr><td class="b">Bearings</td><td>True (°T, the default) or magnetic (°M), in degrees (the default) or mils, see <i>Bearings: true or magnetic, degrees or mils</i> below.</td></tr>
 <tr><td class="b">Map imagery scaling</td><td>How large the names and details of map imagery are drawn, as in ATAK. 1x is the standard. 2x and 4x: larger and less sharp. 1/2x and 1/4x: sharper with smaller names, but 4 and 16 times as many tiles are loaded. Works on online maps, MBTiles and tile folders.</td></tr>
 <tr><td class="b">Icon packs</td><td>Icon packs installed in the Iconsets folder, and whether their 2525C symbols are used, see <i>Icon packs</i> below.</td></tr>
 <tr><td class="b">Choose top-bar tools</td><td>Same as Edit top bar in the menu.</td></tr>
@@ -604,7 +604,7 @@ code { font: 9.5pt "DejaVu Sans Mono", monospace; background: #f1f1f1; padding: 
 <tr><td class="b">About</td><td>The version, and where the program, the settings file and the log are. A <code>settings.ini</code> next to the EXE takes priority (portable mode).</td></tr>
 </table>
 
-<h2>Bearings: true or magnetic</h2>
+<h2>Bearings: true or magnetic, degrees or mils</h2>
 <div class="two">
 <div class="fig"><img src="{{SHOTS}}/bearings-crop.png"></div>
 <div><p>Settings &gt; Map screen &gt; <b>Bearings</b> chooses how TABTAK shows bearings and headings: the range &amp; bearing readout, the course in your own-position box, and Course, From me and Lased by on details pages. Arrows on the map always point along the true heading.</p>
@@ -612,10 +612,12 @@ code { font: 9.5pt "DejaVu Sans Mono", monospace; background: #f1f1f1; padding: 
 <tr><th>Setting</th><th>What it does</th></tr>
 <tr><td class="b">True (°T)</td><td>Degrees from true north. The default.</td></tr>
 <tr><td class="b">Magnetic (°M), like the DCS cockpits</td><td>Degrees from magnetic north: true minus the magnetic declination at that spot (east is +).</td></tr>
+<tr><td class="b">Degrees (360)</td><td>Azimuths read like 090°T. The default.</td></tr>
+<tr><td class="b">Mils (6400, NATO)</td><td>Azimuths read like 1600 mils T. Only what you see changes: other TAK apps are still sent degrees.</td></tr>
 <tr><td class="b">Magnetic date</td><td>Type the DCS mission date as YYYY-MM-DD and tap <b>Apply date</b>; leave it empty for today. Declination drifts every year, and DCS works it out for the mission date.</td></tr>
 </table>
 <p>TABTAK works out the declination the same way DCS World does. DCS ships the NOAA World Magnetic Model files for 1985, 1990 … 2025 (<code>DCS World\Data\MagVar\COF</code>) and uses the newest one at or before the mission date; TABTAK carries the same nine files. The page shows the declination at your position, with the model and date in use. Around Salkhad it is about 5.0° E today (WMM-2025) and 4.6° E on DCS's default date, 21 June 2016 (WMM-2015).</p>
-<p>The CAS 9-line is always magnetic, as TAK writes it, and uses the same date. With the date empty it matches ArmaTAK exactly (both WMM-2025).</p></div></div>
+<p>The CAS 9-line is always magnetic and in degrees, as TAK writes it, and uses the same date. With the date empty it matches ArmaTAK exactly (both WMM-2025).</p></div></div>
 
 <h2>Name and symbols</h2>
 <div class="fig"><img src="{{SHOTS}}/team-dots-crop.png"></div>

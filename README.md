@@ -17,7 +17,7 @@ A small Windows Cursor-on-Target (CoT) map client for Arma 3. It listens for the
   GeoTIFF and world-file imagery), a built-in offline world map, DTED and GeoTIFF elevation, MGRS or GARS grid
   lines and **Go to**.
 - Drop markers and draw shapes (circle, rectangle, ellipse, polyline, free draw, support by fire) that appear on the Arma map
-  through ArmaTAK; range and bearing, true or magnetic.
+  through ArmaTAK; range and bearing, true or magnetic, in degrees or mils.
 - Chat with other players through ArmaTAK's player chat relay (no cTab and nothing in Arma's chat): everyone, one player,
   or a group you make, shared with ATAK and WinTAK.
 - TAK Server link with enrollment, streaming and Data Sync missions; ATAK data packages, KML/KMZ and `.cot` import

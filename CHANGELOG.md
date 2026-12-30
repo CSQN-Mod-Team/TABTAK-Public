@@ -11,6 +11,8 @@ What changed in each TABTAK version, newest first. Downloads are on the
   server, or from a `Roads` folder beside TABTAK.exe.
 - **9-line from the overhead.** Lines 1-3 can be **From the overhead**, with no IP, heading or distance, and line 9 has
   an **Egress Overhead** choice.
+- **Azimuths in mils.** Settings > Map screen > Bearings shows azimuths in NATO mils (6400) if you choose them. Degrees
+  stays the default, and the 9-line stays in degrees.
 - **Zoom keys.** Page Up and Page Down zoom the map in the in-game tablet, docked or full size, while you keep playing.
   Change either under Settings > Map screen.
 - **TABTAK asks before it exits during a mission.** Closing its window while your position goes to the TAK Server asks
