@@ -30,7 +30,7 @@ namespace ArmaTakMap
             "basemap", "contacts", "chat", "marker", "shapes", "routes", "measure", "navigate", "halo", "pointer", "nineline", "medevac",
             "rangebearing", "mgrsgrid", "garsgrid", "goto", "labels", "trails", "layers", "import", "elevation", "fit",
             "network", "takserver", "settings", "bugreport", "radios", "harris", "waverelay", "emergency", "tablet", "clear",
-            "pan", "plugins", "plugin", "iconpacks", "bearings", "manualpos", "update", "details", "video", "videos", "checklists",
+            "pan", "plugins", "plugin", "iconpacks", "bearings", "manualpos", "update", "details", "video", "videos", "checklists", "los", "viewshed",
         };
 
         /// <summary>Everything about the TAK Server link that can be counted: seconds connected per kind of account, connections

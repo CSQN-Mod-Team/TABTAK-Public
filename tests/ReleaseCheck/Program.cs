@@ -1355,8 +1355,8 @@ static partial class Program
         Call(Form, "ClosePanel"); Pump(100); Repaint();
         var hp = Scr(lat0, lon0);
         MouseEv("OnMouseDown", MouseButtons.Right, hp); MouseEv("OnMouseUp", MouseButtons.Right, hp); Pump(200); Repaint();
-        Check("9-line", "right-click on a hostile opens a menu with 9-line on this…, Details and Navigate to", () => Map.ContextUid == "HOS-9" && Map.ContextMenu != null
-              && Map.ContextMenu.Select(x => x.Label).SequenceEqual(new[] { "9-line on this…", "Details", "Navigate to" }) && Map.ContextMenu.All(x => x.Rect.Width > 0));
+        Check("9-line", "right-click on a hostile opens a menu with 9-line on this…, Details, Navigate to, Line of sight to here and Viewshed from here", () => Map.ContextUid == "HOS-9" && Map.ContextMenu != null
+              && Map.ContextMenu.Select(x => x.Label).SequenceEqual(new[] { "9-line on this…", "Details", "Navigate to", "Line of sight to here", "Viewshed from here" }) && Map.ContextMenu.All(x => x.Rect.Width > 0));
         Shot("nineline-context");
         Tap(Map.ContextMenu[0].Rect); Pump(300);
         Check("9-line", "9-line on this… from the right-click menu starts a 9-line on that hostile", () => Map.ContextMenu == null && Page == "nineline"
@@ -1364,11 +1364,11 @@ static partial class Program
         Call(Form, "ClosePanel"); Pump(100); Repaint();
         var fp = Scr(lat0 - 600 * mLat, lon0);
         MouseEv("OnMouseDown", MouseButtons.Right, fp); MouseEv("OnMouseUp", MouseButtons.Right, fp); Pump(200);
-        Check("9-line", "right-click on a friendly offers no 9-line (only Navigate to and Details, v0.9.46)", () => Map.ContextMenu != null
-              && Map.ContextMenu.Select(x => x.Label).SequenceEqual(new[] { "Navigate to", "Details" }));
+        Check("9-line", "right-click on a friendly offers no 9-line (only Navigate to, Details, Line of sight to here and Viewshed from here)", () => Map.ContextMenu != null
+              && Map.ContextMenu.Select(x => x.Label).SequenceEqual(new[] { "Navigate to", "Details", "Line of sight to here", "Viewshed from here" }));
         Map.CloseContextMenu(); Pump(100);
         MouseEv("OnMouseDown", MouseButtons.Left, hp); Thread.Sleep(700); MouseEv("OnMouseUp", MouseButtons.Left, hp); Pump(200); Repaint();
-        Check("9-line", "a long press on a hostile opens the same menu (the tablet may not pass right-clicks)", () => Map.ContextUid == "HOS-9" && Map.ContextMenu?.Count == 3);
+        Check("9-line", "a long press on a hostile opens the same menu (the tablet may not pass right-clicks)", () => Map.ContextUid == "HOS-9" && Map.ContextMenu?.Count == 5);
         typeof(Control).GetMethod("OnKeyDown", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(Map, new object[] { new KeyEventArgs(Keys.Escape) }); Pump(100);
         Check("9-line", "Escape closes it", () => Map.ContextMenu == null);
         MouseEv("OnMouseDown", MouseButtons.Right, hp); MouseEv("OnMouseUp", MouseButtons.Right, hp); Pump(200); Repaint();
@@ -2424,7 +2424,7 @@ static partial class Program
         side.Focused = null; Box().Value = "";
 
         Send(TeamPort, GeoChatFrom("T-LONG", "Charlie 3", "s32", "Message number 32"));
-        WaitFor(() => Store.Chat.Messages("T-LONG").Count == 33); Pump(700); Repaint();
+        WaitFor(() => Store.Chat.Messages("T-LONG").Count == 34); Pump(700); Repaint();
         Check("chat scroll", "at the bottom, a new message scrolls into view", () => side.AtBottom && Visible(Msg(32)));
 
         Form.ClientSize = new Size(800, 560); Pump(300); Repaint();
@@ -3411,6 +3411,10 @@ static partial class Program
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "scaling") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); ImageryScalingChecks(); return; }
         // TABTAK_GATE_ONLY=takwarning runs just the TAK Server warning checks.
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "takwarning") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); TakWarningChecks(); return; }
+        // TABTAK_GATE_ONLY=lineofsight runs just the line of sight checks.
+        if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "lineofsight") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); LineOfSightChecks(); return; }
+        // TABTAK_GATE_ONLY=viewshed runs just the viewshed checks.
+        if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "viewshed") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); ViewshedChecks(); return; }
         // TABTAK_GATE_ONLY=halo runs just the HALO/HAHO planner checks.
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "halo") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); HaloChecks(); return; }
         // TABTAK_GATE_ONLY=routes runs just the route checks.
@@ -3530,7 +3534,7 @@ static partial class Program
 
         // --- Every tile in the menu.
         var tiles = Map.Side.Items.OfType<TilesItem>().First().Tiles.Select(t => t.Name).ToList();
-        Check("menu", "the menu and the top bar together have all 33 tools", () => tiles.Count + Buttons().Keys.Count(k => k.StartsWith("tool:")) == 33);
+        Check("menu", "the menu and the top bar together have all 35 tools", () => tiles.Count + Buttons().Keys.Count(k => k.StartsWith("tool:")) == 35);
         var pages = new Dictionary<string, string> { { "Maps", "basemap" }, { "Contacts", "contacts" }, { "Data packages", "packages" }, { "Network", "network" }, { "TAK Server", "takserver" }, { "Settings", "settings" }, { "Report a bug", "bugreport" } };
         foreach (var kv in pages)
         {
@@ -3890,6 +3894,8 @@ static partial class Program
         OwnLookChecks();
         VehicleSymbolChecks();
         NavMeasureChecks();
+        LineOfSightChecks();
+        ViewshedChecks();
         HaloChecks();
         RouteChecks();   // routes: drawing, sending, following
         DriveRouteChecks();
