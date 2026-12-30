@@ -69,6 +69,8 @@ static partial class Program
             Store.Snapshot().Where(t => t.Event.IsRoute).Select(t => t.Event).Any(r => r.DisplayName == "Jump 1" && r.PointNames.First() == "Release" && r.PointNames.Last() == "LZ")
             && Store.Snapshot().Count(t => t.Event.IsRoute) == before + 1);
 
+        // The route would otherwise be taken for their own by the route checks after this.
+        foreach (var t in Store.Snapshot().Where(t => t.Event.IsRoute && t.Event.DisplayName == "Jump 1").ToList()) Store.Remove(t.Event.Uid);
         Call(Form, "ClearHalo"); Pump(300);
         Check("halo", "Clear takes it off the map", () => Page == null && Map.Halo == null && Map.HaloLabel == "");
         Map.Elevation = heightsWere;
