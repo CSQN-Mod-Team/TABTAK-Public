@@ -15,6 +15,7 @@
     <Compile Include="../src/Cot.cs" />
     <Compile Include="../src/GeoRaster.cs" />
     <Compile Include="../src/Network.cs" />
+    <Compile Include="../src/OwnLook.cs" />
     <Compile Include="../src/TeamDots.cs" />
     <Compile Include="../src/UnitSymbol.cs" />
     <Compile Include="../src/DcsAircraft.cs" />
