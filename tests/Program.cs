@@ -622,6 +622,11 @@ static partial class T
             Check(Settings.TryMagneticDate("2016-06-21", out _) && !Settings.TryMagneticDate("21/06/2016", out _) && !Settings.TryMagneticDate("", out _), "magnetic date is YYYY-MM-DD");
             bs.Bearings = "true"; bs.MagneticDate = ""; bs.ApplyBearings();
             Check(Bearings.Format(90, 32.40, 36.70) == "090°T" && Magnetic.ModelDate == null, "and back to true");
+            bs.AzimuthUnit = "mils"; bs.ApplyBearings();
+            Check(Bearings.Format(90, 32.40, 36.70) == "1600 mils T" && Bearings.Format(359.99, 32.40, 36.70) == "0000 mils T" && Bearings.Format(-90, 32.40, 36.70) == "4800 mils T"
+                && Bearings.Format(double.NaN, 0, 0) == "---- mils", "azimuths in NATO mils: 090° reads " + Bearings.Format(90, 32.40, 36.70));
+            bs.AzimuthUnit = "degrees"; bs.ApplyBearings();
+            Check(Bearings.Format(90, 32.40, 36.70) == "090°T", "and back to degrees");
         }
         foreach (var ok9 in new[] { "1111", "1511", "1788", "1688" }) Check(NineLine.ValidLaserCode(ok9), "laser code " + ok9);
         foreach (var bad9 in new[] { "1110", "1789", "1811", "2111", "151", "15111", "abcd", "" }) Check(!NineLine.ValidLaserCode(bad9), "bad laser code " + bad9);

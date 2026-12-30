@@ -3879,6 +3879,7 @@ static partial class Program
         InstallChecks();   // v0.9.50
         PointerChecks();
         RangeBearingChecks();
+        MilsChecks();
         UnderPointerChecks();
         MgrsChecks();
         GarsChecks();

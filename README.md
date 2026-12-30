@@ -1,4 +1,4 @@
-# TABTAK (v0.13.0)
+# TABTAK (v0.14.0)
 
 A small Windows Cursor-on-Target (CoT) map client for Arma 3. It listens for the CoT that the
 **ArmaTAK** mod sends and draws it on a map, and it runs as an app inside **Rabbit Field Tablet**.
@@ -17,7 +17,7 @@ A small Windows Cursor-on-Target (CoT) map client for Arma 3. It listens for the
   GeoTIFF and world-file imagery), a built-in offline world map, DTED and GeoTIFF elevation, MGRS or GARS grid
   lines and **Go to**.
 - Drop markers and draw shapes (circle, rectangle, ellipse, polyline, free draw, support by fire) that appear on the Arma map
-  through ArmaTAK; range and bearing, true or magnetic.
+  through ArmaTAK; range and bearing, true or magnetic, in degrees or mils.
 - Chat with other players through ArmaTAK's player chat relay (no cTab and nothing in Arma's chat): everyone, one player,
   or a group you make, shared with ATAK and WinTAK.
 - TAK Server link with enrollment, streaming and Data Sync missions; ATAK data packages, KML/KMZ and `.cot` import
@@ -28,7 +28,7 @@ A small Windows Cursor-on-Target (CoT) map client for Arma 3. It listens for the
 - Radios: a Harris KDU-style panel for ACRE2 radios and an MPU-5 / Wave Relay remote (see THIRD-PARTY-NOTICES.md).
 - Maps come from a plugin or your own files. A plugin's map server is kept in step by itself (Maps → Map server), and
   a tool keeps the same maps in one data package on a TAK Server for ATAK and WinTAK users.
-- **Routes** (draw, share and follow them) and the TAK Server's ExCheck **Checklists**.
+- **Routes** (draw, share and follow them, along the Arma roads if you like) and the TAK Server's ExCheck **Checklists**.
 - **My symbol**, team dot colours by callsign, and role symbols with a type label for vehicles (these need ArmaTAK
   1.9.0), and a chat **Message sound**.
 - Layer filter, plugins for other modders (see `sdk/`; a plugin can also bring maps, elevation and a TAK Server account; drag its zip onto TABTAK to install it), ATAK-format icon packs, Report a bug, and updates from inside the app.
@@ -164,7 +164,8 @@ not panels built from ordinary Windows buttons.
   more. Settings → Map screen → Tap opens goes straight to the details instead.
 
 Keyboard: drag or arrow keys pan, wheel or +/- zoom, double-click zooms in, **F7** centres on you,
-**Esc** closes the details.
+**Esc** closes the details. **Page Up** and **Page Down** zoom inside the tablet while you play; Settings → Map screen
+changes them.
 
 ## Data packages
 
