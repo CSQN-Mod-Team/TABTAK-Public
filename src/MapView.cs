@@ -993,6 +993,7 @@ namespace ArmaTakMap
                                     .OrderBy(t => t.Event.Type.StartsWith("a-", StringComparison.Ordinal) ? 1 : 0))
                 DrawTrack(g, t, now);
             var me = tracks.FirstOrDefault(t => t.Event.Uid == Store?.SelfUid);
+            if (!NoNames) DrawLos(g);
             if (!NoNames) DrawNav(g, me, all);
             if (me != null) DrawSelf(g, me);
             DrawAlertMarks(g);
