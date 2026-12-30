@@ -102,6 +102,14 @@ namespace ArmaTakMap
             return want.Length > 0 && Norm(fromCallsign) == want;
         }
 
+        /// <summary>Lines 1-3 when the attack comes from overhead: line 1 reads this, with no IP point, heading or distance.</summary>
+        public const string OverheadIp = "From the overhead";
+        /// <summary>Line 9 when the egress is back to the overhead: no egress point, heading or distance.</summary>
+        public const string OverheadEgress = "Overhead";
+        public bool IsOverheadIp => IsName(IpName, OverheadIp) && string.IsNullOrEmpty(IpUid);
+        public bool IsOverheadEgress => IsName(EgressName, OverheadEgress) && string.IsNullOrEmpty(EgressUid);
+        static bool IsName(string name, string want) => string.Equals((name ?? "").Trim(), want, StringComparison.OrdinalIgnoreCase);
+
         public bool IsKeyholeIp => KeyholeIndex(IpName) >= 0 && string.IsNullOrEmpty(IpUid);
         public bool IsKeyholeEgress => KeyholeIndex(EgressName) >= 0 && string.IsNullOrEmpty(EgressUid);
         public bool Rotary => string.Equals(MunitionCategory, "Rotary", StringComparison.OrdinalIgnoreCase);
@@ -143,7 +151,8 @@ namespace ArmaTakMap
         /// </summary>
         public void Compute(double tLat, double tLon, GeoPoint? ip, GeoPoint? egress, double keyholeDistance, DateTime? when = null)
         {
-            if (ip is GeoPoint i)
+            if (IsOverheadIp) { Line2 = ""; Line3 = ""; }
+            else if (ip is GeoPoint i)
             {
                 Line2 = F(Magnetic.ToMagnetic(GeoMath.Bearing(i.Lat, i.Lon, tLat, tLon), tLat, tLon, when));
                 Line3 = F(FromMetres(GeoMath.Distance(i.Lat, i.Lon, tLat, tLon)));
@@ -156,7 +165,7 @@ namespace ArmaTakMap
                 Line2 = k >= 0 ? F((k * 90 + 180) % 360) : "";
                 Line3 = keyholeDistance > 0 ? F(keyholeDistance, "0.0##") : "";
             }
-            if (egress is GeoPoint e)
+            if (egress is GeoPoint e && !IsOverheadEgress)
             {
                 EgressHeading = F(Math.Round(Magnetic.ToMagnetic(GeoMath.Bearing(tLat, tLon, e.Lat, e.Lon), tLat, tLon, when)), "0.0");
                 EgressDistance = F(FromMetres(GeoMath.Distance(tLat, tLon, e.Lat, e.Lon)));
@@ -306,9 +315,13 @@ namespace ArmaTakMap
             var l = new List<string>();
             string munition = string.IsNullOrEmpty(Munition) ? "" : $", {Munition}" + (MunitionCount > 1 ? $" x{MunitionCount}" : "");
             l.Add($"Game plan: Type {Toc}, {Moc}{munition}");
-            l.Add("1  IP/BP: " + (string.IsNullOrEmpty(IpName) ? "-" : IpName));
-            l.Add("2  Heading: " + Deg(Line2));
-            l.Add("3  Distance: " + DistanceText());
+            if (IsOverheadIp) l.Add("1-3  " + OverheadIp);
+            else
+            {
+                l.Add("1  IP/BP: " + (string.IsNullOrEmpty(IpName) ? "-" : IpName));
+                l.Add("2  Heading: " + Deg(Line2));
+                l.Add("3  Distance: " + DistanceText());
+            }
             double msl = double.IsNaN(target.Hae) ? double.NaN : Geoid.MslFromHae(target.Hae, target.Lat, target.Lon);
             l.Add("4  Elevation: " + (double.IsNaN(msl) ? "-" : Units.FtMsl(msl)));
             l.Add("5  Target: " + (string.IsNullOrEmpty(Description) ? "-" : Description));
