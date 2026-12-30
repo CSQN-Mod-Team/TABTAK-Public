@@ -34,6 +34,10 @@ static partial class Program
         Check(area, "unticking it hides the markers, ellipses and line, and nothing else", () => fusion.All(Hidden) && !Hidden("FL-OTHER"));
         Check(area, "it is remembered (HiddenLayers=fusion)", () => Settings.LoadFrom(Cfg.Path).HiddenLayers == "fusion");
 
+        Send(TeamPort, Ev("tfobs.FL-1", "b-x-tf-obs", lat, lon + 0.002, ""));
+        Check(area, "a bearing sent to TrackFusion is not drawn on the map", () => WaitFor(() => Get("tfobs.FL-1") != null) && !MapView.Drawable(Get("tfobs.FL-1").Event));
+        Store.Remove("tfobs.FL-1");
+
         LayerFilter.ShowAll(); Call(Form, "ApplyLayerFilter");
         Call(Form, "ClosePanel"); Pump(100);
         foreach (var uid in all) Store.Remove(uid);

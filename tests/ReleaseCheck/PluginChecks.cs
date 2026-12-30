@@ -361,6 +361,16 @@ static partial class Program
             ("1025 pixels wide", Convert.ToBase64String(Png(1025, 4, Color.Red))), ("a header that asks for a huge picture", Convert.ToBase64String(huge)),
             ("over 512 KB", Convert.ToBase64String(new byte[600 * 1024])), ("none", null) })
             Check("plugins", "a display with a bad picture (" + bad.Item1 + ") shows its lines", () => { var d = Show(bad.Item2); return d.Picture == null && d.Lines[0] == "TEXT SCREEN" && d.Rect.Height > 40; });
+        var plain = Show(good);
+        Check("plugins", "a picture with no id takes no taps", () => plain.Tapped == null);
+        p.Pages["picture"].Items[0]["id"] = "shot";
+        Call(Form, "ShowPageNow", "pp:" + p.Id + ":picture"); Pump(100); Repaint();
+        var tappable = Map.Side.Items.OfType<KduDisplayItem>().Single();
+        var hits = new List<(float, float)>();
+        bool wired = tappable.Tapped != null;
+        tappable.Tapped = (x, y) => hits.Add((x, y));
+        Tap(new Point((int)(tappable.Rect.X + tappable.Rect.Width * 0.75f), (int)(tappable.Rect.Y + tappable.Rect.Height * 0.5f)));
+        Check("plugins", "a tap on a picture with an id says where it landed", () => wired && hits.Count == 1 && Math.Abs(hits[0].Item1 - 0.75f) < 0.02f && Math.Abs(hits[0].Item2 - 0.5f) < 0.05f);
         p.Pages.Remove("picture");
         Call(Form, "ShowPageNow", was); Pump(100); Repaint();
     }

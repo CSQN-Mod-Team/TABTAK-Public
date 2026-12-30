@@ -561,7 +561,8 @@ namespace ArmaTakMap
                     }
                     case "display":
                         Side.Add(new KduDisplayItem { Lines = (it.L("lines") ?? new List<object>()).Select(o => Clip(Convert.ToString(o, CultureInfo.InvariantCulture), 40)).Take(12).ToArray(), Transmitting = it.B("tx"),
-                            Picture = PagePicture(page + ":" + pg.Items.IndexOf(it), it.S("image")) });
+                            Picture = PagePicture(page + ":" + pg.Items.IndexOf(it), it.S("image")),
+                            Tapped = id.Length == 0 ? null : (Action<float, float>)((x, y) => Ev("click", new Dictionary<string, object> { ["id"] = id, ["x"] = Math.Round(x, 4), ["y"] = Math.Round(y, 4) })) });
                         break;
                 }
             }

@@ -853,7 +853,8 @@ namespace ArmaTakMap
         }
 
         public static bool Drawable(CotEvent e)
-            => !e.Type.StartsWith("b-t-f", StringComparison.Ordinal) && !e.Type.StartsWith("t-", StringComparison.Ordinal) && !(e.Lat == 0 && e.Lon == 0);
+            => !e.Type.StartsWith("b-t-f", StringComparison.Ordinal) && !e.Type.StartsWith("t-", StringComparison.Ordinal) && !(e.Lat == 0 && e.Lon == 0)
+               && e.Type != "b-x-tf-obs"; // a bearing sent to TrackFusion is data for the server, not a map item
 
         // ---------- painting ----------
 
