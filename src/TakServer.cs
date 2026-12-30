@@ -600,7 +600,7 @@ namespace ArmaTakMap
                 string result = $"{stored} of {cot.Count} items into {mission}";
                 if (stored < sent) result += $"; {sent - stored} sent live only ({why})";
                 if (sent < cot.Count) result += " (the link dropped)";
-                if (file != null && File.Exists(file) && Connected)
+                if (file != null)   // over its own connection, so also when the stream has dropped meanwhile
                 {
                     try
                     {
