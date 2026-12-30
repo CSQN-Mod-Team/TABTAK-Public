@@ -104,10 +104,13 @@ namespace ArmaTakMap
 
         /// <summary>
         /// Whether an item is from the TrackFusion server plugin (SIGINT bearings and fixes). Its marker and lines carry
-        /// &lt;__trackfusion&gt;; its error ellipses carry only the uid, "trackfusion.&lt;track&gt;.ellipse".
+        /// &lt;__trackfusion&gt;; its error ellipses carry only the uid, "trackfusion.&lt;track&gt;.ellipse",
+        /// or "trackfusion-&lt;group&gt;.&lt;track&gt;.ellipse" when the server keeps a picture per group.
         /// </summary>
         public static bool IsFusion(CotEvent e)
-            => e.Detail?.Element("__trackfusion") != null || (e.Uid ?? "").StartsWith("trackfusion.", StringComparison.Ordinal);
+            => e.Detail?.Element("__trackfusion") != null
+               || (e.Uid ?? "").StartsWith("trackfusion.", StringComparison.Ordinal)
+               || (e.Uid ?? "").StartsWith("trackfusion-", StringComparison.Ordinal);
 
         /// <summary>The kind of map item: players, dcs, units, mine, markers, drawings, arma, api, spi, fusion.</summary>
         public static string KindOf(Track t, string ownPackage)
