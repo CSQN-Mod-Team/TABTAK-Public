@@ -142,6 +142,8 @@ namespace ArmaTakMap
         public bool IsRoute => Type == RouteType && Points.Count > 1;
         /// <summary>A route's point names, one for each of Points ("" = none given). See Routes.Label.</summary>
         public List<string> PointNames = new List<string>();
+        /// <summary>A route TABTAK laid along the roads: the points between its named ones only shape the line.</summary>
+        public bool ByRoad;
         public bool IsDrawing => Type.StartsWith("u-d-", StringComparison.Ordinal) || Type == "b-m-r" || HasEllipse || Points.Count > 1 || Bullseye != null;
         /// <summary>The event had a &lt;track&gt; (course/speed): sent by something that moves.</summary>
         public bool HasTrack;
@@ -342,6 +344,7 @@ namespace ArmaTakMap
                 var fc = det.Element("fillColor");
                 if (fc != null && int.TryParse((string)fc.Attribute("value"), NumberStyles.Integer, CultureInfo.InvariantCulture, out int f)) ev.FillArgb = f;
 
+                if (ev.Type == CotEvent.RouteType) ev.ByRoad = det.Element("__tabtak")?.Attribute("roads") != null;
                 foreach (var link in det.Elements("link"))
                 {
                     string p = (string)link.Attribute("point");
@@ -355,6 +358,7 @@ namespace ArmaTakMap
                             if (ev.Type == CotEvent.RouteType)
                             {
                                 string name = ((string)link.Attribute("callsign") ?? "").Trim();
+                                if (ev.ByRoad && name.Length == 0 && (string)link.Attribute("type") == "b-m-p-c") name = Routes.Via;
                                 ev.PointNames.Add(name.Length > Routes.MaxName ? name.Substring(0, Routes.MaxName) : name);
                             }
                         }
@@ -396,7 +400,14 @@ namespace ArmaTakMap
                 if (ev.Type == CotEvent.BullseyeType) ev.Bullseye = Bullseye.FromDetail(det);
             }
             // ATAK and ArmaTAK send a route's own point as 0,0: it sits at its first point.
-            if (ev.IsRoute) { ev.Lat = ev.Points[0].Lat; ev.Lon = ev.Points[0].Lon; }
+            if (ev.IsRoute)
+            {
+                ev.Lat = ev.Points[0].Lat; ev.Lon = ev.Points[0].Lon;
+                // The two ends are always points of the route, whatever they were sent as.
+                if (ev.PointNames.Count == ev.Points.Count)
+                    foreach (int i in new[] { 0, ev.Points.Count - 1 })
+                        if (ev.PointNames[i] == Routes.Via) ev.PointNames[i] = "";
+            }
             if (ev.Type == "u-d-r") ev.Closed = true;
             else if (ev.Points.Count > 2)
             {

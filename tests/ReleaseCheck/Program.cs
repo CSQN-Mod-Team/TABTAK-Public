@@ -3410,7 +3410,7 @@ static partial class Program
         // TABTAK_GATE_ONLY=takwarning runs just the TAK Server warning checks.
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "takwarning") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); TakWarningChecks(); return; }
         // TABTAK_GATE_ONLY=routes runs just the route checks.
-        if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "routes") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); RouteChecks(); return; }
+        if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "routes") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); RouteChecks(); DriveRouteChecks(); return; }
         // TABTAK_GATE_ONLY=setpages runs just the checks of the Settings pages.
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "setpages") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); SettingsPagesChecks(); return; }
         // TABTAK_GATE_ONLY=tapmenu runs just the checks of the tap menu.
@@ -3884,6 +3884,7 @@ static partial class Program
         VehicleSymbolChecks();
         NavMeasureChecks();
         RouteChecks();   // routes: drawing, sending, following
+        DriveRouteChecks();
         UiMapChecks(); UiPanelChecks(); SettingsPagesChecks();
         TapMenuChecks();
         PlacedByChecks();

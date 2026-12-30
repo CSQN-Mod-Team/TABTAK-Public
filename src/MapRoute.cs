@@ -42,6 +42,7 @@ namespace ArmaTakMap
                 for (int i = 0; i < pts.Length; i++)
                 {
                     var p = pts[i];
+                    if (Routes.IsVia(e, i)) continue;   // it only shapes the line along a road
                     if (p.X < -r || p.Y < -r || p.X > VW + r || p.Y > Height + r) continue;
                     g.FillEllipse(fill, p.X - r, p.Y - r, r * 2, r * 2);
                     g.DrawEllipse(ring, p.X - r, p.Y - r, r * 2, r * 2);

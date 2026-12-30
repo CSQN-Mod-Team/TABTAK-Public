@@ -36,7 +36,7 @@ TABTAK brings no map server, account or terrain heights. A plugin can (`provides
 | TAK Server | `TakServer`, `TakHealth`, `MissionAccount`, `ClientCert` |
 | Checklists (ExCheck on the TAK Server) | `ExCheck` (the calls and the XML), `ExCheckUi` (the pages), `ExCheckTable` (the table) |
 | Maps | `MapSync`, `OnlineTiles`, `MbTiles`, `GeoRaster`, `Terrain`, `OtherTerrains` |
-| Routes | `Route` (CoT and following), `RouteUi` (the tool and pages), `MapRoute` (drawing) |
+| Routes | `Route` (CoT and following), `RouteUi` (the tool and pages), `MapRoute` (drawing), `Roads` and `RoadsUi` (following roads) |
 | Tap menu | `TapMenu` (the ring, row and list, drawing and taps), `TapMenuUi` (which actions an item has) |
 | Heights | `TerrainElevation`, `CombinedElevation`, `Geoid` |
 | Coordinates and grids | `Geo`, `MgrsGrid`, `GarsGrid`, `Magnetic` |
@@ -63,3 +63,18 @@ TABTAK brings no map server, account or terrain heights. A plugin can (`provides
 
 `tests/` checks the logic on .NET 8. `tests/ReleaseCheck/` opens the real window, taps the buttons and looks at what is
 drawn. `tools/release-check.sh` runs both and more, and is the gate for every merge that changes code.
+
+## Road files
+
+The driving option of Routes reads one file per terrain, `<world>.roads.gz` (the format is at the top of
+`src/Roads.cs`). No road data is in this repository or in TABTAK.exe. A file is read from a folder `Roads` beside the
+EXE, or downloaded from a map list whose terrain names one and kept in `%LOCALAPPDATA%\TABTAK\roads`:
+
+```json
+{ "world": "stratis", "name": "Stratis", "sources": [],
+  "roads": { "url": "roads/stratis.roads.gz", "bounds": [39.48, 24.98, 39.54, 25.04] } }
+```
+
+`bounds` is south, west, north, east. The address follows the rules of a map source: https, on the map list's own
+server. A route that follows roads is sent as an ordinary route (`b-m-r`) with unnamed `b-m-p-c` links shaping the
+road and `<__tabtak roads="true"/>`.
