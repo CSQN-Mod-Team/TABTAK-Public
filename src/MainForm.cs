@@ -212,6 +212,7 @@ namespace ArmaTakMap
             T("navigate", "Navigate to", "navigate", () => TogglePage("navigate"), () => _map.Nav.Count > 0 || _page == "navigate");
             T("los", "Line of sight", "los", ToggleLos, () => _page == "los");
             T("viewshed", "Viewshed", "viewshed", ToggleViewshed, () => _page == "viewshed");
+            T("halo", "HALO/HAHO", "halo", ToggleHalo, () => _haloGuiding || _page == "halo");
             T("pointer", "Digital pointer", "pointer", TogglePointer, () => _dpOn);
             T("nineline", "9-line", "nineline", OpenNineLineTool, () => (_page ?? "").StartsWith("nineline", StringComparison.Ordinal));
             T("medevac", "MEDEVAC", "medevac", OpenMedevacTool, () => (_page ?? "").StartsWith("medevac", StringComparison.Ordinal));
@@ -370,6 +371,7 @@ namespace ArmaTakMap
                 case "navigate": BuildNavigatePage(); break;
                 case "los": BuildLosPage(); break;
                 case "viewshed": BuildViewshedPage(); break;
+                case "halo": BuildHaloPage(); break;
                 case "mapsadvanced": BuildMapsAdvancedPage(); break;
                 case "mapsterrains": BuildOtherTerrainsPage(); break;
 #if !NO_UPDATER
@@ -2304,6 +2306,7 @@ namespace ArmaTakMap
             PointerTick();
             LosTick();
             ViewshedTick();
+            HaloTick();
             ManualPositionTick();
             MedevacTick();
             PluginTick();

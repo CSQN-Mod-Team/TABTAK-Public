@@ -3415,6 +3415,8 @@ static partial class Program
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "lineofsight") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); LineOfSightChecks(); return; }
         // TABTAK_GATE_ONLY=viewshed runs just the viewshed checks.
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "viewshed") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); ViewshedChecks(); return; }
+        // TABTAK_GATE_ONLY=halo runs just the HALO/HAHO planner checks.
+        if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "halo") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); HaloChecks(); return; }
         // TABTAK_GATE_ONLY=routes runs just the route checks.
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "routes") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); RouteChecks(); DriveRouteChecks(); return; }
         // TABTAK_GATE_ONLY=setpages runs just the checks of the Settings pages.
@@ -3532,7 +3534,7 @@ static partial class Program
 
         // --- Every tile in the menu.
         var tiles = Map.Side.Items.OfType<TilesItem>().First().Tiles.Select(t => t.Name).ToList();
-        Check("menu", "the menu and the top bar together have all 34 tools", () => tiles.Count + Buttons().Keys.Count(k => k.StartsWith("tool:")) == 34);
+        Check("menu", "the menu and the top bar together have all 35 tools", () => tiles.Count + Buttons().Keys.Count(k => k.StartsWith("tool:")) == 35);
         var pages = new Dictionary<string, string> { { "Maps", "basemap" }, { "Contacts", "contacts" }, { "Data packages", "packages" }, { "Network", "network" }, { "TAK Server", "takserver" }, { "Settings", "settings" }, { "Report a bug", "bugreport" } };
         foreach (var kv in pages)
         {
@@ -3894,6 +3896,7 @@ static partial class Program
         NavMeasureChecks();
         LineOfSightChecks();
         ViewshedChecks();
+        HaloChecks();
         RouteChecks();   // routes: drawing, sending, following
         DriveRouteChecks();
         UiMapChecks(); UiPanelChecks(); SettingsPagesChecks();

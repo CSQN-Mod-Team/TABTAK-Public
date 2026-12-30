@@ -996,6 +996,7 @@ namespace ArmaTakMap
             if (!NoNames) DrawViewshed(g);
             if (!NoNames) DrawLos(g);
             if (!NoNames) DrawNav(g, me, all);
+            if (!NoNames) DrawHalo(g, me);
             if (me != null) DrawSelf(g, me);
             DrawAlertMarks(g);
             if (GotoMark != null) DrawGotoMark(g);
