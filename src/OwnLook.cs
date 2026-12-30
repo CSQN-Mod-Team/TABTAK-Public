@@ -19,6 +19,8 @@ namespace ArmaTakMap
             public DateTime Until;
         }
         readonly Dictionary<string, Seen> _own = new Dictionary<string, Seen>(), _local = new Dictionary<string, Seen>();
+        // Players whose TABTAK is quiet and whom the Arma server sends: its copies say they can be messaged.
+        readonly Dictionary<string, Seen> _reach = new Dictionary<string, Seen>();
         const string NoRole = "Team Member";   // what a TABTAK sends for a player who picked no role
 
         static bool Vehicle(CotEvent e) => e.InVehicle || e.VehicleLabel != ""
@@ -53,6 +55,8 @@ namespace ArmaTakMap
                 else if (ev.GroupRole == NoRole && local.GroupRole != "") ev.GroupRole = local.GroupRole;
                 return;
             }
+            if (fromServer && ev.FromArmaTak && ev.Endpoint == TakFraming.StreamingEndpoint) Keep(_reach, ev.Uid, Look(ev, now + life), now, most);
+            else if (!fromServer && string.IsNullOrEmpty(ev.Endpoint)) ev.Endpoint = Fresh(_reach, ev.Uid, now)?.Endpoint ?? ev.Endpoint;
             var mine = Fresh(_local, ev.Uid, now);
             if (!fromServer) Keep(_local, ev.Uid, Look(ev, now + life), now, most);
             var own = Fresh(_own, ev.Uid, now);

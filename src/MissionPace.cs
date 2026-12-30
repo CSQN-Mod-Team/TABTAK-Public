@@ -69,7 +69,7 @@ namespace ArmaTakMap
         /// <summary>Another TAK user's position report was received.</summary>
         public void Heard(string uid)
         {
-            if (string.IsNullOrEmpty(uid)) return;
+            if (string.IsNullOrEmpty(uid) || ServerTracking.IsServerLink(uid)) return;
             lock (_lock) if (_heard.Count < MaxHeard) _heard.Add(uid);
         }
 

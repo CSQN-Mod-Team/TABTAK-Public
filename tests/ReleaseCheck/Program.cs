@@ -3410,6 +3410,7 @@ static partial class Program
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "imagery") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); ImageryViewChecks(); return; }
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "scaling") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); ImageryScalingChecks(); return; }
         // TABTAK_GATE_ONLY=takwarning runs just the TAK Server warning checks.
+        if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "tracking") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); ServerTrackingChecks(); return; }
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "takwarning") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); TakWarningChecks(); return; }
         // TABTAK_GATE_ONLY=routes runs just the route checks.
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "routes") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); RouteChecks(); DriveRouteChecks(); return; }
@@ -3897,6 +3898,7 @@ static partial class Program
         DockedChecks();
         ZoomKeysChecks();
         ExitAskChecks();
+        ServerTrackingChecks();
         TabletHostChecks();
         BundleChecks();
         ButtonChecks();

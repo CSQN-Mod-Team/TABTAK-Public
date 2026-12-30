@@ -22,6 +22,9 @@ flowchart LR
 | Marks and chat made in TABTAK | TABTAK to ArmaTAK | port 17013 |
 | TAK Server | both ways | 8089, enrollment 8446, Data Sync 8443 |
 
+While ArmaTAK marks the own-position report (`<__armatak_track by="server"/>`), the Arma server sends the player to the
+TAK Server: TABTAK reports once per connection, then not at all, and says so to ArmaTAK (`ServerTracking`).
+
 TABTAK brings no map server, account or terrain heights. A plugin can (`provides` in `plugin.json`, see
 [sdk/PROTOCOL.md](../sdk/PROTOCOL.md)). Assume that every server is on another machine than TABTAK.
 
@@ -33,7 +36,7 @@ TABTAK brings no map server, account or terrain heights. A plugin can (`provides
 | Drawing the map | `MapView` (partial: `MapScreen`, `MapDcs`, `MapPictures`, `VideoWindow`), `Layers`, `Scaler`, `ViewClip`, `World` |
 | Messages in | `Network` (UDP and the track store), `Cot`, `DataPackage`, `OwnLook` |
 | Messages out | `Outbound` |
-| TAK Server | `TakServer`, `TakHealth`, `MissionAccount`, `ClientCert` |
+| TAK Server | `TakServer`, `ServerTracking`, `TakHealth`, `MissionAccount`, `ClientCert` |
 | Checklists (ExCheck on the TAK Server) | `ExCheck` (the calls and the XML), `ExCheckUi` (the pages), `ExCheckTable` (the table) |
 | Maps | `MapSync`, `OnlineTiles`, `MbTiles`, `GeoRaster`, `Terrain`, `OtherTerrains` |
 | Routes | `Route` (CoT and following), `RouteUi` (the tool and pages), `MapRoute` (drawing), `Roads` and `RoadsUi` (following roads) |

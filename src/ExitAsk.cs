@@ -4,7 +4,7 @@ using System.Windows.Forms;
 namespace ArmaTakMap
 {
     /// <summary>
-    /// Asks before TABTAK exits while it sends the player's position from a mission. The in-game tablet leaves TABTAK
+    /// Asks before TABTAK exits while it is on the TAK Server in a mission. The in-game tablet leaves TABTAK
     /// minimised on the taskbar when its app is closed there, where it is easily closed for good by mistake.
     /// </summary>
     public partial class MainForm
@@ -29,7 +29,8 @@ namespace ArmaTakMap
             _exitAsk = new MapPopup
             {
                 Title = "Exit during a mission?",
-                Text = "Your position stops going to the TAK Server, and chat from the server can't reach you.",
+                Text = _selfQuiet ? "The Arma server keeps sending your position, but chat from the TAK Server can't reach you."
+                    : "Your position stops going to the TAK Server, and chat from the server can't reach you.",
                 Question = true, OverPanel = true, Asked = true,
                 Buttons = new[]
                 {

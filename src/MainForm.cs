@@ -974,6 +974,7 @@ namespace ArmaTakMap
                 lines.Add($"{_store.Snapshot().Count} items on the map");
                 lines.Add(!_settings.TakServer ? "TAK Server: off (TakServer=false)"
                     : $"TAK Server: {_tak.Status}" + (_tak.Connected ? $", {_tak.Received} in, {_tak.Sent} out" : ""));
+                if (TakPositionNote != "") lines.Add(TakPositionNote);
                 lines.AddRange(_map.Layers.OfType<OnlineTileLayer>().Select(l => l.Describe()));
                 lines.Add($"Window {ClientSize.Width}×{ClientSize.Height}, map {_map.Width}×{_map.Height} (panel {_map.SideWidth}), scale {_dpi * 100:0}%");
                 text.Text = string.Join("\n\n", lines);
@@ -1076,6 +1077,7 @@ namespace ArmaTakMap
                 lines.Add("In an Arma mission: " + (InArma ? "yes" : "no") + (string.IsNullOrEmpty(_settings.Terrain) ? "" : ", terrain " + _settings.Terrain));
                 lines.Add($"Items on the map: {_store.Snapshot().Count}");
                 lines.Add(!_settings.TakServer ? "TAK Server: off" : $"TAK Server: {_tak.Status}" + (_tak.Connected ? $", {_tak.Received} in, {_tak.Sent} out" : ""));
+                if (TakPositionNote != "") lines.Add(TakPositionNote);
                 foreach (var l in _map.Layers) lines.Add("Map layer: " + (l is OnlineTileLayer o ? o.Describe() : l.GetType().Name));
                 lines.Add($"Window {ClientSize.Width}×{ClientSize.Height}, scale {_dpi * 100:0}%, Arma in front: {(ArmaInFront() ? "yes" : "no")}");
                 if (_map.Warning != null) lines.Add("Warning shown: " + _map.Warning);
@@ -1350,6 +1352,7 @@ namespace ArmaTakMap
                     + (WaitingForArma ? $"\nWaiting up to {MissionAccount.WaitSeconds} seconds for this mission's account, then the planning account is used." : "")
                     + (OnPlanningAccount ? $"\nThis mission gives no account, so you are on the planning account. Not playing {_tak.Profile.RoleLabel}? Set 'Use it' to 'never'." : "")
                     + (_tak.Connected ? $"\n{_tak.Received} received, {_tak.Sent} sent" : "")
+                    + (TakPositionNote != "" ? "\n" + TakPositionNote : "")
                     + (_tak.Connected && _takHealth.Current != TakHealth.Fault.None ? "\n" + _takHealth.Title + ". " + TakFault : "")
                     + (_tak.Connected && _tak.MissionStatus != "" ? "\n" + _tak.MissionStatus : "");
             };
@@ -2296,20 +2299,7 @@ namespace ArmaTakMap
             MapSyncTick();
             // Joining or leaving an Arma mission switches between ArmaTAK's account and the built-in one.
             if (DateTime.UtcNow - _takChosenAt > TimeSpan.FromSeconds(2)) UseTakServer();
-            // On the TAK Server, our position goes there too, so TAK users and Zeus see us.
-            // A new connection gets it at once: that is how the server learns who we are.
-            if (_tak.Connected && _store.Self?.Event is CotEvent me && (_tak.RegisteredUid == null || DateTime.UtcNow - _takSelfSent > TimeSpan.FromSeconds(5)))
-            {
-                _takSelfSent = DateTime.UtcNow;
-                _tak.SendSelf(me.Uid, TakFraming.SelfReport(me, MyName, Settings.AppVersion));
-            }
-            // Tell ArmaTAK when we are on the TAK Server (every 30 s, and at once when that changes), so its relays
-            // stop doubling what the server already carries.
-            if (_tak.Connected != _takLinkSent || (_tak.Connected && DateTime.UtcNow - _takLinkSentAt > TimeSpan.FromSeconds(30)))
-            {
-                _takLinkSent = _tak.Connected; _takLinkSentAt = DateTime.UtcNow;
-                CotWriter.Send(_settings.ChatHost, _settings.ChatPort, CotWriter.TakLinkStatus(_takLinkSent, _store.GpsUid));
-            }
+            TakPositionTick();
             if (_store.World != null && _store.World != _appliedWorld) FollowTerrain(_store.World);
             // No terrain name from ArmaTAK: pick the terrain's elevation by our position, now and then.
             if ((CurrentWorld == null || _elevKey?.StartsWith("combined:") == true) && _settings.Elevation == TerrainElevation.Mode && DateTime.UtcNow - _elevChecked > TimeSpan.FromSeconds(2))
