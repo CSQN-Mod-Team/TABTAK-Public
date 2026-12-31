@@ -3694,6 +3694,7 @@ static partial class Program
         SpiChecks();
         MarkStaleChecks();
         LayerFilterChecks();
+        FusionLayerChecks();
         DcsChecks();   // v0.9.51
         NineLineChecks();
         OverheadChecks();

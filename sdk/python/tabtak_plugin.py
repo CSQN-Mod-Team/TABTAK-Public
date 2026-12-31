@@ -67,11 +67,12 @@ class Page:
         return self._add(type="table", id=id, columns=list(columns), weights=weights or [1] * len(columns), empty=empty,
                          rows=[{"id": r[0], "cells": [str(c) for c in r[1]], "color": r[2] if len(r) > 2 else None} for r in rows])
 
-    def display(self, lines, transmitting=False, png=None):
+    def display(self, lines, transmitting=False, png=None, id=None):
         """A dark radio-style display with monospaced lines. png (bytes, at most 512 KB and 1024 px a side) shows a
-        picture in place of the lines; TABTAK 0.9.39 and earlier show the lines."""
+        picture in place of the lines; TABTAK 0.9.39 and earlier show the lines.
+        With an id, a tap on the picture sends a "click" with x and y from 0 to 1."""
         image = base64.b64encode(png).decode("ascii") if png else None
-        return self._add(type="display", lines=list(lines), tx=transmitting, image=image)
+        return self._add(type="display", id=id, lines=list(lines), tx=transmitting, image=image)
 
 
 def point(id, lat, lon, label=None, sidc=None, icon=None, glyph=None, color=None, size=None):

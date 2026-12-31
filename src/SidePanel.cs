@@ -412,6 +412,14 @@ namespace ArmaTakMap
         public bool Transmitting;
         /// <summary>A picture of the radio's own screen, drawn across the panel in place of the lines (plugins). Owned by the page.</summary>
         public Bitmap Picture;
+        /// <summary>A tap on the picture, as fractions of its width and height from the top left (plugins), or null.</summary>
+        public Action<float, float> Tapped;
+        public override Action Click(Point pt, SidePanel p)
+        {
+            if (Tapped == null || Picture == null || Rect.Width <= 0 || Rect.Height <= 0) return null;
+            float x = Math.Max(0, Math.Min(1, (pt.X - Rect.X) / Rect.Width)), y = Math.Max(0, Math.Min(1, (pt.Y - Rect.Y) / Rect.Height));
+            return () => Tapped(x, y);
+        }
         public override float Measure(Graphics g, SidePanel p, float width) => Picture != null ? width * Picture.Height / Picture.Width
             : p.S(18) * Math.Max(4, Lines.Length) + p.S(16);
         public override void Draw(Graphics g, SidePanel p)
