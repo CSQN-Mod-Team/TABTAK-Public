@@ -1,5 +1,9 @@
 {
   "version": "0.15.0",
   "url": "https://github.com/Roborob1234/TABTAK-Public/releases",
-  "notes": "New: Line of sight shows whether one spot can see another, and Viewshed shades the ground that can be seen from a point. A HALO/HAHO planner gives the release point for the wind and guides you down. With ArmaTAK 1.10.0 on the Arma server, the server sends your position to the TAK Server, and TABTAK takes over again by itself when it stops."
+  "notes": "New: Line of sight shows whether one spot can see another, and Viewshed shades the ground that can be seen from a point. A HALO/HAHO planner gives the release point for the wind and guides you down. With ArmaTAK 1.10.0 on the Arma server, the server sends your position to the TAK Server, and TABTAK takes over again by itself when it stops.",
+  "download": "https://github.com/Roborob1234/TABTAK-Public/releases/download/v0.15.0/TABTAK-0.15.0-public.zip",
+  "size": 12355868,
+  "sha256": "3b110eb88311fdb7a6f6dab05d6523862380be5e2978b150f662d226ea0b63c7",
+  "signature": "dIthPnDhyNv+ha2SFT3P8c5FcuU1xvmDwT+ZXgurUj4xWM+KQDA9knYlAOmKpidfKF/80TdmU527agH1HQZ9rVFhbQEvDGAUiA8+xtp62Wcj/d9Z2kl1/lVIcYrwWNehbKyjJGdwAsDG+x7cz3p3YuEDMWUETYCflKoI05iJBI0qFnqTDanw9x4tiLtwW+xIwJNINnxQYyk5xx5ko+DzvbkyDzfKIXxrbJZcFnkfID4w+iXIWmgXl836GuOFyqng5FmSbgWPN+a4GeL/psOFGFQIhyNHn4xYhqWkka4L4JlK08nD2bfu1EPlHHpuA+ihgMuT90+i9M4qLnk7CZud/pHAjlTXARhvYqPzLRu6wKwd/Y05RefT7Ld8de8OBZW1OWCaLhcBdNw5l5NOgnwekyjutVQlvNCJZNO40M+vKpWvqu8PoPiAvjzmkNhKormowapTqx3nqoGtt9W1YfKs3W7/VS9tPtvq5YiMNckA6dgfSL8VxnNxMibKCdiaL4Wp"
 }
