@@ -3,7 +3,7 @@
 What changed in each TABTAK version, newest first. Downloads are on the
 [Releases page](https://github.com/CSQN-Mod-Team/TABTAK-Public/releases). Add a section here with every version bump.
 
-## 0.15.0 (2027-01-04)
+## 0.15.0 (2027-01-01)
 
 - **The Arma server sends your position.** In a mission, your position on the TAK Server can now come from the Arma
   server, and TABTAK stops sending its own. It starts again by itself when the Arma server stops covering you, the
