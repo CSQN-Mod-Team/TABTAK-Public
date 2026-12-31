@@ -44,6 +44,8 @@ namespace ArmaTakMap
         /// <summary>0, 0: a contact with no position. It is listed and can be messaged, and is never drawn.</summary>
         public bool NoPosition => Lat == 0 && Lon == 0;
         public double Course = double.NaN, Speed = double.NaN;
+        /// <summary>The wind where ArmaTAK says the player is: m/s, and degrees true it blows FROM.</summary>
+        public double WindSpeed = double.NaN, WindFrom = double.NaN;
         public List<GeoPoint> Points = new List<GeoPoint>();
         public bool Closed;
         public double EllipseMajor, EllipseMinor, EllipseAngle;
@@ -281,6 +283,12 @@ namespace ArmaTakMap
                 var g = det.Element("__group");
                 if (g != null) { ev.GroupName = (string)g.Attribute("name") ?? ""; ev.GroupRole = (string)g.Attribute("role") ?? ""; }
                 ReadSymbolText(ev, (string)det.Element("__tabtak_symbol")?.Attribute("text"));
+                var wind = det.Element("environment");
+                if (wind != null)
+                {
+                    double ws = D(wind, "windSpeed"), wd = D(wind, "windDirection");
+                    if (ws >= 0 && ws < 100 && wd >= 0 && wd <= 360) { ev.WindSpeed = ws; ev.WindFrom = wd % 360; }
+                }
                 var t = det.Element("track");
                 if (t != null) { ev.HasTrack = true; ev.Course = D(t, "course"); ev.Speed = D(t, "speed"); }
                 var tv = det.Element("takv");

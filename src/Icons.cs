@@ -218,6 +218,25 @@ namespace ArmaTakMap
                 case "navigate": // v0.9.46 Navigate to: a navigation arrowhead pointing up and right
                     g.DrawPolygon(p, new[] { P(r, 0.9f, 0.1f), P(r, 0.62f, 0.9f), P(r, 0.5f, 0.5f), P(r, 0.1f, 0.38f) });
                     break;
+                case "viewshed": // Viewshed: a fan of view from a spot
+                    g.DrawEllipse(p, r.X + r.Width * 0.06f, r.Y + r.Height * 0.76f, r.Width * 0.18f, r.Height * 0.18f);
+                    g.DrawLine(p, P(r, 0.2f, 0.78f), P(r, 0.42f, 0.1f));
+                    g.DrawLine(p, P(r, 0.22f, 0.8f), P(r, 0.92f, 0.56f));
+                    g.DrawArc(p, RectangleF.FromLTRB(r.X - r.Width * 0.55f, r.Y + r.Height * 0.08f, r.X + r.Width * 0.95f, r.Y + r.Height * 1.58f), 283, 58);
+                    g.DrawArc(p, RectangleF.FromLTRB(r.X - r.Width * 0.22f, r.Y + r.Height * 0.41f, r.X + r.Width * 0.62f, r.Y + r.Height * 1.25f), 283, 58);
+                    break;
+                case "los": // Line of sight: an eye looking over a hill
+                    g.DrawArc(p, RectangleF.FromLTRB(r.X + r.Width * 0.14f, r.Y + r.Height * 0.06f, r.X + r.Width * 0.86f, r.Y + r.Height * 0.54f), 200, 140);
+                    g.DrawArc(p, RectangleF.FromLTRB(r.X + r.Width * 0.14f, r.Y + r.Height * 0.02f, r.X + r.Width * 0.86f, r.Y + r.Height * 0.46f), 20, 140);
+                    g.DrawEllipse(p, r.X + r.Width * 0.43f, r.Y + r.Height * 0.17f, r.Width * 0.14f, r.Height * 0.14f);
+                    g.DrawLines(p, new[] { P(r, 0.05f, 0.92f), P(r, 0.35f, 0.62f), P(r, 0.55f, 0.82f), P(r, 0.72f, 0.66f), P(r, 0.95f, 0.92f) });
+                    break;
+                case "halo": // HALO/HAHO planner: a parachute with a jumper under it
+                    g.DrawArc(p, RectangleF.FromLTRB(r.X + r.Width * 0.08f, r.Y + r.Height * 0.08f, r.X + r.Width * 0.92f, r.Y + r.Height * 0.76f), 180, 180);
+                    g.DrawLines(p, new[] { P(r, 0.08f, 0.42f), P(r, 0.5f, 0.74f), P(r, 0.92f, 0.42f) });
+                    g.DrawLine(p, P(r, 0.08f, 0.42f), P(r, 0.92f, 0.42f));
+                    g.DrawLine(p, P(r, 0.5f, 0.74f), P(r, 0.5f, 0.94f));
+                    break;
                 case "pointer": // v0.9.46 Digital pointer: a finger-post arrow down onto a spot, with rings going out from it
                     g.DrawLine(p, P(r, 0.5f, 0.04f), P(r, 0.5f, 0.56f));
                     g.DrawLines(p, new[] { P(r, 0.3f, 0.36f), P(r, 0.5f, 0.58f), P(r, 0.7f, 0.36f) });
