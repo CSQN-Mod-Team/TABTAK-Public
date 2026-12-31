@@ -13,6 +13,7 @@
     <Compile Include="../src/LineOfSight.cs" />
     <Compile Include="../src/Viewshed.cs" />
     <Compile Include="../src/Halo.cs" />
+    <Compile Include="../src/JumpScreen.cs" />
     <Compile Include="../src/MgrsGrid.cs" />
     <Compile Include="../src/GarsGrid.cs" />
     <Compile Include="../src/Cot.cs" />

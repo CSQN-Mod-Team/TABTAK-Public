@@ -961,6 +961,7 @@ namespace ArmaTakMap
             }
 
             BringSelectedIn(tracks);
+            if (Jump != null) FitJump(tracks);
             DrawBase(g);
             if (ScreenMode) { Darken(g, BaseShade); ScreenNames.Clear(); ScreenSymbols.Clear(); _screenNames.Clear(); _blocked.Clear(); }
             if (Layers.Count == 0 && !ShowMgrsGrid && !ShowGarsGrid) DrawGrid(g);
@@ -968,8 +969,8 @@ namespace ArmaTakMap
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
             GridLabels.Clear();
-            if (ShowMgrsGrid) DrawMgrsGrid(g); else LastGrid = null;
-            if (ShowGarsGrid) DrawGarsGrid(g); else LastGars = null;
+            if (ShowMgrsGrid && Jump == null) DrawMgrsGrid(g); else LastGrid = null;   // its numbers sit at the edges
+            if (ShowGarsGrid && Jump == null) DrawGarsGrid(g); else LastGars = null;
 
             MeasureLabels.Clear();
             foreach (var t in tracks.Where(t => t.Event.IsDrawing && Drawable(t.Event))) DrawShape(g, t.Event);

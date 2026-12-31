@@ -3418,6 +3418,8 @@ static partial class Program
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "viewshed") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); ViewshedChecks(); return; }
         // TABTAK_GATE_ONLY=halo runs just the HALO/HAHO planner checks.
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "halo") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); HaloChecks(); return; }
+        // TABTAK_GATE_ONLY=jumpscreen runs just the checks of the jumpmaster view.
+        if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "jumpscreen") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); JumpScreenChecks(); return; }
         // TABTAK_GATE_ONLY=routes runs just the route checks.
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "routes") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); RouteChecks(); DriveRouteChecks(); return; }
         // TABTAK_GATE_ONLY=setpages runs just the checks of the Settings pages.
@@ -3898,6 +3900,7 @@ static partial class Program
         LineOfSightChecks();
         ViewshedChecks();
         HaloChecks();
+        JumpScreenChecks();
         RouteChecks();   // routes: drawing, sending, following
         DriveRouteChecks();
         UiMapChecks(); UiPanelChecks(); SettingsPagesChecks();

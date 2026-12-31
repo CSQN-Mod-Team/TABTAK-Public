@@ -17,9 +17,13 @@ namespace ArmaTakMap
         /// <summary>Where the guidance leads just now.</summary>
         public GeoPoint? Target;
         public bool Short;
+        /// <summary>No line of text: the plan, and the line to the target.</summary>
+        public bool Quiet;
+        /// <summary>How far the run-in line is drawn back from the release point, metres; 0 for not at all.</summary>
+        public double ApproachFrom;
 
         /// <summary>Changes when the picture would.</summary>
-        public string Signature => FormattableString.Invariant($"{Lz.Lat:0.00000} {Lz.Lon:0.00000} {Plan?.Release.Lat:0.00000} {Plan?.Release.Lon:0.00000} {Turns.Count} {Plan?.Problem} {Guide} {Target?.Lat:0.00000} {Short}");
+        public string Signature => FormattableString.Invariant($"{Lz.Lat:0.00000} {Lz.Lon:0.00000} {Plan?.Release.Lat:0.00000} {Plan?.Release.Lon:0.00000} {Turns.Count} {Plan?.Problem} {Guide} {Target?.Lat:0.00000} {Short} {Quiet} {ApproachFrom:0}");
     }
 
     public partial class MapView
@@ -46,6 +50,11 @@ namespace ArmaTakMap
             }
             if (h.Plan != null && h.Plan.Problem == null)
             {
+                if (h.ApproachFrom > 0)
+                {
+                    GeoMath.Destination(h.Plan.Release.Lat, h.Plan.Release.Lon, (h.Plan.RunIn + 180) % 360, h.ApproachFrom, out double fromLat, out double fromLon);
+                    Line(View.ToScreen(fromLat, fromLon), View.ToScreen(h.Plan.Release.Lat, h.Plan.Release.Lon), HaloColor, true);
+                }
                 foreach (var leg in h.Plan.Legs)
                     Line(View.ToScreen(leg.From.Lat, leg.From.Lon), View.ToScreen(leg.To.Lat, leg.To.Lon), HaloColor, false);
                 var r = View.ToScreen(h.Plan.Release.Lat, h.Plan.Release.Lon);
@@ -53,9 +62,10 @@ namespace ArmaTakMap
                 var diamond = new[] { new PointF(r.X, r.Y - s), new PointF(r.X + s, r.Y), new PointF(r.X, r.Y + s), new PointF(r.X - s, r.Y) };
                 using (var fill = new SolidBrush(HaloColor)) g.FillPolygon(fill, diamond);
                 using (var pen = new Pen(Color.Black, S(1.5f))) g.DrawPolygon(pen, diamond);
+                if (ScreenMode) _blocked.Add(new RectangleF(r.X - s, r.Y - s, s * 2, s * 2));   // no name over it
                 DrawLabel(g, "Release", r.X + S(12), r.Y - S(8), 255, 2);
             }
-            if (h.Guide != null && h.Target != null && me != null)
+            if ((h.Guide != null || h.Quiet) && h.Target != null && me != null)
                 Line(View.ToScreen(me.Event.Lat, me.Event.Lon), View.ToScreen(h.Target.Value.Lat, h.Target.Value.Lon), h.Short ? Color.Orange : Color.White, true);
             for (int i = 0; i < h.Turns.Count; i++)
             {
@@ -67,8 +77,9 @@ namespace ArmaTakMap
             float rad = S(11);
             using (var back = new Pen(Color.Black, S(4.5f))) { g.DrawEllipse(back, lz.X - rad, lz.Y - rad, rad * 2, rad * 2); g.DrawLine(back, lz.X - rad, lz.Y, lz.X + rad, lz.Y); g.DrawLine(back, lz.X, lz.Y - rad, lz.X, lz.Y + rad); }
             using (var pen = new Pen(HaloColor, S(2.2f))) { g.DrawEllipse(pen, lz.X - rad, lz.Y - rad, rad * 2, rad * 2); g.DrawLine(pen, lz.X - rad, lz.Y, lz.X + rad, lz.Y); g.DrawLine(pen, lz.X, lz.Y - rad, lz.X, lz.Y + rad); }
+            if (ScreenMode) _blocked.Add(new RectangleF(lz.X - rad, lz.Y - rad, rad * 2, rad * 2));
             DrawLabel(g, "LZ", lz.X + S(12), lz.Y + S(4), 255, 2);
-            if (h.Guide != null) DrawHaloGuide(g, h);
+            if (h.Guide != null && !h.Quiet) DrawHaloGuide(g, h);
             g.Restore(st);
         }
 

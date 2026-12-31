@@ -1011,6 +1011,7 @@ static partial class T
         LineOfSightTests.Run(Check);
         ViewshedTests.Run(Check);
         HaloTests.Run(Check);
+        JumpScreenTests.Run(Check);
         ScrubTests.Run(Check);
         MissionPaceTests.Run(Check);
         UnitSymbolTests.Run(Check);

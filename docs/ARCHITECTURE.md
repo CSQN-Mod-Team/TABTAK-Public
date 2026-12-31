@@ -45,6 +45,7 @@ TABTAK brings no map server, account or terrain heights. A plugin can (`provides
 | Line of sight | `LineOfSight` (the arithmetic), `LineOfSightUi` (the tool), `LineOfSightMap` (the line and the profile) |
 | Viewshed | `Viewshed` (the arithmetic), `ViewshedUi` (the tool), `ViewshedMap` (the shading) |
 | HALO/HAHO planner | `Halo` (the arithmetic), `HaloUi` (the tool and guidance), `MapHalo` (drawing) |
+| Jumpmaster screen (the screen on a parachute rig inside Arma) | `JumpScreen` (arithmetic and words), `JumpScreenUi` (from the plan), `MapJump` (drawing) |
 | Coordinates and grids | `Geo`, `MgrsGrid`, `GarsGrid`, `Magnetic` |
 | Symbols | `Symbols`, `UnitSymbol`, `UnitSymbolDraw`, `VehicleLabel`, `VehicleSigns`, `TacticalGraphics`, `TeamDots`, `Iconsets`, `ArmaIcons` |
 | In-game tablet and screens | `TabletHost`, `DockWatch`, `ZoomKeys`, `GameScreen`, `ExitAsk` |
