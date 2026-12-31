@@ -306,6 +306,14 @@ namespace ArmaTakMap
         Track _beforeManual;     // the own-position track the manual one covers
         string _uidBeforeManual;
 
+        DateTime _lastGpsAt;
+
+        /// <summary>Whether the latest own-position report from ArmaTAK says the Arma server sends us, and its age in seconds.</summary>
+        public (bool ServerSends, double Age) ServerTrack(DateTime now)
+        {
+            lock (_lock) return (_lastGps?.ServerSends == true, (now - _lastGpsAt).TotalSeconds);
+        }
+
         /// <summary>Own position from GPS in the last 10 seconds.</summary>
         public bool GpsLive
         {
@@ -376,6 +384,7 @@ namespace ArmaTakMap
         public void Apply(CotEvent ev, FeedRole source, bool fromServer = false)
         {
             if (ev == null || !CotParser.OnEarth(ev.Lat, ev.Lon)) return;   // NMEA and plugins come this way too
+            if (ServerTracking.IsServerLink(ev.Uid) || ServerTracking.IsServerLink(ev.DeleteTarget)) return;   // no user, not shown
             if (ev.Type == "y-a-t-s") { AppLog.Info("TAK Server account offered by ArmaTAK (" + source + ")"); TakServerAccount?.Invoke(ev); return; }
             if (ev.IsChat) { AppLog.Info($"Chat in: from {AppLog.Name(!string.IsNullOrEmpty(ev.ChatSender) ? ev.ChatSender : !string.IsNullOrEmpty(ev.Callsign) ? ev.Callsign : "?")}"); Chat.AddIncoming(ev); return; }
             if (ev.Type == "y-a-r-w" || ev.Type == "y-a-r-m") { WaveRelay.Apply(ev); return; } // Radios > WaveRelay (MPU-5)
@@ -390,6 +399,8 @@ namespace ArmaTakMap
                 if (ManualActive && source == FeedRole.Self && !ev.IsDelete) { EndManual(); _beforeManual = null; gpsBack = true; }
                 // The TAK Server can send our own report (or its removal) back to us: the manual position stays.
                 else if (ManualActive && (ev.Uid == SelfUid || ev.DeleteTarget == SelfUid)) return;
+                // And the Arma server's copy of our position reaches us through it: we know better where we are.
+                if (fromServer && SelfUid != null && (ev.Uid == SelfUid || ev.DeleteTarget == SelfUid)) return;
                 if (ev.IsDelete)
                 {
                     if (ev.DeleteTarget != null && _dcs.TryGetValue(ev.DeleteTarget, out var dcs))
@@ -466,7 +477,7 @@ namespace ArmaTakMap
                         t.Trail.Add(new GeoPoint(ev.Lat, ev.Lon));
                         if (t.Trail.Count > TrailLength) t.Trail.RemoveAt(0);
                     }
-                    if (source == FeedRole.Self) { SelfUid = ev.Uid; _lastGps = ev; }
+                    if (source == FeedRole.Self) { SelfUid = ev.Uid; _lastGps = ev; _lastGpsAt = now; }
                     if (source == FeedRole.Self && !string.IsNullOrEmpty(ev.World)) World = ev.World;
                     Version++;
                 }

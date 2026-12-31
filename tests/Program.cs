@@ -1015,6 +1015,7 @@ static partial class T
         MissionPaceTests.Run(Check);
         UnitSymbolTests.Run(Check);
         MissionRemovalTests.Run(Check);
+        ServerTrackingTests.Run(Check);
         try { TakStandIn.Run(Check); }
         catch (Exception ex) { Check(false, "TAK Server stand-in: " + ex); }
     }

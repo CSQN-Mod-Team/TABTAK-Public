@@ -81,6 +81,9 @@ namespace ArmaTakMap
         /// <summary>Flown by someone in DCS World: the jet's own report, or the stand-in ArmaTAK flies for it (uid "DCS-...").</summary>
         public bool IsDcsAircraft => Affiliation != '\0' && (FromDcs || (FromArmaTak && Uid.StartsWith("DCS-", StringComparison.Ordinal)));
         public CotEvent Copy() => (CotEvent)MemberwiseClone();
+        /// <summary>&lt;__armatak_track by="server"/&gt; on our own position: the Arma server sends it to the TAK Server
+        /// (<see cref="ServerTracking"/>).</summary>
+        public bool ServerSends;
         /// <summary>A TAK user's own position they entered by hand instead of getting it from GPS: &lt;takv&gt; with
         /// &lt;precisionlocation geopointsrc="USER"/&gt;. It is still a user, so it goes stale like one.</summary>
         public bool ManualFix;
@@ -301,6 +304,7 @@ namespace ArmaTakMap
                                && string.Equals((string)det.Element("precisionlocation")?.Attribute("geopointsrc"), "USER", StringComparison.OrdinalIgnoreCase);
                 var r = det.Element("remarks");
                 if (r != null) { ev.Remarks = r.Value.Trim(); ev.RemarksSource = (string)r.Attribute("source"); }
+                ev.ServerSends = (string)det.Element("__armatak_track")?.Attribute("by") == "server";
                 var at = det.Element("__armatak");
                 if (at != null)
                 {

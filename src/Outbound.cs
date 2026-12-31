@@ -180,14 +180,15 @@ namespace ArmaTakMap
         /// <summary>
         /// Tells ArmaTAK whether this tablet is on a TAK Server (y-a-t-l). While it is, ArmaTAK's in-Arma chat and
         /// marker relays leave out messages between two players who are both on the TAK Server: it carries them.
+        /// <paramref name="serverPosition"/>: we have stopped our position reports, so the Arma server is to send us.
         /// </summary>
-        public static string TakLinkStatus(bool linked, string selfUid)
+        public static string TakLinkStatus(bool linked, string selfUid, bool serverPosition = false)
         {
             var now = DateTime.UtcNow;
             return "<?xml version=\"1.0\" encoding=\"UTF-8\"?>" +
                 $"<event version=\"2.0\" uid=\"TABTAK-TAKLINK\" type=\"y-a-t-l\" time=\"{T(now)}\" start=\"{T(now)}\" stale=\"{T(now.AddSeconds(90))}\" how=\"m-g\">" +
                 "<point lat=\"0\" lon=\"0\" hae=\"9999999.0\" ce=\"9999999.0\" le=\"9999999.0\"/>" +
-                $"<detail><__takserver linked=\"{(linked ? "true" : "false")}\" uid=\"{X(selfUid ?? "")}\"/><__tabtak/></detail></event>";
+                $"<detail><__takserver linked=\"{(linked ? "true" : "false")}\" uid=\"{X(selfUid ?? "")}\"{(linked && serverPosition ? " position=\"server\"" : "")}/><__tabtak/></detail></event>";
         }
 
         static readonly System.Text.RegularExpressions.Regex Attr = new System.Text.RegularExpressions.Regex("\\b(type|uid|callsign)=\"([^\"]{0,80})\"");
