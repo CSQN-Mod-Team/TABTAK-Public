@@ -1,4 +1,4 @@
-# TABTAK (v0.14.0)
+# TABTAK (v0.15.0)
 
 A small Windows Cursor-on-Target (CoT) map client for Arma 3. It listens for the CoT that the
 **ArmaTAK** mod sends and draws it on a map, and it runs as an app inside **Rabbit Field Tablet**.
@@ -29,6 +29,8 @@ A small Windows Cursor-on-Target (CoT) map client for Arma 3. It listens for the
 - Maps come from a plugin or your own files. A plugin's map server is kept in step by itself (Maps → Map server), and
   a tool keeps the same maps in one data package on a TAK Server for ATAK and WinTAK users.
 - **Routes** (draw, share and follow them, along the Arma roads if you like) and the TAK Server's ExCheck **Checklists**.
+- **Line of sight** and **Viewshed**: what can be seen over the ground, from the terrain heights.
+- **HALO/HAHO** planner: release point for the wind, headings under canopy, and guidance on the way down.
 - **My symbol**, team dot colours by callsign, and role symbols with a type label for vehicles (these need ArmaTAK
   1.9.0), and a chat **Message sound**.
 - Layer filter, plugins for other modders (see `sdk/`; a plugin can also bring maps, elevation and a TAK Server account; drag its zip onto TABTAK to install it), ATAK-format icon packs, Report a bug, and updates from inside the app.

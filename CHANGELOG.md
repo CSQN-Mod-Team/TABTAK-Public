@@ -3,6 +3,21 @@
 What changed in each TABTAK version, newest first. Downloads are on the
 [Releases page](https://github.com/CSQN-Mod-Team/TABTAK-Public/releases). Add a section here with every version bump.
 
+## 0.15.0 (2027-01-01)
+
+- **The Arma server sends your position.** In a mission, your position on the TAK Server can now come from the Arma
+  server, and TABTAK stops sending its own. It starts again by itself when the Arma server stops covering you, the
+  mission ends or you set your position by hand. The TAK Server page says when the Arma server is sending it. Needs
+  ArmaTAK 1.10.0 on the Arma server; with an older one nothing changes.
+- **Line of sight.** A new tool that tells you whether one spot can see another over the ground, with a height profile
+  of the ground between them.
+- **Viewshed.** A new tool that shades the ground that can be seen from your position, a contact, a marker or any spot,
+  for the heights and range you choose. **Viewshed from here** is in the long-press menu too.
+- **HALO/HAHO planner.** A new tool: tap where you want to land, choose HAHO or HALO and your heights, and it shows the
+  release point for the wind and the headings to hold under canopy, with optional turn points. **Guide me** then follows
+  you down: heading, distance and whether your height will do. The wind comes from ArmaTAK 1.10.0, or type it in.
+  **Send as a route** shares the plan.
+
 ## 0.14.0 (2026-12-30)
 
 - **Driving routes.** While drawing a route, **Follow roads (driving)** lays it along the Arma roads between the points

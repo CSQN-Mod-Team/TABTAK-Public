@@ -102,6 +102,9 @@ code { font: 9.5pt "DejaVu Sans Mono", monospace; background: #f1f1f1; padding: 
 <tr><td class="b">MGRS grid</td><td>Turns MGRS grid lines on or off: every 100 km, 10 km, 1 km or 100 m as you zoom, labelled at the edges. See <i>MGRS grid and Go to</i>. On or off is remembered.</td></tr>
 <tr><td class="b">GARS grid</td><td>Turns GARS grid lines on or off, in place of the MGRS ones. See <i>GARS grid</i>. On or off is remembered.</td></tr>
 <tr><td class="b">Go to</td><td>Type a grid, a lat/lon, a callsign or a marker name; the map goes there. See <i>MGRS grid and Go to</i>.</td></tr>
+<tr><td class="b">Line of sight</td><td>Whether one spot can see another over the ground, with a height profile. See <i>Line of sight and Viewshed</i>.</td></tr>
+<tr><td class="b">Viewshed</td><td>Shades the ground that can be seen from a spot. See <i>Line of sight and Viewshed</i>.</td></tr>
+<tr><td class="b">HALO/HAHO</td><td>Plans a jump: where to leave the aircraft for the wind, and the headings to hold under canopy. See <i>HALO/HAHO planner</i>.</td></tr>
 <tr><td class="b">Labels</td><td>Turns callsign and marker names on or off. Labels that would overlap are moved or hidden, so your own label always wins.</td></tr>
 <tr><td class="b">Trails</td><td>Turns the breadcrumb trail behind moving contacts on or off.</td></tr>
 <tr><td class="b">Layer filter</td><td>Shows or hides kinds of map content: sides, players, AI, markers, drawings, Arma map markers, other mods' markers, SPIs, trails, labels and plugin layers. The tile is green while anything is hidden. See <i>Layer filter</i>.</td></tr>
@@ -324,6 +327,23 @@ code { font: 9.5pt "DejaVu Sans Mono", monospace; background: #f1f1f1; padding: 
 <li><b>Follow route</b> leads you from point to point and goes on to the next one when you get there. <b>Follow backwards</b> starts at the other end. <b>Previous point</b>, <b>Next point</b> and <b>Go to this point next</b> change where you are in it; <b>Stop following</b> ends it.</li>
 </ul>
 
+<h2>Line of sight and Viewshed</h2>
+<p>Both are in the ≡ menu and work from the terrain heights TABTAK has loaded. Buildings and trees are not in them. They are on your map only: nothing is sent.</p>
+<ul>
+<li><b>Line of sight</b>: pick where you look from (<b>My position</b> or <b>Pick on the map…</b>) and what you want to see. The line is green where the ground can be seen and red where it can't, and the page shows the ground between the two with the height the far end would need. <b>Height</b> sets how far above the ground each end is; <b>Swap ends</b> turns it round. Press and hold on the map and pick <b>Line of sight to here</b> to start from yourself.</li>
+<li><b>Viewshed</b>: pick a spot, your own position, or press and hold on the map, a contact or a marker and pick <b>Viewshed from here</b>. Green ground can be seen, grey has no heights. Set the height you look from, the height you look for and the <b>Range</b>, 500 m to 20 km. It follows the spot as it moves.</li>
+</ul>
+
+<h2>HALO/HAHO planner</h2>
+<p>≡ menu &gt; <b>HALO/HAHO</b>, then tap the map where you want to land.</p>
+<ul>
+<li>Choose <b>HAHO</b> or <b>HALO</b> and set the exit height, and for HALO the height the canopy opens. The page gives the release point, its grid, the run-in and the heading to hold under canopy; <b>Show the release point</b> moves the map there.</li>
+<li><b>Wind</b> comes from ArmaTAK 1.10.0 while you are in a mission, or type it in. <b>Turn points</b> and the run-in are optional.</li>
+<li><b>Guide me</b> follows your own position: to the release point, down to the opening height, then the heading, the distance and how much height you have to spare or are short of.</li>
+<li><b>Canopy</b> sets how fast it flies and sinks. The figures it starts with are a starting point: check them in your mission.</li>
+<li><b>Send as a route</b> shares the plan with your side. Nothing else is sent.</li>
+</ul>
+
 <h2>Checklists</h2>
 <div class="two">
 <div class="fig"><img src="{{SHOTS}}/checklists-crop.png"></div>
@@ -534,6 +554,7 @@ code { font: 9.5pt "DejaVu Sans Mono", monospace; background: #f1f1f1; padding: 
 <p><b>Built in (plan without Arma):</b> TABTAK can carry a built-in BLUFOR account (a client certificate, no password). When it is not fed by an Arma mission, it connects with it by itself at start, so you can plan on the BLUFOR map (markers, drawings, chat, the BLUFOR Data Sync mission) without joining the Arma server. When you join a mission, the account ArmaTAK gives your slot takes over; a minute or two after you leave, TABTAK goes back to the built-in one. If the mission gives no account, TABTAK goes back to it after 90 seconds and says so (v0.9.51); if one comes later, TABTAK switches to it. This account is BLUFOR's: on another side, set <b>Use it</b> to <i>never</i>. <b>Use it</b> switches between <i>when Arma gives none</i> (default), <i>always</i> (the same, without the 90 seconds) and <i>never</i>. A <code>tabtak-tak.p12</code> (and <code>tabtak-tak.txt</code>) beside TABTAK.exe replaces the built-in account. A plugin can bring this account too (v0.9.39): turn the plugin on and the page names it.</p>
 <p><b>By hand:</b> type the server, the streaming port (8089) and enrollment port (8446), your username and password, and press <b>Connect</b>. TABTAK enrolls for a client certificate, like ATAK's <i>Enroll for client certificate</i>, and keeps it for next time. <b>Forget</b> clears what you typed. The account from Arma wins when there is one, then the typed one, then the built-in one.</p>
 <p>While connected, your position, markers, drawings and chat go to the TAK Server, which shares them with Arma and everyone else. That ends when TABTAK exits, so during a mission it asks first: <b>Keep running</b> puts it on the taskbar, still connected. <b>Turn TAK Server link off</b> sends everything to ArmaTAK again.</p>
+<p><b>Position sent by the Arma server:</b> with ArmaTAK 1.10.0 on the Arma server, the server can send your position to the TAK Server, and TABTAK stops sending its own. It starts again by itself when the Arma server stops covering you, the mission ends or you set your position by hand.</p>
 <p><b>Mission graphics:</b> TABTAK joins your side's Data Sync mission by itself, so markers and drawings made before you joined are on your map, and the ones you make are kept for people who join later. The status lines name the missions and how many items they hold.</p></div></div>
 <div class="two">
 <div class="fig"><img src="{{SHOTS}}/tak-warning-crop.png"></div>
