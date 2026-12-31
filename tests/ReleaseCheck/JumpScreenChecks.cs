@@ -15,6 +15,7 @@ static partial class Program
     static void JumpScreenChecks()
     {
         const string area = "jumpscreen";
+        const int Hidden = 82;   // pixels of 1024 the rig's screen does not show, at each side
         const double lat0 = 39.8500, lon0 = 25.2050;
         Call(Form, "ClosePanel"); Pump(100);
         Call(Form, "ClearHalo");
@@ -76,23 +77,24 @@ static partial class Program
         }
         bool Is(string status, JumpTone tone) => V().JumpStatus == status && V().Jump?.Tone == tone;
         bool Says(string text) => string.Join(" ", V().JumpTexts.Select(t => t.Text)).Contains(text);   // a long line may be in two
-        // Every text inside the picture, none over another, the panel's inside the panel; names of the map beside it.
+        // Every text and name where the rig's screen shows it, none over another, the panel's inside the panel.
         bool Tidy()
         {
-            var texts = V().JumpTexts; var all = new RectangleF(0, 0, 1024, 512);
+            var texts = V().JumpTexts; var all = RectangleF.FromLTRB(Hidden, 0, 1024 - Hidden, 512);
             return texts.Count > 0 && texts.All(t => all.Contains(t.Rect)) && V().PaintErrors == 0
                 && texts.All(a => texts.Count(b => a.Rect.IntersectsWith(b.Rect)) == 1)
                 && texts.All(t => t.Rect.Left >= V().JumpPanelRect.Right || t.Rect.Right <= V().JumpPanelRect.Right)
-                && V().ScreenNames.All(n => !n.Rect.IntersectsWith(V().JumpPanelRect))
+                && V().ScreenNames.All(n => all.Contains(n.Rect) && !n.Rect.IntersectsWith(V().JumpPanelRect))
                 && V().ScreenButtons.Count == 0 && V().ScreenStrip.Count == 0;
         }
         bool InMap(double lat, double lon)
         {
             var p = V().View.ToScreen(lat, lon);
-            return p.X > V().JumpPanelRect.Right && p.X < 1024 && p.Y > 0 && p.Y < 512;
+            return p.X > V().JumpPanelRect.Right && p.X < 1024 - Hidden && p.Y > 0 && p.Y < 512;
         }
         bool Fits() => V().Jump.Fit.All(p => InMap(p.Lat, p.Lon)) && InMap(Store.Self.Event.Lat, Store.Self.Event.Lon);
         float Capital() => V().JumpTexts[0].Rect.Height / (512f / 220);
+        bool Green(Bitmap b, int x, int y) { var c = b.GetPixel(x, y); return c.G > 150 && c.R < 80 && c.B < 130; }
         void State(string name, string what, Func<bool> test)
         {
             Check(area, what + ": " + string.Join(" / ", V().JumpTexts.Select(t => t.Text)), () => test() && Tidy());
@@ -117,11 +119,11 @@ static partial class Program
             State("ready", "on the ground", () => Is("READY", JumpTone.Neutral) && Says("km") && Says("Exit 20,000 ft") && Says("Run in 090°") && Fits() && Capital() >= 24);
             Check(area, "the plan is worked out without Guide me, and the window is left alone", () => Map.HaloLabel == "" && !(bool)Get("_haloGuiding")
                 && (Map.View.CenterLat, Map.View.CenterLon, Map.View.Zoom) == windowView);
-            Check(area, "the panel is the left 42 % of the picture", () => Math.Abs(V().JumpPanelRect.Width - 430) <= 1 && V().JumpPanelRect.Height == 512);
+            Check(area, "the panel is the left 42 % of what the rig shows", () => Math.Abs(V().JumpPanelRect.Width - (Hidden + 0.42f * (1024 - 2 * Hidden))) <= 1 && V().JumpPanelRect.Height == 512);
 
             Me(120, releaseEast - 6000, 6096, 87, 80);
             Look();
-            State("runin", "run in, with distance and countdown", () => Is("RUN IN", JumpTone.Neutral) && (Says("5.99 km") || Says("6.00 km")) && Says("75 s") && Says("right") && Says("Track 087°, want 090°") && Says("/ 20,000 ft") && Fits());
+            State("runin", "run in, with distance and countdown", () => Is("RUN IN", JumpTone.Neutral) && (Says("5.99 km") || Says("6.00 km")) && Says("75 s") && Says("right") && Says("Track 087°\u2192090°") && Says("At 20,000 ft") && Fits());
 
             Me(0, releaseEast - 1500, 6096, 90, 80);
             Look();
@@ -129,11 +131,11 @@ static partial class Program
 
             Me(100, releaseEast, 6096, 90, 80);
             Look();
-            State("go", "GO at the release point", () => Is("GO", JumpTone.Go) && Says("At the release point") && Says("under canopy") && Fits() && Capital() >= 24);
+            State("go", "GO at the release point", () => Is("GO", JumpTone.Go) && Says("At release") && Says("Hold 09") && Fits() && Capital() >= 24);
             Check(area, "GO has a green border round the whole picture", () =>
             {
                 using (var b = Picture())
-                    return new[] { new Point(2, 256), new Point(1021, 256), new Point(700, 2), new Point(700, 509) }.All(p => { var c = b.GetPixel(p.X, p.Y); return c.G > 150 && c.R < 80 && c.B < 130; });
+                    return new[] { new Point(2, 256), new Point(Hidden + 8, 300), new Point(1021, 256), new Point(1023 - Hidden - 8, 256), new Point(700, 2), new Point(700, 509) }.All(p => Green(b, p.X, p.Y));
             });
             uint ring = mem.Read(GameScreen.WriteAt); var seen = (V().View.CenterLat, V().View.CenterLon, V().View.Zoom);
             foreach (var (kind, a, b) in new[] { (1, 50000, 30000), (2, 4, 0), (1, 3000, 9000) })
@@ -170,10 +172,10 @@ static partial class Program
             View(3);
             Me(0, -900, 600);
             Look();
-            State("canopy", "under canopy, with height in hand", () => Is("HOLD 090°T", JumpTone.Go) && Says("+3") && Says("Makes it") && Says("To LZ") && Says("Wind from 270°T 6 kt") && Fits() && Capital() >= 20);
+            State("canopy", "under canopy, with height in hand", () => Is("HOLD 090°T", JumpTone.Go) && Says("+3") && Says("Makes it") && Says("To LZ") && Says("1,968 ft") && !Says("Wind") && Fits() && Capital() >= 20);
             Me(100, 800, 600);
             Look();
-            State("short", "under canopy, short", () => V().JumpStatus.StartsWith("HOLD ") && V().Jump.Tone == JumpTone.Bad && Says("SHORT by") && Fits());
+            State("short", "under canopy, short", () => V().JumpStatus.StartsWith("HOLD ") && V().Jump.Tone == JumpTone.Bad && Says("SHORT") && Fits());
             Me(20, 20, 80);
             Look();
             State("landing", "over the landing point", () => Is("LAND INTO WIND", JumpTone.Wait) && Says("270°T") && Fits() && V().View.Zoom <= 17);

@@ -136,7 +136,7 @@ namespace ArmaTakMap
                     {
                         v.Status = "GO"; v.Tone = JumpTone.Go;
                         v.Lines.Add("In reach");
-                        v.Lines.Add("Hold " + Brg(hover.Heading) + " under canopy");
+                        v.Lines.Add("Hold " + Brg(hover.Heading));
                         return;
                     }
                 }
@@ -162,8 +162,8 @@ namespace ArmaTakMap
             if (there && reach)
             {
                 v.Status = "GO"; v.Tone = JumpTone.Go;
-                v.Lines.Add(along > -20 ? "At the release point" : "Past by " + GeoMath.FormatDistance(-along));
-                v.Lines.Add("Hold " + Brg(guide.Heading) + " under canopy");
+                v.Lines.Add(along > -20 ? "At release" : "Past by " + GeoMath.FormatDistance(-along));
+                v.Lines.Add("Hold " + Brg(guide.Heading));
             }
             else if (running && along <= 0)
             {
@@ -180,14 +180,14 @@ namespace ArmaTakMap
                 v.Big1 = Km(along);
                 v.Big2 = seconds < 100 ? seconds + " s" : (seconds / 60) + ":" + (seconds % 60).ToString("00");
                 v.Lines.Add(Math.Abs(across) <= OnLine ? "On line" : "Line " + GeoMath.FormatDistance(Math.Abs(across)) + (across > 0 ? " right" : " left"));
-                v.Lines.Add("Track " + Bare(Brg(me.Course)) + ", want " + Bare(Brg(plan.RunIn)));
-                if (!double.IsNaN(above)) v.Lines.Add(Heights(above, input.ExitAbove));
+                v.Lines.Add("Track " + Bare(Brg(me.Course)) + "\u2192" + Bare(Brg(plan.RunIn)));   // flown \u2192 wanted
+                if (!double.IsNaN(above)) v.Lines.Add("At " + Units.Ft(above));
             }
             else
             {
                 ToRelease("TO RELEASE");
                 v.Lines.Add("Run in " + Brg(plan.RunIn));
-                if (!double.IsNaN(above)) v.Lines.Add(Heights(above, input.ExitAbove));
+                if (!double.IsNaN(above)) v.Lines.Add("At " + Units.Ft(above));
             }
         }
 
@@ -210,14 +210,14 @@ namespace ArmaTakMap
             bool last = next == points.Count - 1, known = !double.IsNaN(above);
             string Brg(double b) => Bearings.Format(b, me.Lat, me.Lon);
             string to = last ? "To LZ" : "To turn " + (next + 1);   // as the map labels them; short enough for one line
-            string wind = input.WindSpeed * KnotsPerMs < 0.5 ? "No wind" : "Wind from " + Brg(input.WindFrom) + " "
-                + (input.WindSpeed * KnotsPerMs).ToString("0", CultureInfo.InvariantCulture) + " kt";
+            bool calm = input.WindSpeed * KnotsPerMs < 0.5;
+            string knots = (input.WindSpeed * KnotsPerMs).ToString("0", CultureInfo.InvariantCulture) + " kt";
 
             if (last && guide.Distance < Landing)
             {
                 v.Status = "LAND INTO WIND"; v.Tone = JumpTone.Wait;
-                if (wind != "No wind") v.Big1 = Brg(input.WindFrom);
-                v.Lines.Add(wind);
+                if (!calm) v.Big1 = Brg(input.WindFrom);
+                v.Lines.Add(calm ? "No wind" : "Wind " + knots);
                 v.Lines.Add(known ? to + " \u00b7 " + Units.Ft(above) : "Height unknown");
                 return;
             }
@@ -226,7 +226,7 @@ namespace ArmaTakMap
             {
                 v.Status = "WIND TOO STRONG"; v.Tone = JumpTone.Bad; v.Short = true;
                 v.Lines.Add(to);
-                v.Lines.Add(wind);
+                v.Lines.Add("Wind " + Brg(input.WindFrom) + " " + knots);   // why it can't be held
                 return;
             }
             v.Status = "HOLD " + Brg(guide.Heading);
@@ -241,10 +241,9 @@ namespace ArmaTakMap
                 v.Tone = v.Short ? JumpTone.Bad : JumpTone.Go;
                 double feet = Math.Round(Units.Feet(guide.Spare));
                 v.Big2 = feet.ToString("+#,0;-#,0;0", CultureInfo.InvariantCulture) + " ft";
-                v.Lines.Add(v.Short ? "SHORT by " + Units.Ft(-guide.Spare) : "Makes it");
+                v.Lines.Add(v.Short ? "SHORT" : "Makes it");   // by how much is the large figure
                 v.Lines.Add(to + " \u00b7 " + Units.Ft(above));
             }
-            v.Lines.Add(wind);
         }
 
         /// <summary>The map leads to the next point, with the landing point in view.</summary>
@@ -257,8 +256,6 @@ namespace ArmaTakMap
 
         /// <summary>A distance to a point of the jump, in kilometres however short (offsets from the line stay in metres).</summary>
         static string Km(double metres) => (metres / 1000).ToString(metres < 9995 ? "0.00" : "0.0", CultureInfo.InvariantCulture) + " km";
-
-        static string Heights(double above, double exit) => Units.Feet(above).ToString("#,0", CultureInfo.InvariantCulture) + " / " + Units.Ft(exit);
 
         /// <summary>A shown bearing without its T or M, for a line that holds two.</summary>
         static string Bare(string bearing) => bearing.Replace(" mils T", "").Replace(" mils M", "").TrimEnd('T', 'M');

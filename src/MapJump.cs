@@ -27,8 +27,13 @@ namespace ArmaTakMap
         public string JumpStatus { get; private set; } = "";
 
         const float JumpPanelShare = 0.42f, JumpZoomMost = 17, JumpZoomLeast = 8;
+        /// <summary>The rig's screen hides about 7.5 % of the picture's width at each side: nothing to be read goes
+        /// within this share of an edge. Colours and the map still run to the edges.</summary>
+        public const float JumpHidden = 0.08f;
 
-        float JumpPanelWidth => (float)Math.Round(VW * JumpPanelShare);
+        float JumpInset => (float)Math.Ceiling(VW * JumpHidden);
+        /// <summary>The panel's right edge: its share of what can be seen, after the hidden strip.</summary>
+        float JumpPanelWidth => (float)Math.Round(JumpInset + (VW - 2 * JumpInset) * JumpPanelShare);
         bool JumpAlert => AlertBanners != null && AlertBanners.Count > 0 && !NoNames;
 
         /// <summary>North up, with yourself and the jump's points in the map beside the panel.</summary>
@@ -38,8 +43,8 @@ namespace ArmaTakMap
             var me = tracks.FirstOrDefault(t => t.Event.Uid == Store?.SelfUid);
             if (me != null) points.Add(new GeoPoint(me.Event.Lat, me.Event.Lon));
             if (points.Count == 0) return;
-            var region = RectangleF.FromLTRB(JumpPanelWidth, 0, VW, Height - (JumpAlert ? S(22) : 0));
-            var room = RectangleF.Inflate(region, -S(24), -S(22));
+            var region = RectangleF.FromLTRB(JumpPanelWidth, 0, VW - JumpInset, Height - (JumpAlert ? S(22) : 0));
+            var room = RectangleF.Inflate(region, -S(20), -S(22));
 
             double n = points.Max(p => p.Lat), s = points.Min(p => p.Lat), e = points.Max(p => p.Lon), w = points.Min(p => p.Lon);
             WebMercator.ToPixel(n, w, 0, out double x0, out double y0);
@@ -64,7 +69,9 @@ namespace ArmaTakMap
             var alert = JumpAlert ? RectangleF.FromLTRB(panel.Right, Height - S(22), VW, Height) : RectangleF.Empty;
             var border = jump.Tone == JumpTone.Go ? S(7) : 0;
 
+            float inset = JumpInset;
             _blocked.Add(panel);
+            _blocked.Add(new RectangleF(VW - inset, 0, inset, Height));   // no name where it can't be read
             if (!alert.IsEmpty) _blocked.Add(alert);
             PlaceNames(g, me);
 
@@ -72,7 +79,9 @@ namespace ArmaTakMap
             g.SmoothingMode = SmoothingMode.AntiAlias;
             using (var bg = new SolidBrush(Color.FromArgb(10, 12, 16))) g.FillRectangle(bg, panel);
 
-            float pad = Math.Max(S(6), border + S(2)), width = panel.Width - pad * 2;
+            // The panel's words: from the hidden strip (and the border) to its right edge.
+            float left = inset + (border > 0 ? border + S(1) : S(2)), width = panel.Right - S(4) - left;
+            float pad = Math.Max(S(5), border + S(2));   // from the top and bottom
             var lines = JumpLines(jump.Lines, width);
             float lineHeight = S(22), linesHeight = lines.Count * lineHeight;
             var bigs = new[] { jump.Big1, jump.Big2 }.Where(b => !string.IsNullOrEmpty(b)).ToList();
@@ -87,14 +96,14 @@ namespace ArmaTakMap
                 default: fill = Color.FromArgb(34, 56, 84); ink = Color.White; break;
             }
             using (var b = new SolidBrush(fill)) g.FillRectangle(b, panel.Left, 0, panel.Width, top);
-            JumpStatusText(g, jump.Status, RectangleF.FromLTRB(pad, pad, pad + width, top - S(5)), ink);
+            JumpStatusText(g, jump.Status, RectangleF.FromLTRB(left, pad, left + width, top - S(4)), ink);
 
             float y = top + S(2), bottom = Height - linesHeight - pad;
             for (int i = 0; i < bigs.Count; i++)
             {
                 float h = (bottom - y) / (bigs.Count - i);
                 var colour = jump.Tone == JumpTone.Bad && jump.Short && i == 1 ? Color.FromArgb(255, 105, 95) : Color.White;
-                JumpText(g, bigs[i], new RectangleF(pad, y + S(2), width, h - S(4)), S(58), colour);
+                JumpText(g, bigs[i], new RectangleF(left, y + S(1), width, h - S(2)), S(58), colour);
                 y += h;
             }
             y = Height - linesHeight - pad;
@@ -102,7 +111,7 @@ namespace ArmaTakMap
             {
                 var colour = i > 0 || bigs.Count == 0 ? Color.FromArgb(225, 230, 236)
                     : jump.Tone == JumpTone.Bad ? Color.FromArgb(255, 105, 95) : jump.Tone == JumpTone.Go ? Color.FromArgb(80, 230, 120) : Color.White;
-                JumpText(g, lines[i], new RectangleF(pad, y, width, lineHeight), S(19), colour, false);
+                JumpText(g, lines[i], new RectangleF(left, y, width, lineHeight), S(19), colour, false);
             }
             using (var pen = new Pen(Color.FromArgb(200, 0, 0, 0), S(2))) g.DrawLine(pen, panel.Right, 0, panel.Right, Height);
 
@@ -114,12 +123,16 @@ namespace ArmaTakMap
                 if (first.Own) what = what.Contains("NOT SENT") ? what.Split('·')[0].Trim() + " · NOT SENT" : what.Split('·')[0].Trim();
                 if (AlertBanners.Count > 1) what = "(" + AlertBanners.Count + ") " + what;
                 using (var b = new SolidBrush(Color.FromArgb(245, AlertRed))) g.FillRectangle(b, alert);
-                var box = RectangleF.FromLTRB(alert.Left + S(6), alert.Top + S(2), alert.Right - Math.Max(S(6), border), alert.Bottom - Math.Max(S(2), border));
+                var box = RectangleF.FromLTRB(alert.Left + S(4), alert.Top + S(2), VW - inset - border - S(2), alert.Bottom - Math.Max(S(2), border));
                 while (what.Length > 2 && JumpSize(what, box.Size, S(15)) < S(12)) what = what.TrimEnd('…').Substring(0, what.TrimEnd('…').Length - 1).TrimEnd() + "…";
                 JumpText(g, what, box, S(15), Color.White, false);
             }
             if (border > 0)
-                using (var pen = new Pen(fill, border)) g.DrawRectangle(pen, border / 2, border / 2, VW - border, Height - border);
+                using (var b = new SolidBrush(fill))
+                {   // at the sides it reaches in past the hidden strips
+                    g.FillRectangle(b, 0, 0, VW, border); g.FillRectangle(b, 0, Height - border, VW, border);
+                    g.FillRectangle(b, 0, 0, inset + border, Height); g.FillRectangle(b, VW - inset - border, 0, inset + border, Height);
+                }
             g.Restore(st);
             Darken(g, Light == 0 ? 0 : Light == 1 ? 20 : 45);
         }

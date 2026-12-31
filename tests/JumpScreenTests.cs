@@ -50,14 +50,14 @@ static class JumpScreenTests
         check(v.Status == "READY" && v.Big1.EndsWith("km") && v.Big2.EndsWith("°T") && v.Lines.SequenceEqual(new[] { "Exit 20,000 ft", "Run in 090°T" }), "jump: on the ground: " + Text(v));
 
         v = Make(At(-300, 0, speed: 0));
-        check(v.Status == "GO" && v.Tone == JumpTone.Go && v.Lines.SequenceEqual(new[] { "In reach", "Hold 090°T under canopy" }) && v.Big1 == null, "jump: a helicopter hovering high, with the landing point in reach, is GO: " + Text(v));
+        check(v.Status == "GO" && v.Tone == JumpTone.Go && v.Lines.SequenceEqual(new[] { "In reach", "Hold 090°T" }) && v.Big1 == null, "jump: a helicopter hovering high, with the landing point in reach, is GO: " + Text(v));
         check(Make(At(-300, 0, speed: 0), above: 0).Status == "READY", "jump: on the ground in the same place is not");
         check(Make(At(-300, 0, speed: 0), above: double.NaN).Status == "READY", "jump: nor with the height unknown");
         check(Make(At(-4000, 0, speed: 0)).Status == "READY", "jump: nor hovering out of reach");
 
         v = Make(At(8000, 120));
         check(v.Status == "RUN IN" && v.Tone == JumpTone.Neutral && v.Big1 == "8.00 km" && v.Big2 == "1:40", "jump: run in, distance and countdown: " + Text(v));
-        check(Aside(v.Lines[0], 120, "right") && v.Lines.Skip(1).SequenceEqual(new[] { "Track 090°, want 090°", "20,000 / 20,000 ft" }), "jump: the line is to the right: " + Text(v));
+        check(Aside(v.Lines[0], 120, "right") && v.Lines.Skip(1).SequenceEqual(new[] { "Track 090°\u2192090°", "At 20,000 ft" }), "jump: the line is to the right: " + Text(v));
         check(Make(At(15000, 0)).Big1 == "15.0 km", "jump: one decimal from 10 km up");
         v = Make(At(4000, -200));
         check(v.Big2 == "50 s" && Aside(v.Lines[0], 200, "left"), "jump: seconds under 100, the line to the left: " + Text(v));
@@ -72,10 +72,10 @@ static class JumpScreenTests
                 check(v.Status == "GO" && v.Tone == JumpTone.Go, $"jump: {(haho ? "HAHO" : "HALO")}, {off} m off the line at the release point is GO: " + Text(v));
             }
         v = Make(At(30, 0));
-        check(v.Status == "GO" && v.Lines[0] == "At the release point" && v.Big1 == null && v.Big2 == null, "jump: half a second early is GO: " + Text(v));
+        check(v.Status == "GO" && v.Lines[0] == "At release" && v.Big1 == null && v.Big2 == null, "jump: half a second early is GO: " + Text(v));
         check(Make(At(100, 0)).Status == "STAND BY", "jump: more than that is not");
         v = Make(At(-300, 0));
-        check(v.Status == "GO" && v.Lines[0] == "Past by 300 m" && v.Lines[1] == "Hold 090°T under canopy", "jump: past it and still in reach: " + Text(v));
+        check(v.Status == "GO" && v.Lines[0] == "Past by 300 m" && v.Lines[1] == "Hold 090°T", "jump: past it and still in reach: " + Text(v));
         v = Make(At(-4000, 0));
         check(v.Status == "NO GO" && v.Tone == JumpTone.Bad && v.Lines[0] == "Go round" && v.Lines[1] == "Past by 4.00 km", "jump: past it and out of reach: " + Text(v));
         check(Make(At(0, 0), above: 500).Status != "GO", "jump: no GO far below the planned height");
@@ -93,9 +93,9 @@ static class JumpScreenTests
 
         v = Make(Near(270, 900), JumpState.Canopy, 600);
         check(v.Status == "HOLD 090°T" && v.Tone == JumpTone.Go && v.Big1 == "0.90 km" && v.Big2 == "+369 ft", "jump: under canopy: " + Text(v));
-        check(v.Lines.SequenceEqual(new[] { "Makes it", "To LZ · 1,969 ft", "Wind from 270°T 6 kt" }), "jump: and its lines: " + Text(v));
+        check(v.Lines.SequenceEqual(new[] { "Makes it", "To LZ · 1,969 ft" }), "jump: and its lines: " + Text(v));
         v = Make(Near(90, 800), JumpState.Canopy, 600);
-        check(v.Tone == JumpTone.Bad && v.Big2.StartsWith("-") && v.Lines[0].StartsWith("SHORT by ") && v.Short, "jump: short: " + Text(v));
+        check(v.Tone == JumpTone.Bad && v.Big2.StartsWith("-") && v.Lines[0] == "SHORT" && v.Short, "jump: short: " + Text(v));
         v = Make(Near(90, 800), JumpState.Canopy, double.NaN);
         check(v.Status == "HOLD 270°T" && v.Big1 == "0.80 km" && v.Big2 == null && v.Lines[0] == "Height unknown", "jump: height unknown: " + Text(v));
         var windy = Input(); windy.WindSpeed = 8;
@@ -118,7 +118,7 @@ static class JumpScreenTests
         {
             next = 0;
             v = Make(Near(270, 900), JumpState.Canopy, 600);
-            check(v.Status == "HOLD 1600 mils T" && Make(At(8000, 0)).Lines[1] == "Track 1600, want 1600", "jump: in mils: " + Text(v));
+            check(v.Status == "HOLD 1600 mils T" && Make(At(8000, 0)).Lines[1] == "Track 1600\u21921600", "jump: in mils: " + Text(v));
         }
         finally { Bearings.UseMils = false; }
     }

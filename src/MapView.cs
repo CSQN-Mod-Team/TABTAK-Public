@@ -969,8 +969,8 @@ namespace ArmaTakMap
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
             GridLabels.Clear();
-            if (ShowMgrsGrid) DrawMgrsGrid(g); else LastGrid = null;
-            if (ShowGarsGrid) DrawGarsGrid(g); else LastGars = null;
+            if (ShowMgrsGrid && Jump == null) DrawMgrsGrid(g); else LastGrid = null;   // its numbers sit at the edges
+            if (ShowGarsGrid && Jump == null) DrawGarsGrid(g); else LastGars = null;
 
             MeasureLabels.Clear();
             foreach (var t in tracks.Where(t => t.Event.IsDrawing && Drawable(t.Event))) DrawShape(g, t.Event);
