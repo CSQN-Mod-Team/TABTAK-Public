@@ -74,7 +74,7 @@ namespace ArmaTakMap
         // Written by TABTAK.
         public const int MagicAt = 0, VersionAt = 4, HeaderAt = 8, SlotAt = 12, FrontAt = 24, FrameAt = 28, PidAt = 32, TickAt = 36, SizesAt = 40, ReadAt = 164;
         // Written by the game.
-        public const int LookTickAt = 128, WidthAt = 132, HeightAt = 136, LightAt = 140, LookAt = 144, LookXAt = 148, LookYAt = 152, WriteAt = 160, RingAt = 192;
+        public const int LookTickAt = 128, WidthAt = 132, HeightAt = 136, LightAt = 140, LookAt = 144, LookXAt = 148, LookYAt = 152, ViewAt = 156, WriteAt = 160, RingAt = 192;
         public const int RingEntries = 32, MinPixels = 256, MaxPixels = 1024, DefaultWidth = 1024, DefaultHeight = 827;
 
         readonly MapView _main;
@@ -85,11 +85,18 @@ namespace ArmaTakMap
         bool _drawn, _changed, _failed, _closed;
         Point? _gaze;
         string _world;
+        int _view;           // which view is shown: 0 the map, else the jumpmaster's (JumpState)
+        string _jumpSignature;
+        // The map as it was before the jumpmaster view, to go back to.
+        double _mapLat, _mapLon, _mapZoom;
+        bool _mapFollows;
 
         /// <summary>The screen's own map; null until the game first asks for a picture.</summary>
         public MapView View { get; private set; }
         /// <summary>How long the last picture took to draw and hand over, ms.</summary>
         public double LastDrawMs { get; private set; }
+        /// <summary>What the jumpmaster view says in a state (JumpState); without it the game always gets the map.</summary>
+        public Func<int, JumpView> JumpOf { get; set; }
 
         /// <param name="timed">False in the release check, which calls Step itself.</param>
         public GameScreen(MapView main, IScreenMemory memory, bool timed = true)
@@ -141,10 +148,11 @@ namespace ArmaTakMap
 
             if (View == null) View = NewView();
             Follow();
+            Jumpmaster();
             int w = Pixels(_memory.Read(WidthAt), DefaultWidth), h = Pixels(_memory.Read(HeightAt), DefaultHeight);
             uint light = Math.Min(2u, _memory.Read(LightAt));
             Point? gaze = null;
-            if (_memory.Read(LookAt) == 1) gaze = At(_memory.Read(LookXAt), _memory.Read(LookYAt), w, h);
+            if (View.Jump == null && _memory.Read(LookAt) == 1) gaze = At(_memory.Read(LookXAt), _memory.Read(LookYAt), w, h);
             if (gaze != _gaze || light != _seenLight || _picture == null || _picture.Width != w || _picture.Height != h) _changed = true;
             _gaze = gaze; _seenLight = light;
             View.GameLight = (int)light; View.Gaze = gaze;
@@ -172,7 +180,7 @@ namespace ArmaTakMap
             {
                 int at = RingAt + (int)(_read % RingEntries) * 16;
                 int kind = (int)_memory.Read(at), a = (int)_memory.Read(at + 4), b = (int)_memory.Read(at + 8);
-                if (_picture != null)
+                if (_picture != null && View.Jump == null)   // the jumpmaster view has nothing to press
                 {
                     if (kind == 1) View.ScreenPress(At(a, b, _picture.Width, _picture.Height));
                     else if (kind == 2) View.ZoomBy(Math.Max(-8, Math.Min(8, a)) * 0.5);
@@ -181,6 +189,39 @@ namespace ArmaTakMap
                 _changed = true;
             }
             _memory.Write(ReadAt, _read);
+        }
+
+        /// <summary>Puts the jumpmaster view up or takes it down, as the game says, and fills it.</summary>
+        void Jumpmaster()
+        {
+            uint asked = _memory.Read(ViewAt);
+            int view = JumpOf == null || asked > JumpState.Canopy ? JumpState.Map : (int)asked;
+            var v = View;
+            if (view != JumpState.Map)
+            {
+                if (_view == JumpState.Map)
+                {
+                    _mapLat = v.View.CenterLat; _mapLon = v.View.CenterLon; _mapZoom = v.View.Zoom; _mapFollows = v.FollowSelf;
+                }
+                var jump = JumpOf(view);
+                string signature = jump.Signature;
+                if (view != _view || signature != _jumpSignature) _changed = true;
+                _jumpSignature = signature;
+                v.Jump = jump; v.Halo = jump.Halo;
+            }
+            else
+            {
+                if (_view != JumpState.Map)
+                {
+                    v.Jump = null; _jumpSignature = null;
+                    v.View.CenterLat = _mapLat; v.View.CenterLon = _mapLon; v.View.Zoom = _mapZoom; v.FollowSelf = _mapFollows;
+                    _changed = true;
+                }
+                // The window's jump is on the screen too.
+                if (v.Halo?.Signature != _main.Halo?.Signature) _changed = true;
+                v.Halo = _main.Halo;
+            }
+            _view = view;
         }
 
         MapView NewView()
@@ -207,7 +248,7 @@ namespace ArmaTakMap
             v.SymbolScale = _main.SymbolScale; v.ArmaIconSize = _main.ArmaIconSize;
             if (!v.Nav.SequenceEqual(_main.Nav)) { v.Nav.Clear(); v.Nav.AddRange(_main.Nav); }
             // Another terrain: the screen's place was on the old one.
-            if (_main.Store?.World != _world) { _world = _main.Store?.World; v.FollowSelf = true; }
+            if (_main.Store?.World != _world) { _world = _main.Store?.World; v.FollowSelf = _mapFollows = true; }
         }
 
         void Draw(int w, int h)
@@ -256,7 +297,7 @@ namespace ArmaTakMap
             if (!_settings.GameScreen) { _gameScreen?.Dispose(); _gameScreen = null; return; }
             if (_gameScreen != null) return;
             IScreenMemory memory = null;
-            try { memory = ScreenMemory(); _gameScreen = new GameScreen(_map, memory); }
+            try { memory = ScreenMemory(); _gameScreen = new GameScreen(_map, memory) { JumpOf = JumpNow }; }
             catch (Exception ex) { memory?.Dispose(); AppLog.Warn("Screens inside Arma could not start: " + ex.Message); }
         }
     }

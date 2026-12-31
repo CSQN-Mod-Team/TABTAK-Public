@@ -312,7 +312,12 @@ the port under **Settings** → **Connection to Arma** and in ArmaTAK's dialog.
 
 **Screens inside Arma** (`GameScreen=` in settings.ini, off unless you turn it on) shows your map on tablet screens in
 the game, in a simpler layout with large text, a few buttons and its own place and zoom. TABTAK must be running, and it
-needs an ArmaTAK version that shows these screens. TABTAK's own window stays as it is.
+needs an ArmaTAK version that shows these screens. TABTAK's own window stays as it is. A HALO/HAHO plan shows on them
+too.
+
+With an ArmaTAK that supports it, a screen worn on a parachute rig becomes a jumpmaster's screen, in big figures with
+nothing to press: the run-in, countdown and **GO** or **NO GO** in the aircraft, the height in freefall, and under canopy
+the heading to hold and whether your height will do. Plan the jump in the HALO/HAHO tool first; **Guide me** need not be on.
 
 ## Build
 

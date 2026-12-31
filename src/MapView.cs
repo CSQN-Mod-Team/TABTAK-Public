@@ -961,6 +961,7 @@ namespace ArmaTakMap
             }
 
             BringSelectedIn(tracks);
+            if (Jump != null) FitJump(tracks);
             DrawBase(g);
             if (ScreenMode) { Darken(g, BaseShade); ScreenNames.Clear(); ScreenSymbols.Clear(); _screenNames.Clear(); _blocked.Clear(); }
             if (Layers.Count == 0 && !ShowMgrsGrid && !ShowGarsGrid) DrawGrid(g);

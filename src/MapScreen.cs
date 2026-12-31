@@ -140,6 +140,7 @@ namespace ArmaTakMap
         /// <summary>Everything of the screen that is not the map itself. Called in place of the window's chrome.</summary>
         void DrawScreenChrome(Graphics g, Track me, List<Track> all)
         {
+            if (Jump != null) { DrawJump(g, me); return; }
             var sel = SelectedUid == null ? null : all.FirstOrDefault(t => t.Event.Uid == SelectedUid);
             if (sel == null) SelectedUid = null;
 
