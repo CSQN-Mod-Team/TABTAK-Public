@@ -37,6 +37,7 @@ static partial class Program
         TapAt(lat0, lon0); Pump(600);
         Check("halo", "a release point upwind of the landing point, from the wind ArmaTAK sent",
             () => Map.Halo?.Plan?.Problem == null && Map.Halo.Plan.Release.Lon < Map.Halo.Lz.Lon && HaloText().Contains("Release point ") && HaloText().Contains("from ArmaTAK"));
+        Check("halo", "the canopy is planned at a glide of 1.5 to 1", () => HaloText().Contains("glide 1.5 to 1"));
         var shot = Capture("halo");
         Check("halo", "landing point and run-in are drawn", () => Painted(shot, Map.View.ToScreen(lat0, Map.Halo.Lz.Lon - 1500 * mLon), MapView.HaloColor, 3));
         shot.Dispose();

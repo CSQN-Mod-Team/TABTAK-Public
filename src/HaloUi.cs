@@ -18,7 +18,9 @@ namespace ArmaTakMap
         /// <summary>Feet above the landing point; the HAHO canopy opens just under the exit.</summary>
         double _haloExitFt = 20000, _haloOpenFt = 3000;
         const double HahoDropFt = 650;
-        double _haloSpeed = 5, _haloSink = 3;
+        /// <summary>Glide 1.5 to 1, a little under the 1.66 measured in Arma (5 m/s forward, 3 sink), for height in hand.
+        /// Sink is as measured, so the time under canopy and the wind drift stay right.</summary>
+        double _haloSpeed = 4.5, _haloSink = 3;
         /// <summary>A wind typed in, or null to use the one ArmaTAK reports.</summary>
         double? _haloWindSpeed, _haloWindFrom;
         double? _haloRunIn;
@@ -239,14 +241,14 @@ namespace ArmaTakMap
             if (_haloTurns.Count > 0) Side.Button("Remove last", () => { _haloTurns.RemoveAt(_haloTurns.Count - 1); _haloNext = 0; Redo(); }, half: true);
 
             Side.Heading("Canopy");
-            Side.Text($"Forward {_haloSpeed:0.#} m/s, sink {_haloSink:0.#} m/s", Color.Gainsboro);
+            Side.Text($"Forward {_haloSpeed:0.#} m/s, sink {_haloSink:0.#} m/s: glide {_haloSpeed / _haloSink:0.0} to 1", Color.Gainsboro);
             Side.Button("Forward −", () => { _haloSpeed = Math.Max(1, _haloSpeed - 0.5); Redo(); }, half: true);
             Side.Button("Forward +", () => { _haloSpeed = Math.Min(30, _haloSpeed + 0.5); Redo(); }, half: true);
             Side.Button("Sink −", () => { _haloSink = Math.Max(0.5, _haloSink - 0.5); Redo(); }, half: true);
             Side.Button("Sink +", () => { _haloSink = Math.Min(15, _haloSink + 0.5); Redo(); }, half: true);
 
             Side.Button("Clear", ClearHalo);
-            Side.Text("Freefall is counted as straight down. The canopy figures are a starting point: check them in your mission. Nothing is sent unless you send it as a route.", Color.Gray, 12);
+            Side.Text("Freefall is counted as straight down. The canopy figures start at a glide of 1.5 to 1, a little under what Arma's parachute flies, for height in hand. Nothing is sent unless you send it as a route.", Color.Gray, 12);
         }
     }
 }
