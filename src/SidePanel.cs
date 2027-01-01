@@ -11,7 +11,7 @@ namespace ArmaTakMap
     /// Inside Rabbit Field Tablet the map's own drawing shows but child windows (buttons, labels, lists) did
     /// not, so the panel uses only GDI drawing and the map's mouse and keyboard events.
     /// </summary>
-    public class SidePanel
+    public partial class SidePanel
     {
         public bool Open;
         public string Title = "";

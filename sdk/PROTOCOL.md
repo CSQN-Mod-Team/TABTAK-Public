@@ -161,7 +161,7 @@ A tap on a point sends `item`.
 | `button` | `id`, `text`, `accent`, `half` | `click` {page, id} |
 | `check` | `id`, `text`, `value` | `check` {page, id, value} |
 | `field` | `id`, `value`, `label`, `numeric`, `password` | `field` {page, id, value, enter} |
-| `keys` | `columns`, `height`, `keys` [{`id`,`text`,`sub`,`on`,`dim`}] | `click` {page, id} |
+| `keys` | `columns`, `height`, `keys` [{`id`,`text`,`sub`,`on`,`dim`,`options`}], `slider` | `click` {page, id}. A key with `options` [{`id`,`text`,`sub`,`on`}] (at most 100) opens them as a list that scrolls, and a tap on one sends `click` with that option's id, not the key's. `slider` {`id`,`value`,`min`,`max`,`step`} shows a slider in place of the keys, and letting go sends `click` with `id` followed by the value, such as `vol=70`. TABTAK 0.15.0 and earlier know neither: they show the keys, and a tap on a key with `options` sends its own id |
 | `table` | `id`, `columns`, `weights`, `rows` [{`id`,`cells`,`color`}], `empty` | `row` {page, id, row} |
 | `display` | `lines`, `tx`, `image` | a radio-style text display; `image` (optional) is a picture to show in place of the lines: a base64 PNG, at most 512 KB, 1024 px a side and twice as tall as it is wide, drawn across the panel. Always send `lines` too: they show if the picture can't be used, and TABTAK 0.9.39 and earlier don't know `image` |
 

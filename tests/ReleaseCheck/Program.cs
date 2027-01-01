@@ -3363,6 +3363,7 @@ static partial class Program
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "updater") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); UpdaterChecks(); return; }
         // TABTAK_GATE_ONLY=plugins runs just the plugin checks.
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "plugins") { TakeEnv("TABTAK_GATE_ONLY"); Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); PluginChecks(); return; }
+        if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "pickers") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); PickerChecks(); return; }
         // TABTAK_GATE_ONLY=install runs just the checks of plugins dropped onto the window (TABTAK_GATE_PLUGIN_ZIP names a real one).
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "radios") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); RadioChecks(); return; }
         if (Environment.GetEnvironmentVariable("TABTAK_GATE_ONLY") == "install") { Directory.CreateDirectory(Path.Combine(Out, "guide")); Pump(1500); InstallChecks(); return; }
@@ -3881,6 +3882,7 @@ static partial class Program
         ArmaMarkerChecks();
         IconPackChecks();
         PluginChecks();
+        PickerChecks();   // plugin pages: dropdowns and sliders
         PackChecks();
         InstallChecks();   // v0.9.50
         PointerChecks();
