@@ -258,6 +258,8 @@ namespace ArmaTakMap
 
         /// <summary>ArmaTAK's TAK Server account for this player's side or Zeus slot (y-a-t-s).</summary>
         public event Action<CotEvent> TakServerAccount;
+        /// <summary>ArmaTAK sent something for a plugin (y-a-p-s). Raised on the thread that received it.</summary>
+        public event Action<CotEvent> PluginData;
 
         // ---------- manual position ----------
         // For a user who gets no GPS: a position entered by hand stands in as our own until real GPS arrives, the user
@@ -386,6 +388,7 @@ namespace ArmaTakMap
             if (ev == null || !CotParser.OnEarth(ev.Lat, ev.Lon)) return;   // NMEA and plugins come this way too
             if (ServerTracking.IsServerLink(ev.Uid) || ServerTracking.IsServerLink(ev.DeleteTarget)) return;   // no user, not shown
             if (ev.Type == "y-a-t-s") { AppLog.Info("TAK Server account offered by ArmaTAK (" + source + ")"); TakServerAccount?.Invoke(ev); return; }
+            if (ev.Type == PluginArmaProtocol.DataType) { if (!fromServer) PluginData?.Invoke(ev); return; }   // never from a TAK Server
             if (ev.IsChat) { AppLog.Info($"Chat in: from {AppLog.Name(!string.IsNullOrEmpty(ev.ChatSender) ? ev.ChatSender : !string.IsNullOrEmpty(ev.Callsign) ? ev.Callsign : "?")}"); Chat.AddIncoming(ev); return; }
             if (ev.Type == "y-a-r-w" || ev.Type == "y-a-r-m") { WaveRelay.Apply(ev); return; } // Radios > WaveRelay (MPU-5)
             if (ev.Type.StartsWith("y-a-r-", StringComparison.Ordinal)) { Radio.Apply(ev); return; }   // ArmaTAK radio bridge (Radios > Harris)

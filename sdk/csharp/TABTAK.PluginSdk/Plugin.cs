@@ -144,6 +144,10 @@ namespace Tabtak.PluginSdk
         public event Action<string, string> ItemTapped;
         /// <summary>TABTAK refused a request (the request type and why).</summary>
         public event Action<string, string> Error;
+        /// <summary>ArmaTAK sent this plugin something: its name and the data (needs "arma").</summary>
+        public event Action<string, object> ArmaData;
+        /// <summary>The player answered <see cref="PickSpot"/>: the id, whether they cancelled, lat and lon.</summary>
+        public event Action<string, bool, double, double> SpotPicked;
         /// <summary>Anything else TABTAK sends (for message types newer than this SDK).</summary>
         public event Action<Dictionary<string, object>> Message;
 
@@ -244,6 +248,11 @@ namespace Tabtak.PluginSdk
         /// <summary>Deletes something this plugin sent, everywhere (needs "cot.send").</summary>
         public void DeleteSent(string uid) => Send(M("cot.delete", ("uid", uid)));
 
+        /// <summary>Sends ArmaTAK an order (needs "arma"). What it means is between your plugin and ArmaTAK.</summary>
+        public void SendArma(string cmd, params object[] args) => Send(M("arma.send", ("cmd", cmd), ("args", args.ToList())));
+        /// <summary>Asks the player to tap a spot on the map (needs "map"). <see cref="SpotPicked"/> follows.</summary>
+        public void PickSpot(string id, string text = "Tap the map") => Send(M("map.pick", ("id", id), ("text", text)));
+
         // ---------- receiving ----------
 
         Dictionary<string, object> ReadMessage()
@@ -308,6 +317,8 @@ namespace Tabtak.PluginSdk
                 case "details": DetailsButton?.Invoke(id, m.S("uid"), N(m, "lat"), N(m, "lon"), m.S("callsign")); break;
                 case "item": ItemTapped?.Invoke(m.S("layer"), id); break;
                 case "error": Error?.Invoke(m.S("for"), m.S("text")); break;
+                case "arma": ArmaData?.Invoke(m.S("name"), m.TryGetValue("data", out var data) ? data : null); break;
+                case "map.picked": SpotPicked?.Invoke(id, m.B("cancelled"), N(m, "lat"), N(m, "lon")); break;
                 default: Message?.Invoke(m); break;
             }
         }
@@ -318,7 +329,7 @@ namespace Tabtak.PluginSdk
     /// <summary>Permission names for plugin.json.</summary>
     public static class Permissions
     {
-        public const string Position = "position", Contacts = "contacts", ChatRead = "chat.read", ChatSend = "chat.send", CotSend = "cot.send", Map = "map";
+        public const string Position = "position", Contacts = "contacts", ChatRead = "chat.read", ChatSend = "chat.send", CotSend = "cot.send", Map = "map", Arma = "arma";
     }
 
     /// <summary>Distances on the map (great circle, metres) for drawing rings, offsets and so on.</summary>

@@ -58,6 +58,7 @@ namespace ArmaTakMap
                     ["time"] = m.Time.ToUniversalTime().ToString("o", CultureInfo.InvariantCulture),
                 }));
             };
+            _store.PluginData += ev => new Bridge(this).Post(() => PluginArmaData(ev));
             _plugins.Load(PluginHost.DefaultFolder(_settings));
             if (_settings.PluginDevMode) AppLog.Warn("Plugin developer mode is on: plugins stay on when their files change.");
         }
@@ -286,6 +287,8 @@ namespace ArmaTakMap
                     return SendChat(to, text);
                 }
                 case "cot.send": return PluginSendCot(p, m);
+                case "arma.send": return PluginArmaSend(p, m);
+                case "map.pick": return PluginMapPick(p, m);
                 case "cot.delete":
                 {
                     if (!p.Has(Perm.CotSend)) return "needs the \"cot.send\" permission";

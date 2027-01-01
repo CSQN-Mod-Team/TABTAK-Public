@@ -39,6 +39,7 @@
     <Compile Include="../src/Route.cs" />
     <Compile Include="../src/Roads.cs" />
     <Compile Include="../src/Plugins/Json.cs" />
+    <Compile Include="../src/Plugins/PluginArmaProtocol.cs" />
     <Compile Include="../src/Settings.cs" />
     <Compile Include="../src/BugReport.cs" />
     <Compile Include="../src/UpdateCheck.cs" />

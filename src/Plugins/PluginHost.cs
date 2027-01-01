@@ -30,8 +30,8 @@ namespace ArmaTakMap.Plugins
     public static class Perm
     {
         public const string Position = "position", Contacts = "contacts", ChatRead = "chat.read", ChatSend = "chat.send",
-            CotSend = "cot.send", Map = "map";
-        public static readonly string[] All = { Position, Contacts, ChatRead, ChatSend, CotSend, Map };
+            CotSend = "cot.send", Map = "map", Arma = "arma";
+        public static readonly string[] All = { Position, Contacts, ChatRead, ChatSend, CotSend, Map, Arma };
 
         public static string Describe(string p)
         {
@@ -43,6 +43,7 @@ namespace ArmaTakMap.Plugins
                 case ChatSend: return "Send chat messages as you";
                 case CotSend: return "Send markers and other CoT to ArmaTAK or the TAK Server as you";
                 case Map: return "Move and zoom your map";
+                case Arma: return "Read what ArmaTAK sends it, and send ArmaTAK orders as you";
                 default: return p;
             }
         }

@@ -201,6 +201,14 @@ class Plugin:
     def delete_sent(self, uid):
         self.send({"type": "cot.delete", "uid": uid})
 
+    def send_arma(self, cmd, *args):
+        """Needs "arma". An order for ArmaTAK; what it means is between your plugin and ArmaTAK."""
+        self.send({"type": "arma.send", "cmd": cmd, "args": list(args)})
+
+    def pick_spot(self, id, text="Tap the map"):
+        """Needs "map". The player is asked to tap a spot; a "map.picked" event follows."""
+        self.send({"type": "map.pick", "id": id, "text": text})
+
     # ---------- receiving ----------
 
     def on(self, event_type):
