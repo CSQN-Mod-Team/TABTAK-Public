@@ -432,6 +432,7 @@ namespace ArmaTakMap
             bool gameTypes = TabletHost.GameKeepsFocus(this);
             if (!gameTypes) Focus();
             _sideDrag = Side.Contains(e.Location) && !OnPopup(e.Location);
+            if (_sideDrag) Side.Grab(e.Location);
             if (gameTypes && !_sideDrag) Side.Focused = null;   // the tablet gives the keyboard back to Arma: show it
             _videoDown = !_sideDrag && OnVideo(e.Location); _videoDrag = false;
             _down = _last = e.Location; _dragging = false; _mouseDown = true; _downUtc = DateTime.UtcNow;
@@ -596,6 +597,7 @@ namespace ArmaTakMap
             UpdateCursor(e.Location);
             if (_mouseDown && _sideDrag)
             {
+                if (Side.DragHeld(_down, _last, e.Location, ref _dragging)) { _last = e.Location; Invalidate(); return; }
                 if (!_dragging && Math.Abs(e.Y - _down.Y) > 6) _dragging = true;
                 if (_dragging) { Side.DragScroll(e.Y - _last.Y); Invalidate(); }
                 _last = e.Location;
@@ -652,6 +654,7 @@ namespace ArmaTakMap
             bool click = _mouseDown && !_dragging && !_videoDrag;
             if (_freeDrag && Drawing != null) { View.FromScreen(e.X, e.Y, out double ulat, out double ulon); Drawing.DragEnd(ulat, ulon); Invalidate(); }
             _freeDrag = false;
+            if (_sideDrag) Side.ReleaseHeld(_dragging);
             _mouseDown = false; _dragging = false;
             bool longPress = click && e.Button == MouseButtons.Left && (DateTime.UtcNow - _downUtc).TotalSeconds >= LongPressSeconds;
             if (click && _ctxItems != null && e.Button == MouseButtons.Left)
@@ -712,7 +715,7 @@ namespace ArmaTakMap
 
         protected override void OnMouseWheel(MouseEventArgs e)
         {
-            if (Side.Contains(e.Location)) { Side.Wheel(e.Delta); Invalidate(); return; }
+            if (Side.Contains(e.Location)) { if (!Side.WheelHeld(e.Location, e.Delta)) Side.Wheel(e.Delta); Invalidate(); return; }
             if (OnVideo(e.Location)) return;
             ZoomBy(e.Delta / 120.0 * 0.5, e.Location);
         }

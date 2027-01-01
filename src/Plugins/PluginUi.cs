@@ -531,12 +531,29 @@ namespace ArmaTakMap
                     }
                     case "keys":
                     {
-                        var grid = Side.Add(new KeyGridItem { Columns = (int)Math.Max(1, Math.Min(6, it.D("columns", 3))), KeyHeight = (float)Math.Max(28, Math.Min(80, it.D("height", 40))) });
-                        foreach (var k in (it.L("keys") ?? new List<object>()).OfType<Dictionary<string, object>>().Take(60))
+                        var grid = Side.Add(new PickerGridItem { Columns = (int)Math.Max(1, Math.Min(6, it.D("columns", 3))), KeyHeight = (float)Math.Max(28, Math.Min(80, it.D("height", 40))) });
+                        // A "slider" stands in place of the keys, which are what a TABTAK without one shows.
+                        if (it.O("slider") is Dictionary<string, object> sl)
+                        {
+                            string sid = sl.S("id") ?? "";
+                            double min = sl.D("min", 0), max = Math.Max(min, sl.D("max", 100)), step = Math.Max(0.01, sl.D("step", 1));
+                            grid.Slider = new PanelSlider { Id = p.Id + "/" + pid + ":" + sid, Min = min, Max = max, Step = step, Value = Math.Max(min, Math.Min(max, sl.D("value", min))),
+                                Set = v => Ev("click", new Dictionary<string, object> { ["id"] = sid + v.ToString("0.##", CultureInfo.InvariantCulture) }) };
+                            break;
+                        }
+                        GridKey Make(Dictionary<string, object> k, GridKey key)
                         {
                             string kid = k.S("id") ?? "";
-                            var key = grid.Key(Clip(k.S("text") ?? "", 20), kid.Length == 0 ? null : (Action)(() => Ev("click", new Dictionary<string, object> { ["id"] = kid })), k.S("sub"), k.B("on"));
-                            key.Dim = k.B("dim");
+                            key.Text = Clip(k.S("text") ?? "", 20); key.Sub = k.S("sub"); key.On = k.B("on"); key.Dim = k.B("dim");
+                            if (kid.Length > 0) key.OnClick = () => Ev("click", new Dictionary<string, object> { ["id"] = kid });
+                            return key;
+                        }
+                        foreach (var k in (it.L("keys") ?? new List<object>()).OfType<Dictionary<string, object>>().Take(60))
+                        {
+                            // A key with "options" opens them as a list; a tap on one is its click.
+                            if (k.L("options") is List<object> options)
+                                grid.Keys.Add(Make(k, new PickerKey { ListId = p.Id + "/" + pid + ":" + (k.S("id") ?? ""), Options = options.OfType<Dictionary<string, object>>().Take(100).Select(o => Make(o, new GridKey())).ToList() }));
+                            else grid.Keys.Add(Make(k, new GridKey()));
                         }
                         break;
                     }
