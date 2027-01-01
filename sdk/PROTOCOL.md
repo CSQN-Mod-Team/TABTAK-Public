@@ -34,7 +34,8 @@ A plugin is one folder under `Plugins\` beside `TABTAK.exe` (or under the folder
 | `chat.read` | receive incoming chat |
 | `chat.send` | send chat as you |
 | `cot.send` | put markers on the map and send them to ArmaTAK / the TAK Server |
-| `map` | move the map (`map.goto`) |
+| `map` | move the map (`map.goto`) and ask you to tap a spot (`map.pick`) |
+| `arma` | receive what ArmaTAK sends it (`arma`) and send ArmaTAK orders (`arma.send`). Older TABTAKs refuse a plugin that asks for it |
 
 Adding tiles, pages, layers, right-click entries, details buttons, banners and log lines needs no permission.
 
@@ -78,6 +79,13 @@ Every path is inside the plugin folder. Files beside `TABTAK.exe` (`tabtak-tak.p
 * Turning a plugin on approves its files as they are: TABTAK takes a SHA-256 fingerprint of every file in the folder (`__pycache__` and `*.pyc` left out). If any file changes, the plugin is off again until the player turns it on again. Set `PluginDevMode=true` while you develop so it stays on across rebuilds.
 * A unit can set `PluginsApprovedOnly=true` and list the allowed fingerprints in `plugins-approved.txt` beside `TABTAK.exe`, one per line (the 64-character fingerprint first, then anything you like, such as the name). The fingerprint is shown on each plugin's page.
 * A plugin never gets TABTAK's TAK Server login, certificates or settings. It runs as the same Windows user as TABTAK, so it is a program like any other: only run plugins from people you trust.
+
+## ArmaTAK and a plugin
+
+A plugin with `arma` is one half of a feature; the other half is in ArmaTAK, which has to know the plugin's id. TABTAK only carries the messages, and puts the plugin's own id on them.
+
+* To ArmaTAK, on its chat input port: a `y-a-p-c` event with `<__tabtak_plugin_cmd plugin="<id>" cmd="..." seq="n"><a v="..."/>...</__tabtak_plugin_cmd>`.
+* From ArmaTAK, on TABTAK's own feed only (never from a TAK Server): a `y-a-p-s` event with `<__tabtak_plugin_data plugin="<id>" name="...">JSON</__tabtak_plugin_data>`.
 
 ## Starting and connecting
 
@@ -130,6 +138,8 @@ When TABTAK refuses a request it replies `{"type":"error","for":"<type>","text":
 | `details.remove` | `id` | |
 | `banner` | `text`, `seconds` (2 to 30) | a message across the top of the map |
 | `map.goto` | `lat`, `lon`, `zoom` (optional) | needs `map` |
+| `map.pick` | `id`, `text` | needs `map`; the next tap on the map answers with `map.picked`. A newer pick replaces one still waiting |
+| `arma.send` | `cmd`, `args` (strings or numbers, at most 200 of 128 characters) | needs `arma`; TABTAK replies `{"type":"arma.sent","seq":...}` |
 | `chat.send` | `text`, `to` (a contact's uid or a chat group's id; default All Chat Rooms) | needs `chat.send` |
 | `cot.send` | `marker` {`uid`, `type`, `lat`, `lon`, `hae`, `callsign`, `remarks`, `color`} or `xml` | needs `cot.send`; TABTAK replies `{"type":"sent","uid":...}` |
 | `cot.delete` | `uid` | only for markers this plugin sent |
@@ -181,6 +191,9 @@ A tap on a point sends `item`.
 | `details` | `id`, `uid`, `lat`, `lon`, `callsign` | a details button was tapped |
 | `item` | `layer`, `id` | a layer point was tapped |
 | `sent` | `uid`, `req` | after `cot.send` |
+| `arma` | `name`, `data` | ArmaTAK sent this plugin something; needs `arma` |
+| `arma.sent` | `seq`, `req` | an `arma.send` went out |
+| `map.picked` | `id`, `lat`, `lon`, or `id`, `cancelled` | the answer to `map.pick` |
 | `error` | `for`, `text`, `req` | a request was refused |
 | `shutdown` | | stop now |
 
