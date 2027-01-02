@@ -27,8 +27,10 @@ namespace ArmaTakMap
             if (ShowTeamDots && !ShowOwnSymbol && TeamDots.TryRgb(e.TeamOrDot, out _))
             {   // our own team dot, with the red ring that says it is you
                 r = S(DotRadius);
-                if (course) DrawOwnHeading(g, p, e.Course, 0, r * 2.6f);
+                bool moving = IsMoving(e);
+                if (course && !moving) DrawOwnHeading(g, p, e.Course, 0, r * 2.6f);
                 DrawTeamDot(g, e, p, 255);
+                if (moving) DrawMoveArrow(g, p, RectangleF.Inflate(_lastIcon, S(3), S(3)), e.Course, Color.White);   // outside the red ring
                 using (var ring = new Pen(Color.FromArgb(230, 40, 40), S(3))) g.DrawEllipse(ring, p.X - r - S(2), p.Y - r - S(2), (r + S(2)) * 2, (r + S(2)) * 2);
                 r += S(3);
             }
@@ -37,7 +39,8 @@ namespace ArmaTakMap
                 r = S(21);
                 using (var edge = new Pen(Color.FromArgb(230, 40, 40), S(3))) g.DrawRectangle(edge, p.X - r, p.Y - S(15), r * 2, S(30));
                 DrawUnitSymbol(g, e, p, S(11), 255);
-                if (course)
+                if (IsMoving(e)) DrawMoveArrow(g, p, new RectangleF(p.X - r, p.Y - S(15), r * 2, S(30)), e.Course, Color.White);
+                else if (course)
                 {   // from the frame's edge, not across what is written in the symbol
                     double a = e.Course * Math.PI / 180;
                     float edgeAt = (float)Math.Min(r / Math.Max(1e-6, Math.Abs(Math.Sin(a))), S(15) / Math.Max(1e-6, Math.Abs(Math.Cos(a))));

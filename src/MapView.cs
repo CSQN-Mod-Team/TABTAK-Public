@@ -1485,11 +1485,20 @@ namespace ArmaTakMap
             _lastIcon = RectangleF.Empty;
 
             bool dot = false;
+            float labelShift = 0;   // a name beside the icon starts past an arrow pointing its way
             if (e.Type.StartsWith("a-", StringComparison.Ordinal))
             {
                 dot = ShowTeamDots && DrawTeamDot(g, e, p, alpha);
                 if (!dot) DrawUnitSymbol(g, e, p, s, alpha);
-                if (e.ShowsHeading)
+                if (IsMoving(e))
+                {
+                    var icon = _lastIcon.IsEmpty ? new RectangleF(p.X - s * 1.4f, p.Y - s, s * 2.8f, s * 2) : _lastIcon;
+                    var colour = dot && TeamDots.TryRgb(e.TeamOrDot, out int rgb) ? Color.FromArgb((rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255) : AffColor(e.Affiliation);
+                    var arrow = DrawMoveArrow(g, p, icon, e.Course, Color.FromArgb(alpha, colour));
+                    _lastIcon = RectangleF.Union(icon, arrow);   // on a screen in the game no name may cover it
+                    if (e.Course % 360 > 45 && e.Course % 360 < 135) labelShift = Math.Max(0, arrow.Right - p.X - (dot ? S(14) : S(20)));
+                }
+                else if (e.ShowsHeading)
                     DrawHeading(g, p, e.Course, s * 2.2f, Color.FromArgb(alpha, Color.White));
             }
             else if (e.IsSpi) DrawSpi(g, p, alpha);
@@ -1522,7 +1531,7 @@ namespace ArmaTakMap
                 using (var pen = new Pen(Color.Yellow, S(2)))
                     g.DrawEllipse(pen, p.X - s * 1.8f, p.Y - s * 1.8f, s * 3.6f, s * 3.6f);
             if (ScreenMode) { ScreenTrack(e, p, alpha); return; }
-            if (ShowLabels && !e.HideLabel) DrawLabel(g, e.DisplayName, p.X + (dot ? S(15) : e.Type.StartsWith("a-", StringComparison.Ordinal) ? S(22) : s * 1.6f), p.Y - S(7), alpha, e.Type.StartsWith("a-", StringComparison.Ordinal) ? 1 : 2);
+            if (ShowLabels && !e.HideLabel) DrawLabel(g, e.DisplayName, p.X + labelShift + (dot ? S(15) : e.Type.StartsWith("a-", StringComparison.Ordinal) ? S(22) : s * 1.6f), p.Y - S(7), alpha, e.Type.StartsWith("a-", StringComparison.Ordinal) ? 1 : 2);
         }
 
         /// <summary>A line for each radio link, with its signal in dB: green, or orange near the end of its range.</summary>

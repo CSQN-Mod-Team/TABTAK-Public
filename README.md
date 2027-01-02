@@ -122,7 +122,7 @@ markers and drawings near 39.85 N 25.20 E.
 | ArmaTAK sends | The map draws |
 | --- | --- |
 | Own position on the GNSS port (CoT, or NMEA when EUD type is WinTAK) | Blue arrow showing your course, grey when the position is old (0.12.0: blue dot with red ring and heading) |
-| Team members `a-f-G-U-C-I`, vehicles, aircraft, UAVs | 2525-style frames (friendly/hostile/neutral/unknown) with infantry, armour, APC, helicopter, fixed-wing, UAV glyphs, heading and callsign |
+| Team members `a-f-G-U-C-I`, vehicles, aircraft, UAVs | 2525-style frames (friendly/hostile/neutral/unknown) with infantry, armour, APC, helicopter, fixed-wing, UAV glyphs, heading, an arrow while moving, and callsign |
 | Map markers `b-m-p-s-m`, `a-h-G`, `a-f-G` | Spot markers and contacts |
 | Ellipses `u-d-c-e`, rectangles `u-d-r`, lines `u-d-f`, routes `b-m-r` | Shapes in the sender's colours |
 | Range and bearing line `u-rb-a`, range rings `u-r-b-c-c`, bullseye `u-r-b-bullseye` | The pinned measurements ATAK and WinTAK make, with their readings; the **Measure** tool makes and sends them too |

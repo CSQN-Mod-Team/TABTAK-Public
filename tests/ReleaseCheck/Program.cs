@@ -3894,6 +3894,7 @@ static partial class Program
         GarsChecks();
         ExCheckChecks();   // TAK Server checklists
         TeamDotChecks();
+        MoveArrowChecks();
         UnitSymbolChecks();
         OwnLookChecks();
         VehicleSymbolChecks();
