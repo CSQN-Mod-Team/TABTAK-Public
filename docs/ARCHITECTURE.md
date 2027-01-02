@@ -46,7 +46,7 @@ TABTAK brings no map server, account or terrain heights. A plugin can (`provides
 | Viewshed | `Viewshed` (the arithmetic), `ViewshedUi` (the tool), `ViewshedMap` (the shading) |
 | HALO/HAHO planner | `Halo` (the arithmetic), `HaloUi` (the tool and guidance), `MapHalo` (drawing) |
 | Coordinates and grids | `Geo`, `MgrsGrid`, `GarsGrid`, `Magnetic` |
-| Symbols | `Symbols`, `UnitSymbol`, `UnitSymbolDraw`, `VehicleLabel`, `VehicleSigns`, `TacticalGraphics`, `TeamDots`, `Iconsets`, `ArmaIcons` |
+| Symbols | `Symbols`, `UnitSymbol`, `UnitSymbolDraw`, `VehicleLabel`, `VehicleSigns`, `TacticalGraphics`, `TeamDots`, `MoveArrow`, `Iconsets`, `ArmaIcons` |
 | In-game tablet and screens | `TabletHost`, `DockWatch`, `ZoomKeys`, `GameScreen`, `ExitAsk` |
 | Plugins | `Plugins/` |
 | Updates, and the copy inside a mod | `UpdateCheck`, `UpdateFetch`, `UpdateSign`, `Updater`, `Bundle`, `WhatsNew` |
