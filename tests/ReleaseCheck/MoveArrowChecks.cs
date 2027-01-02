@@ -24,7 +24,7 @@ static partial class Program
         Func<Bitmap, Bitmap, int, int> Changed = (a, b, side) =>
         {
             var p = Map.View.ToScreen(lat, lon);
-            float k = Form.DeviceDpi / 96f;
+            float k = Map.DpiScale;
             int n = 0;
             for (int dx = (int)(17 * k); dx <= (int)(30 * k); dx++)
                 for (int dy = (int)(-5 * k); dy <= (int)(5 * k); dy++)
